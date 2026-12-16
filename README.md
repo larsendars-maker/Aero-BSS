@@ -11,6 +11,7 @@ AERO BSS — небольшой проект, который мы делаем �
 При разработке мы также использовали ИИ. Он помогал нам с кодом, добавлением и улучшением функций, а также с исправлением ошибок. Благодаря этому работать над проектом стало намного проще.
 
 Start/Запуск
+
 local URL = "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/AERO_bss.lua"
 
 print("[AERO BSS] Starting download...")
