@@ -1,0 +1,7 @@
+AERO_Config.json
+AERO_DailyHoney.json
+AERO_ToyCooldowns.json
+AERO_WaxTimers.json
+*.log
+.DS_Store
+Thumbs.db
