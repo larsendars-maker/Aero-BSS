@@ -1822,7 +1822,9 @@ end
 gameApi.Setup = function(api)
 	api.Events = ReplicatedStorage:WaitForChild("Events", 10)
 	api.Badges = safeRequire(ReplicatedStorage:FindFirstChild("Badges"))
-	api.ItemPackages = safeRequire(ReplicatedStorage:FindFirstChild("ItemPackages"))
+	local itemPackagesModule = ReplicatedStorage:FindFirstChild("ItemPackages")
+	api.ItemPackages = safeRequire(itemPackagesModule)
+	api.AccessoryPackage = safeRequire(itemPackagesModule and itemPackagesModule:FindFirstChild("Accessory"))
 	api.ClientStatCache = safeRequire(ReplicatedStorage:FindFirstChild("ClientStatCache"))
 	local shopTools = ReplicatedStorage:FindFirstChild("ShopTools")
 	api.CyclingShopTools = safeRequire(shopTools and shopTools:FindFirstChild("CyclingShopTools"))
@@ -6735,22 +6737,38 @@ do
 		local patchedClick, patchedClose, patchedSetting, patchedMenuInput
 		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
 		if not patchedClick then
-			local touchTapReplacements = 0
-			librarySource, touchTapReplacements = string.gsub(
-				librarySource,
-				'Event%s*=%s*"TouchTap"',
-				'Event = "Activated"',
-				1
-			)
-			if touchTapReplacements > 0 then
+			-- Accept harmless whitespace/indentation changes in upstream versions.
+			local mobilePattern = 'if IsMobile then%s+if Event == "MouseButton1Down" or Event == "MouseButton1Click" then%s+Event = "TouchTap"%s+elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then%s+Event = "TouchLongPress"%s+end%s+end'
+			local updatedSource, mobilePatternReplacements = string.gsub(librarySource, mobilePattern, [[if IsMobile then
+                if Event == "MouseButton1Down" then
+                    Event = "InputBegan"
+                elseif Event == "MouseButton1Click" then
+                    Event = "Activated"
+                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
+                    Event = "TouchLongPress"
+                end
+            end]], 1)
+			if mobilePatternReplacements > 0 then
+				librarySource = updatedSource
 				patchedClick = true
 			else
-				local connectStart = string.find(librarySource, "Instances.Connect = function(self, Event", 1, true)
-				local connectEnd = connectStart and string.find(librarySource, "Instances.Tween = function", connectStart, true)
-				if connectStart and connectEnd then
-					local connectBlock = string.sub(librarySource, connectStart, connectEnd - 1)
-					patchedClick = string.find(connectBlock, 'Event = "Activated"', 1, true) ~= nil
-						or string.find(connectBlock, 'Event = "InputBegan"', 1, true) ~= nil
+				-- Last compatibility path: replace the old TouchTap mapping wherever
+				-- it appears, without relying on the Connect function's exact layout.
+				local touchTapReplacements
+				librarySource, touchTapReplacements = string.gsub(
+					librarySource,
+					'Event%s*=%s*"TouchTap"',
+					'Event = "Activated"',
+					1
+				)
+				if touchTapReplacements > 0 then
+					patchedClick = true
+				else
+					local hasInstanceConnect = string.find(librarySource, "Instances.Connect", 1, true) ~= nil
+					local hasDirectInstanceEvent = string.find(librarySource, "self.Instance[Event]", 1, true) ~= nil
+					local hasTouchTapMapping = string.find(librarySource, '"TouchTap"', 1, true) ~= nil
+					-- Versions without TouchTap remapping already use native GUI events.
+					patchedClick = hasInstanceConnect and hasDirectInstanceEvent and not hasTouchTapMapping
 				end
 			end
 		end
@@ -55066,6 +55084,78 @@ do
 			end
 		end
 
+		local function demonMaskEquipped(refreshCache)
+			if refreshCache then
+				pcall(function()
+					gameApi:CacheUpdate({ "EquippedAccessories", "Hat" })
+				end)
+			end
+
+			local equippedHat = nil
+			local cacheOk = pcall(function()
+				equippedHat = gameApi:Cache({ "EquippedAccessories", "Hat" })
+			end)
+			if cacheOk and equippedHat == "Demon Mask" then
+				return true
+			end
+
+			local character = localPlayer.Character
+			if character then
+				local found = character:FindFirstChild("Demon Mask", true)
+				if found then
+					return true
+				end
+			end
+			return false
+		end
+
+		local function playerOwnsDemonMask()
+			local playerData = gameApi:Cache()
+			local accessoryPackage = gameApi.AccessoryPackage
+			local playerHasFunction = accessoryPackage and accessoryPackage.PlayerHas
+			if type(playerHasFunction) == "function" then
+				local ownedCheckOk, ownedCheck = pcall(secureCall, playerHasFunction, { Type = "Demon Mask" }, playerData)
+				if ownedCheckOk and ownedCheck == true then
+					return true
+				end
+
+				-- Refresh stale client stats once before deciding that the mask is missing.
+				local refreshOk, refreshedData = pcall(function()
+					return gameApi:CacheUpdate()
+				end)
+				if refreshOk and type(refreshedData) == "table" then
+					playerData = refreshedData
+				else
+					playerData = gameApi:Cache()
+				end
+				local refreshedCheckOk, refreshedCheck = pcall(secureCall, playerHasFunction, { Type = "Demon Mask" }, playerData)
+				if refreshedCheckOk and refreshedCheck == true then
+					return true
+				end
+			end
+
+			local accessories = gameApi:Cache("Accessories")
+			if type(accessories) ~= "table" then
+				accessories = type(playerData) == "table" and playerData.Accessories or nil
+			end
+			if type(accessories) == "table" then
+				for key, value in pairs(accessories) do
+					if key == "Demon Mask" or value == "Demon Mask" then
+						return true
+					end
+					if key == "DemonMask" and value then
+						return true
+					end
+					if type(value) == "table" and (value.Type == "Demon Mask" or value.Name == "Demon Mask") then
+						return true
+					end
+				end
+			end
+			return false
+		end
+
+		runtimeFns.isDemonMaskEquipped = demonMaskEquipped
+
 		runtimeFns.equipAccessory = function(label, skipRespawn, skipTravel)
 			if label == "Demon Mask" and cfg.vars.movement ~= "Tween" then
 				return false
@@ -55078,15 +55168,9 @@ do
 			end
 			local isOwned = nil
 
-			if label == "Demon Mask" and gameApi.ItemPackages and type(gameApi.ItemPackages.PlayerHas) == "function" then
-				local playerData = gameApi:Cache()
-				local ownedCheckOk, ownedCheck = pcall(secureCall, gameApi.ItemPackages.PlayerHas, { Type = label, Category = "Accessory" }, playerData)
-				if ownedCheckOk and ownedCheck == true then
-					isOwned = true
-				end
-			end
-
-			if isOwned == nil then
+			if label == "Demon Mask" then
+				isOwned = playerOwnsDemonMask()
+			else
 				for _, ownedItem in ipairs(accessories) do
 					if ownedItem == label then
 						isOwned = true
@@ -55096,32 +55180,20 @@ do
 			end
 
 			if not isOwned then
-				controls["Auto Honey Mask"].Set(false)
-				controls["Auto RBC Mask"].Set(false)
-
 				if label == "Demon Mask" then
-					controls["Auto Demon Mask"].Set(false)
-					logger.warn(label, "is not owned")
-					return false
+					if controls["Auto Demon Mask"] then
+						controls["Auto Demon Mask"].Set(false)
+					end
+				else
+					controls["Auto Honey Mask"].Set(false)
+					controls["Auto RBC Mask"].Set(false)
 				end
-
 				logger.warn(label, "is not owned")
-				return
+				return false
 			end
 
 			if label == "Demon Mask" then
-				local function demonMaskEquipped()
-					local ok, equippedHat = pcall(function()
-						return gameApi:Cache({ "EquippedAccessories", "Hat" })
-					end)
-					if ok and equippedHat == "Demon Mask" then
-						return true
-					end
-					local character = localPlayer.Character
-					return character ~= nil and character:FindFirstChild("Demon Mask") ~= nil
-				end
-
-				if demonMaskEquipped() then
+				if demonMaskEquipped(false) then
 					return true
 				end
 
@@ -55139,29 +55211,33 @@ do
 						end
 						runtimeFns.goTo(locations.LavaShop, "Demon Mask Shop")
 					end)
-
 					if not moved then
 						logger.warn("Could not reach Demon Mask Shop:", tostring(moveError))
 						return false
 					end
+					task.wait(0.25)
 				end
 
 				local requestSent = false
 				for attempt = 1, 3 do
 					local requestOk, requestError = pcall(function()
-						local eventsModule = require(gameApi.Events)
+						local requestData = {
+							Mute = false,
+							Type = "Demon Mask",
+							Category = "Accessory"
+						}
+						local eventsModule = safeRequire(gameApi.Events)
+						local clientCallSent = false
 						if type(eventsModule) == "table" and type(eventsModule.ClientCall) == "function" then
-							eventsModule.ClientCall("ItemPackageEvent", "Equip", {
-								Mute = false,
-								Type = "Demon Mask",
-								Category = "Accessory"
-							})
-						else
-							gameApi:Event("ItemPackageEvent", "Equip", {
-								Mute = false,
-								Type = "Demon Mask",
-								Category = "Accessory"
-							})
+							clientCallSent = pcall(secureCall, eventsModule.ClientCall, "ItemPackageEvent", "Equip", requestData)
+						end
+						if not clientCallSent then
+							local eventsContainer = gameApi.Events
+							local itemPackageEvent = eventsContainer and eventsContainer:FindFirstChild("ItemPackageEvent", true)
+							if not itemPackageEvent or not (itemPackageEvent:IsA("RemoteEvent") or itemPackageEvent:IsA("RemoteFunction")) then
+								error("ItemPackageEvent is unavailable through Events.ClientCall and no compatible remote was found", 0)
+							end
+							gameApi:Event("ItemPackageEvent", "Equip", requestData)
 						end
 					end)
 
@@ -55171,23 +55247,29 @@ do
 						logger.warn("Demon Mask equip request failed:", tostring(requestError))
 					end
 
-					pcall(function()
-						gameApi:CacheUpdate()
-					end)
 					local verifyUntil = os.clock() + 1.5
+					local nextCacheRefresh = 0
 					repeat
-						if demonMaskEquipped() then
+						local equippedNow = false
+						if os.clock() >= nextCacheRefresh then
+							nextCacheRefresh = os.clock() + 0.25
+							equippedNow = demonMaskEquipped(true)
+						else
+							equippedNow = demonMaskEquipped(false)
+						end
+						if equippedNow then
 							logger.log("Equipped", label)
 							return true
 						end
 						RunService.Heartbeat:Wait()
 					until os.clock() >= verifyUntil
+					task.wait(0.15)
 				end
 
 				if not requestSent then
 					logger.warn("No Demon Mask equip request could be sent.")
 				else
-					logger.warn("Demon Mask was not confirmed in EquippedAccessories.Hat. Check ownership and shop access.")
+					logger.warn("Demon Mask equip was requested but not confirmed. Check shop access and the equipped Hat stat.")
 				end
 				return false
 			end
@@ -55229,24 +55311,30 @@ do
 			end
 		end
 
-		local combatDemonMaskRequestPending = false
-		runtimeFns.queueCombatDemonMask = function()
-			if combatDemonMaskRequestPending or cfg.vars.movement ~= "Tween" then
-				return
+		runtimeFns.ensureCombatDemonMask = function()
+			if demonMaskEquipped(false) then
+				return true
 			end
-
-			combatDemonMaskRequestPending = true
-			task.delay(0.1, function()
-				local requestOk, requestResult = pcall(function()
-					return runtimeFns.equipAccessory("Demon Mask", true, true)
-				end)
-				combatDemonMaskRequestPending = false
-
-				if not requestOk then
-					logger.warn("Combat Demon Mask request failed:", tostring(requestResult))
-				end
+			if cfg.vars.movement ~= "Tween" then
+				logger.warn("Auto Demon Mask requires Tween movement.")
+				return false
+			end
+			local equipOk, equipped = pcall(function()
+				return runtimeFns.equipAccessory("Demon Mask", true, false)
 			end)
+			if not equipOk then
+				logger.warn("Combat Demon Mask equip failed:", tostring(equipped))
+				return false
+			end
+			if equipped == true or demonMaskEquipped(true) then
+				return true
+			end
+			logger.warn("Demon Mask was not equipped; combat will continue with the current mask.")
+			return false
 		end
+
+		-- Keep the old internal entry point available for existing feature hooks.
+		runtimeFns.queueCombatDemonMask = runtimeFns.ensureCombatDemonMask
 
 		runtimeFns.equipCollector = function(label, skipRespawn)
 			local isOwned = nil
@@ -56886,9 +56974,7 @@ do
 				logger.log("Doing Ant Challenge")
 
 				if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Ant Challenge"]) then
-					if not localPlayer.Character:FindFirstChild("Demon Mask") then
-						runtimeFns.queueCombatDemonMask()
-					end
+					runtimeFns.ensureCombatDemonMask()
 				end
 
 				runtimeFns.goTo(antChallenge.Platform.Position, "Ant Challenge")
@@ -59555,9 +59641,7 @@ do
 						end
 
 						if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Stick Bug"]) then
-							if not localPlayer.Character:FindFirstChild("Demon Mask") then
-								runtimeFns.queueCombatDemonMask()
-							end
+							runtimeFns.ensureCombatDemonMask()
 						end
 
 						runtimeFns.reportStatus(3)
@@ -59715,9 +59799,7 @@ do
 			end
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Stick Bug"]) then
-				if not localPlayer.Character:FindFirstChild("Demon Mask") then
-					runtimeFns.queueCombatDemonMask()
-				end
+				runtimeFns.ensureCombatDemonMask()
 			end
 
 			setField(label)
@@ -60338,9 +60420,7 @@ do
 		end
 
 		if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Commando Chick"]) then
-			if not localPlayer.Character:FindFirstChild("Demon Mask") then
-				runtimeFns.queueCombatDemonMask()
-			end
+			runtimeFns.ensureCombatDemonMask()
 		end
 
 		if helpingCommando then
@@ -60667,9 +60747,7 @@ do
 			logger.log("Preparing to kill Mondo Chick")
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Mondo Chick"]) then
-				if not localPlayer.Character:FindFirstChild("Demon Mask") then
-					runtimeFns.queueCombatDemonMask()
-				end
+				runtimeFns.ensureCombatDemonMask()
 			end
 
 			setField("Mountain Top Field")
@@ -60721,9 +60799,7 @@ do
 			end
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Mondo Chick"]) then
-				if not localPlayer.Character:FindFirstChild("Demon Mask") then
-					runtimeFns.queueCombatDemonMask()
-				end
+				runtimeFns.ensureCombatDemonMask()
 			end
 		end
 
@@ -60839,9 +60915,7 @@ do
 		local stumpSnail = not v127 and cfg.combat.demonmask and cfg.combat.dmwhitelist and cfg.combat.dmwhitelist["Stump Snail"]
 
 		if stumpSnail then
-			if not localPlayer.Character:FindFirstChild("Demon Mask") then
-				runtimeFns.queueCombatDemonMask()
-			end
+			runtimeFns.ensureCombatDemonMask()
 		end
 
 		if not stumpSnail and not (not cfg.convert.autoHoneyMask and not cfg.combat.demonmask or not (cfg.vars.movement == "Tween" or cfg.convert.defaultMask ~= "Demon Mask")) then
@@ -60928,9 +61002,7 @@ do
 
 				if not (not ok5 or mobCooldown(monsterSpawners["King Beetle Cave"])) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["King Beetle"]) then
-						if not localPlayer.Character:FindFirstChild("Demon Mask") then
-							runtimeFns.queueCombatDemonMask()
-						end
+						runtimeFns.ensureCombatDemonMask()
 					end
 
 					logger.log("Killing King Beetle")
@@ -61050,9 +61122,7 @@ do
 
 				if not (not ok3 or mobCooldown(monsterSpawners.TunnelBear)) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Tunnel Bear"]) then
-						if not localPlayer.Character:FindFirstChild("Demon Mask") then
-							runtimeFns.queueCombatDemonMask()
-						end
+						runtimeFns.ensureCombatDemonMask()
 					end
 
 					if cfg.vars.movement == "Walk" then
@@ -61217,9 +61287,7 @@ do
 
 				if not (not ok or mobCooldown(monsterSpawners.CoconutCrab)) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Coconut Crab"]) then
-						if not localPlayer.Character:FindFirstChild("Demon Mask") then
-							runtimeFns.queueCombatDemonMask()
-						end
+						runtimeFns.ensureCombatDemonMask()
 					end
 
 					logger.log("Killing Coconut Crab")
@@ -61473,9 +61541,7 @@ do
 				if not v131 then
 					if toyUse:Do("Snowbear", true) then
 						if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist.Snowbear) then
-							if not localPlayer.Character:FindFirstChild("Demon Mask") then
-								runtimeFns.queueCombatDemonMask()
-							end
+							runtimeFns.ensureCombatDemonMask()
 						end
 
 						if toyUse:Do("Snowbear") then
@@ -61518,9 +61584,7 @@ do
 					end
 				else
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist.Snowbear) then
-						if not localPlayer.Character:FindFirstChild("Demon Mask") then
-							runtimeFns.queueCombatDemonMask()
-						end
+						runtimeFns.ensureCombatDemonMask()
 					end
 
 					runtimeFns.reportStatus(3)
@@ -65507,9 +65571,7 @@ do
 
 		if partyMob then
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Robo Party"]) then
-				if not localPlayer.Character:FindFirstChild("Demon Mask") then
-					runtimeFns.queueCombatDemonMask()
-				end
+				runtimeFns.ensureCombatDemonMask()
 			end
 
 			local now = os.clock()
@@ -65576,9 +65638,7 @@ do
 
 		if not (not cfg.beesmas.partyspawn or not toyUse:Do("Robo Party Cake", true)) then
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Robo Party"]) then
-				if not localPlayer.Character:FindFirstChild("Demon Mask") then
-					runtimeFns.queueCombatDemonMask()
-				end
+				runtimeFns.ensureCombatDemonMask()
 			end
 
 			if toyUse:Do("Robo Party Cake") then
