@@ -6734,11 +6734,31 @@ do
             end)]]
 		local patchedClick, patchedClose, patchedSetting, patchedMenuInput
 		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
+		if not patchedClick then
+			local touchTapReplacements = 0
+			librarySource, touchTapReplacements = string.gsub(
+				librarySource,
+				'Event%s*=%s*"TouchTap"',
+				'Event = "Activated"',
+				1
+			)
+			if touchTapReplacements > 0 then
+				patchedClick = true
+			else
+				local connectStart = string.find(librarySource, "Instances.Connect = function(self, Event", 1, true)
+				local connectEnd = connectStart and string.find(librarySource, "Instances.Tween = function", connectStart, true)
+				if connectStart and connectEnd then
+					local connectBlock = string.sub(librarySource, connectStart, connectEnd - 1)
+					patchedClick = string.find(connectBlock, 'Event = "Activated"', 1, true) ~= nil
+						or string.find(connectBlock, 'Event = "InputBegan"', 1, true) ~= nil
+				end
+			end
+		end
 		librarySource, patchedClose = replaceFirstPlain(librarySource, closeButtonBlock, closeButtonReplacement)
 		librarySource, patchedSetting = replaceFirstPlain(librarySource, menuKeySettingBlock, menuKeySettingReplacement)
 		librarySource, patchedMenuInput = replaceFirstPlain(librarySource, menuInputBlock, menuInputReplacement)
 		if not (patchedClick and patchedClose and patchedSetting and patchedMenuInput) then
-			warn("[Aero] Neverlose compatibility patches could not all be applied; stopping instead of showing the legacy GUI. " .. tostring(patchedClick) .. "/" .. tostring(patchedClose) .. "/" .. tostring(patchedSetting) .. "/" .. tostring(patchedMenuInput))
+			warn("[Aero] Neverlose compatibility patches failed (mobile=" .. tostring(patchedClick) .. ", close=" .. tostring(patchedClose) .. ", setting=" .. tostring(patchedSetting) .. ", menuInput=" .. tostring(patchedMenuInput) .. "). Legacy GUI remains disabled.")
 			return false
 		end
 
@@ -67101,11 +67121,17 @@ ScreenGui.Destroying:Connect(function()
 	end
 
 	for _, uiPart in pairs(uiParts) do
-		uiPart:Destroy()
+		if typeof(uiPart) == "Instance" then
+			pcall(function()
+				uiPart:Destroy()
+			end)
+		end
 	end
 
-	if state.platform then
-		state.platform:Destroy()
+	if state and typeof(state.platform) == "Instance" then
+		pcall(function()
+			state.platform:Destroy()
+		end)
 	end
 
 	monsterSpawners = nil
