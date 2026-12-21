@@ -6726,24 +6726,24 @@ do
 				local returnStart = string.find(connectBlock, "return Library:Connect", 1, true)
 				if mobileStart and returnStart and mobileStart < returnStart then
 					local beforeMobile = string.sub(connectBlock, 1, mobileStart - 1)
-					local mobileNewline = string.match(beforeMobile, ".*()\\n")
+					local mobileNewline = string.match(beforeMobile, ".*()\n")
 					local mobileLineStart = mobileNewline and mobileNewline + 1 or 1
 					local indent = string.sub(connectBlock, mobileLineStart, mobileStart - 1)
 					local beforeReturn = string.sub(connectBlock, 1, returnStart - 1)
-					local returnNewline = string.match(beforeReturn, ".*()\\n")
+					local returnNewline = string.match(beforeReturn, ".*()\n")
 					local returnLineStart = returnNewline and returnNewline + 1 or returnStart
 					local mobileReplacement = table.concat({
 						indent .. "if IsMobile then",
-						indent .. "    if Event == \\"MouseButton1Down\\" then",
-						indent .. "        Event = \\"InputBegan\\"",
-						indent .. "    elseif Event == \\"MouseButton1Click\\" then",
-						indent .. "        Event = \\"Activated\\"",
-						indent .. "    elseif Event == \\"MouseButton2Down\\" or Event == \\"MouseButton2Click\\" then",
-						indent .. "        Event = \\"TouchLongPress\\"",
+						indent .. "    if Event == \"MouseButton1Down\" then",
+						indent .. "        Event = \"InputBegan\"",
+						indent .. "    elseif Event == \"MouseButton1Click\" then",
+						indent .. "        Event = \"Activated\"",
+						indent .. "    elseif Event == \"MouseButton2Down\" or Event == \"MouseButton2Click\" then",
+						indent .. "        Event = \"TouchLongPress\"",
 						indent .. "    end",
 						indent .. "end",
 						""
-					}, "\\n")
+					}, "\n")
 					local patchedConnectBlock = string.sub(connectBlock, 1, mobileLineStart - 1)
 						.. mobileReplacement
 						.. string.sub(connectBlock, returnLineStart)
