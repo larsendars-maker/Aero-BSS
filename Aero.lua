@@ -6728,11 +6728,11 @@ do
 				local returnStart = string.find(connectBlock, "return Library:Connect", 1, true)
 				if mobileStart and returnStart and mobileStart < returnStart then
 					local beforeMobile = string.sub(connectBlock, 1, mobileStart - 1)
-					local mobileNewline = string.match(beforeMobile, ".*()\n")
+					local mobileNewline = string.find(beforeMobile, "\n[^\n]*$")
 					local mobileLineStart = mobileNewline and mobileNewline + 1 or 1
 					local indent = string.sub(connectBlock, mobileLineStart, mobileStart - 1)
 					local beforeReturn = string.sub(connectBlock, 1, returnStart - 1)
-					local returnNewline = string.match(beforeReturn, ".*()\n")
+					local returnNewline = string.find(beforeReturn, "\n[^\n]*$")
 					local returnLineStart = returnNewline and returnNewline + 1 or returnStart
 					local mobileReplacement = table.concat({
 						indent .. "if IsMobile then",
