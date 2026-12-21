@@ -6692,22 +6692,6 @@ do
                     Size = UDim2New(0, 16, 0, 16),]]
 		librarySource = replaceFirstPlain(librarySource, notificationIconBlock, notificationIconReplacement)
 
-		local mobileClickBlock = [[            if IsMobile then
-                if Event == "MouseButton1Down" or Event == "MouseButton1Click" then
-                    Event = "TouchTap"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
-                    Event = "TouchLongPress"
-                end
-            end]]
-		local mobileClickReplacement = [[            if IsMobile then
-                if Event == "MouseButton1Down" then
-                    Event = "InputBegan"
-                elseif Event == "MouseButton1Click" then
-                    Event = "Activated"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
-                    Event = "TouchLongPress"
-                end
-            end]]
 		local closeButtonBlock = [[                Items["CloseButton"]:Connect("MouseButton1Down", function()
                     Library:Unload()
                 end)]]
@@ -6735,40 +6719,42 @@ do
                 end
             end)]]
 		local patchedClick, patchedClose, patchedSetting, patchedMenuInput
-		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
-		if not patchedClick then
-			-- Accept harmless whitespace/indentation changes in upstream versions.
-			local mobilePattern = 'if IsMobile then%s+if Event == "MouseButton1Down" or Event == "MouseButton1Click" then%s+Event = "TouchTap"%s+elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then%s+Event = "TouchLongPress"%s+end%s+end'
-			local updatedSource, mobilePatternReplacements = string.gsub(librarySource, mobilePattern, [[if IsMobile then
-                if Event == "MouseButton1Down" then
-                    Event = "InputBegan"
-                elseif Event == "MouseButton1Click" then
-                    Event = "Activated"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
-                    Event = "TouchLongPress"
-                end
-            end]], 1)
-			if mobilePatternReplacements > 0 then
-				librarySource = updatedSource
-				patchedClick = true
-			else
-				-- Last compatibility path: replace the old TouchTap mapping wherever
-				-- it appears, without relying on the Connect function's exact layout.
-				local touchTapReplacements
-				librarySource, touchTapReplacements = string.gsub(
-					librarySource,
-					'Event%s*=%s*"TouchTap"',
-					'Event = "Activated"',
-					1
-				)
-				if touchTapReplacements > 0 then
+		do
+			local connectStart = string.find(librarySource, "Instances.Connect = function", 1, true)
+			local connectEnd = connectStart and string.find(librarySource, "Instances.Tween = function", connectStart, true)
+			if connectStart and connectEnd then
+				local connectBlock = string.sub(librarySource, connectStart, connectEnd - 1)
+				local mobileStart = string.find(connectBlock, "if IsMobile then", 1, true)
+				local returnStart = string.find(connectBlock, "return Library:Connect", 1, true)
+				if mobileStart and returnStart and mobileStart < returnStart then
+					local beforeMobile = string.sub(connectBlock, 1, mobileStart - 1)
+					local mobileNewline = string.match(beforeMobile, ".*()\n")
+					local mobileLineStart = mobileNewline and mobileNewline + 1 or 1
+					local indent = string.sub(connectBlock, mobileLineStart, mobileStart - 1)
+					local beforeReturn = string.sub(connectBlock, 1, returnStart - 1)
+					local returnNewline = string.match(beforeReturn, ".*()\n")
+					local returnLineStart = returnNewline and returnNewline + 1 or returnStart
+					local mobileReplacement = table.concat({
+						indent .. "if IsMobile then",
+						indent .. "    if Event == \"MouseButton1Down\" then",
+						indent .. "        Event = \"InputBegan\"",
+						indent .. "    elseif Event == \"MouseButton1Click\" then",
+						indent .. "        Event = \"Activated\"",
+						indent .. "    elseif Event == \"MouseButton2Down\" or Event == \"MouseButton2Click\" then",
+						indent .. "        Event = \"TouchLongPress\"",
+						indent .. "    end",
+						indent .. "end",
+						""
+					}, "\n")
+					local patchedConnectBlock = string.sub(connectBlock, 1, mobileLineStart - 1)
+						.. mobileReplacement
+						.. string.sub(connectBlock, returnLineStart)
+					librarySource = string.sub(librarySource, 1, connectStart - 1)
+						.. patchedConnectBlock
+						.. string.sub(librarySource, connectEnd)
 					patchedClick = true
 				else
-					local hasInstanceConnect = string.find(librarySource, "Instances.Connect", 1, true) ~= nil
-					local hasDirectInstanceEvent = string.find(librarySource, "self.Instance[Event]", 1, true) ~= nil
-					local hasTouchTapMapping = string.find(librarySource, '"TouchTap"', 1, true) ~= nil
-					-- Versions without TouchTap remapping already use native GUI events.
-					patchedClick = hasInstanceConnect and hasDirectInstanceEvent and not hasTouchTapMapping
+					patchedClick = string.find(connectBlock, 'Event = "TouchTap"', 1, true) == nil
 				end
 			end
 		end
@@ -55329,7 +55315,7 @@ do
 			if equipped == true or demonMaskEquipped(true) then
 				return true
 			end
-			logger.warn("Demon Mask was not equipped; combat will continue with the current mask.")
+			logger.warn("Demon Mask was not equipped; the whitelisted fight was skipped.")
 			return false
 		end
 
@@ -56974,7 +56960,9 @@ do
 				logger.log("Doing Ant Challenge")
 
 				if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Ant Challenge"]) then
-					runtimeFns.ensureCombatDemonMask()
+					if not runtimeFns.ensureCombatDemonMask() then
+						return
+					end
 				end
 
 				runtimeFns.goTo(antChallenge.Platform.Position, "Ant Challenge")
@@ -59641,7 +59629,9 @@ do
 						end
 
 						if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Stick Bug"]) then
-							runtimeFns.ensureCombatDemonMask()
+							if not runtimeFns.ensureCombatDemonMask() then
+								return
+							end
 						end
 
 						runtimeFns.reportStatus(3)
@@ -59799,7 +59789,9 @@ do
 			end
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Stick Bug"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not runtimeFns.ensureCombatDemonMask() then
+					return
+				end
 			end
 
 			setField(label)
@@ -60420,7 +60412,9 @@ do
 		end
 
 		if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Commando Chick"]) then
-			runtimeFns.ensureCombatDemonMask()
+			if not runtimeFns.ensureCombatDemonMask() then
+				return
+			end
 		end
 
 		if helpingCommando then
@@ -60747,7 +60741,9 @@ do
 			logger.log("Preparing to kill Mondo Chick")
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Mondo Chick"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not runtimeFns.ensureCombatDemonMask() then
+					return
+				end
 			end
 
 			setField("Mountain Top Field")
@@ -60799,7 +60795,9 @@ do
 			end
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Mondo Chick"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not runtimeFns.ensureCombatDemonMask() then
+					return
+				end
 			end
 		end
 
@@ -60915,7 +60913,9 @@ do
 		local stumpSnail = not v127 and cfg.combat.demonmask and cfg.combat.dmwhitelist and cfg.combat.dmwhitelist["Stump Snail"]
 
 		if stumpSnail then
-			runtimeFns.ensureCombatDemonMask()
+			if not runtimeFns.ensureCombatDemonMask() then
+				return
+			end
 		end
 
 		if not stumpSnail and not (not cfg.convert.autoHoneyMask and not cfg.combat.demonmask or not (cfg.vars.movement == "Tween" or cfg.convert.defaultMask ~= "Demon Mask")) then
@@ -61002,7 +61002,9 @@ do
 
 				if not (not ok5 or mobCooldown(monsterSpawners["King Beetle Cave"])) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["King Beetle"]) then
-						runtimeFns.ensureCombatDemonMask()
+						if not runtimeFns.ensureCombatDemonMask() then
+							return
+						end
 					end
 
 					logger.log("Killing King Beetle")
@@ -61122,7 +61124,9 @@ do
 
 				if not (not ok3 or mobCooldown(monsterSpawners.TunnelBear)) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Tunnel Bear"]) then
-						runtimeFns.ensureCombatDemonMask()
+						if not runtimeFns.ensureCombatDemonMask() then
+							return
+						end
 					end
 
 					if cfg.vars.movement == "Walk" then
@@ -61287,7 +61291,9 @@ do
 
 				if not (not ok or mobCooldown(monsterSpawners.CoconutCrab)) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Coconut Crab"]) then
-						runtimeFns.ensureCombatDemonMask()
+						if not runtimeFns.ensureCombatDemonMask() then
+							return
+						end
 					end
 
 					logger.log("Killing Coconut Crab")
@@ -61541,7 +61547,9 @@ do
 				if not v131 then
 					if toyUse:Do("Snowbear", true) then
 						if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist.Snowbear) then
-							runtimeFns.ensureCombatDemonMask()
+							if not runtimeFns.ensureCombatDemonMask() then
+								return
+							end
 						end
 
 						if toyUse:Do("Snowbear") then
@@ -61584,7 +61592,9 @@ do
 					end
 				else
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist.Snowbear) then
-						runtimeFns.ensureCombatDemonMask()
+						if not runtimeFns.ensureCombatDemonMask() then
+							return
+						end
 					end
 
 					runtimeFns.reportStatus(3)
@@ -65571,7 +65581,9 @@ do
 
 		if partyMob then
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Robo Party"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not runtimeFns.ensureCombatDemonMask() then
+					return
+				end
 			end
 
 			local now = os.clock()
@@ -65638,7 +65650,9 @@ do
 
 		if not (not cfg.beesmas.partyspawn or not toyUse:Do("Robo Party Cake", true)) then
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Robo Party"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not runtimeFns.ensureCombatDemonMask() then
+					return
+				end
 			end
 
 			if toyUse:Do("Robo Party Cake") then
