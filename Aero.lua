@@ -664,7 +664,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Source: pinned-build-2026-12-22-r2 | Neverlose")
+print("[Aero] Source: pinned-build-2026-12-22-r3 | Neverlose")
 print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
 
 local configControlRegistry = {}
@@ -14779,8 +14779,6 @@ return Library
 			label.Parent = row
 			return label
 		end
-
-		local page
 
 		local function normalizeNewControl(control, registerChildren, ownerPage)
 			-- Controls created after their page is already active still need their
