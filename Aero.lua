@@ -14723,6 +14723,193 @@ return Library
 		end
 
 		local legacyAddTab = ui.AddTab
+
+		local function createBeeModalOpener(configKey, selectionKey)
+			local openBeeModal = function()
+					local beeSelection = configKey and cfg[configKey]
+					if type(beeSelection) ~= "table" then
+						if not configKey then return end
+						cfg[configKey] = {}
+						beeSelection = cfg[configKey]
+					end
+					local beeModels = ReplicatedStorage.BeeModels
+					local Modal = (_G.__aeroNeverloseHolder or ScreenGui):FindFirstChild("Modal")
+
+					if Modal then
+						Modal:Destroy()
+					end
+
+					local Frame12 = Instance.new("Frame")
+					Frame12.Name = "Modal"
+					Frame12.ZIndex = 10
+					Frame12.BackgroundColor3 = Color3.fromRGB(27, 27, 29)
+					Frame12.BorderSizePixel = 0
+					Frame12.AnchorPoint = ui.aeroGuiEnabled and Vector2.new(0.5, 0.5) or Vector2.new(0, 0)
+					Frame12.Position = ui.aeroGuiEnabled and UDim2.fromScale(0.5, 0.5) or UDim2.new(0.5, -125, 0.125, 0)
+					Frame12.Size = ui.aeroGuiEnabled and UDim2.new(0.9, 0, 0.82, 0) or UDim2.new(0, 250, 0.75, 0)
+					if ui.aeroGuiEnabled then
+						local modalConstraint = Instance.new("UISizeConstraint")
+						modalConstraint.MinSize = Vector2.new(230, 250)
+						modalConstraint.MaxSize = Vector2.new(460, 580)
+						modalConstraint.Parent = Frame12
+					end
+					Frame12.Parent = _G.__aeroNeverloseHolder or ScreenGui
+					if _G.__aeroRaiseOverlay then _G.__aeroRaiseOverlay(Frame12) end
+					local UICorner8 = Instance.new("UICorner")
+					UICorner8.Name = "UICorner"
+					UICorner8.CornerRadius = UDim.new(0, 4)
+					UICorner8.Parent = Frame12
+					local ScrollingFrame4 = Instance.new("ScrollingFrame")
+					ScrollingFrame4.Name = "Box"
+					ScrollingFrame4.AutomaticCanvasSize = Enum.AutomaticSize.Y
+					ScrollingFrame4.BackgroundTransparency = 1
+					ScrollingFrame4.BorderSizePixel = 0
+					ScrollingFrame4.CanvasSize = UDim2.new()
+					ScrollingFrame4.ScrollBarThickness = 6
+					ScrollingFrame4.ScrollingDirection = Enum.ScrollingDirection.Y
+					ScrollingFrame4.Size = ui.aeroGuiEnabled and UDim2.new(1, 0, 1, -38) or UDim2.new(1, 0, 1, 0)
+					ScrollingFrame4.Parent = Frame12
+					local UIPadding4 = Instance.new("UIPadding")
+					UIPadding4.Name = "UIPadding"
+					UIPadding4.PaddingBottom = UDim.new(0, 5)
+					UIPadding4.Parent = ScrollingFrame4
+					local TextButton4 = Instance.new("TextButton")
+					TextButton4.Name = "Close"
+					TextButton4.AutoButtonColor = false
+					TextButton4.BackgroundColor3 = color_4
+					TextButton4.BorderSizePixel = 0
+					TextButton4.Font = Enum.Font.GothamBold
+					TextButton4.Text = "Close"
+					TextButton4.TextColor3 = Color3.new(1, 1, 1)
+					TextButton4.TextSize = 13
+					TextButton4.Position = UDim2.new(0.5, -40, 1, -30)
+					TextButton4.Size = UDim2.new(0, 80, 0, 20)
+					TextButton4.Parent = Frame12
+					local UICorner9 = Instance.new("UICorner")
+					UICorner9.Name = "UICorner"
+					UICorner9.CornerRadius = UDim.new(0, 4)
+					UICorner9.Parent = TextButton4
+
+					TextButton4.MouseButton1Click:Connect(function()
+						Frame12:Destroy()
+					end)
+
+					local teamColors = { None = Color3.fromRGB(27, 42, 53), Red = Color3.fromRGB(234, 75, 71), Blue = Color3.fromRGB(91, 159, 237) }
+
+					local beeTeams = {
+						Rascal = "Red",
+						Bumble = "Blue",
+						Cool = "Blue",
+						Rad = "Red",
+						Looker = "Skip",
+						Bubble = "Blue",
+						Rage = "Red",
+						Frosty = "Blue",
+						Bucko = "Blue",
+						Riley = "Red",
+						Fire = "Red",
+						Diamond = "Blue",
+						Shy = "Red",
+						Demon = "Red",
+						Ninja = "Blue",
+						Carpenter = "Skip",
+						Cobalt = "Blue",
+						Crimson = "Red",
+						Vicious = "Blue",
+						Festive = "Red",
+						Tadpole = "Blue",
+						Spicy = "Red",
+						Buoyant = "Blue",
+						Precise = "Red",
+					}
+
+					for i = 1, 5 do
+						for i2 = 1, 10 do
+							local cell = state.hive.Cells["C" .. i .. "," .. i2]
+
+							if cell:FindFirstChild("Faceplate") then
+								local team = beeTeams[string.gsub(cell.CellType.Value, "Bee", "")]
+								local ImageButton2 = Instance.new("ImageButton")
+								ImageButton2.Name = "Bee"
+								ImageButton2.AutoButtonColor = false
+								ImageButton2.BackgroundColor3 = cell.Backplate.Color
+								ImageButton2.BorderSizePixel = 0
+								ImageButton2.Image = beeModels[string.gsub(cell.CellType.Value, "Bee", "")].FaceTexture.Texture
+
+								if team ~= "Skip" then
+									ImageButton2.ImageColor3 = teamColors[team and team or "None"]
+								end
+
+								ImageButton2.Position = UDim2.new(0, 5 + (i - 1) * 35, 0, 320 - (i2 - 1) * 35)
+								ImageButton2.Size = UDim2.new(0, 30, 0, 30)
+								ImageButton2.Parent = ScrollingFrame4
+								local text2 = nil
+								local textColor3 = nil
+
+								for _, child in ipairs(cell:GetChildren()) do
+									if not (child.Name ~= "LevelPart" or child.SurfaceGui.TextLabel.Text == "☢️") then
+										local textLabel = child.SurfaceGui.TextLabel
+										text2 = textLabel.Text
+										textColor3 = textLabel.TextColor3
+										break
+									end
+								end
+
+								local TextLabel3 = Instance.new("TextLabel")
+								TextLabel3.Name = "Level"
+								TextLabel3.BackgroundTransparency = 1
+								TextLabel3.Font = Enum.Font.GothamBold
+								TextLabel3.Text = text2 or "1"
+								TextLabel3.TextColor3 = textColor3 or Color3.new(1, 1, 1)
+								TextLabel3.TextSize = 10
+								TextLabel3.TextStrokeTransparency = 0
+								TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
+								TextLabel3.TextYAlignment = Enum.TextYAlignment.Bottom
+								TextLabel3.Position = UDim2.new(0, 6 + (i - 1) * 35, 0, 320 - (i2 - 1) * 35)
+								TextLabel3.Size = UDim2.new(0, 10, 0, 30)
+								TextLabel3.Parent = ScrollingFrame4
+
+								if cell:FindFirstChild("GiftedCell") then
+									local TextLabel4 = Instance.new("TextLabel")
+									TextLabel4.Name = "Gifted"
+									TextLabel4.BackgroundTransparency = 1
+									TextLabel4.Font = Enum.Font.GothamBold
+									TextLabel4.Text = "★"
+									TextLabel4.TextColor3 = Color3.fromRGB(255, 229, 0)
+									TextLabel4.TextSize = 15
+									TextLabel4.TextStrokeTransparency = 0
+									TextLabel4.Position = UDim2.new(0, 5 + (i - 1) * 35, 0, 310 - (i2 - 1) * 35)
+									TextLabel4.Size = UDim2.new(0, 10, 0, 30)
+									TextLabel4.Parent = ScrollingFrame4
+								end
+
+								if not (not beeSelection or beeSelection[selectionKey] ~= i .. "," .. i2) then
+									local TextLabel4 = Instance.new("TextLabel")
+									TextLabel4.Name = "Selected"
+									TextLabel4.BackgroundTransparency = 1
+									TextLabel4.Font = Enum.Font.GothamBold
+									TextLabel4.Text = "Sel"
+									TextLabel4.TextColor3 = textColor3 or Color3.new(1, 1, 1)
+									TextLabel4.TextSize = 10
+									TextLabel4.TextStrokeTransparency = 0
+									TextLabel4.TextXAlignment = Enum.TextXAlignment.Right
+									TextLabel4.TextYAlignment = Enum.TextYAlignment.Bottom
+									TextLabel4.Position = UDim2.new(0, 24 + (i - 1) * 35, 0, 320 - (i2 - 1) * 35)
+									TextLabel4.Size = UDim2.new(0, 10, 0, 30)
+									TextLabel4.Parent = ScrollingFrame4
+								end
+
+								ImageButton2.MouseButton1Click:Connect(function()
+									beeSelection[selectionKey] = i .. "," .. i2
+									saveConfig()
+									Frame12:Destroy()
+								end)
+							end
+						end
+					end
+				end
+			return openBeeModal
+		end
 		local nextNativeFlag = 0
 		local playerService = getService("Players")
 
@@ -14865,13 +15052,6 @@ return Library
 		ui.AddTab = function(tabName, image, twoColumn, selected)
 			-- Keep the legacy UI lazy: the Neverlose page is the only visible UI,
 			-- so building a second full set of hidden tabs and controls is wasteful.
-			local legacyTab
-			local function getLegacyTab()
-				if not legacyTab then
-					legacyTab = legacyAddTab(tabName, image, twoColumn, false)
-				end
-				return legacyTab
-			end
 			local iconId = tostring(image or ""):match("(%d+)") or "100050851789190"
 			local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
 			local nativeTwoColumn = twoColumn == true and not UserInputService.TouchEnabled and (not viewport or viewport.X >= 900)
@@ -14959,7 +15139,7 @@ return Library
 				end
 
 				legacyFolder.AddBeeModal = function(buttonText, configKey, value)
-					return getLegacyTab().AddFolder(folderName, useRightColumn).AddBeeModal(buttonText, configKey, value)
+					return createBeeModalOpener(configKey, value)
 				end
 
 				local count = (sectionCounts[folderName] or 0) + 1
