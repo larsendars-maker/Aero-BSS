@@ -14879,17 +14879,8 @@ return Library
 				Icon = iconId,
 				Columns = nativeTwoColumn and 2 or 1,
 			})
-            -- Keep Neverlose page switching explicit so content never remains in UnusedHolder.
-            local nativePageButton = page.Items and page.Items["Inactive"] and page.Items["Inactive"].Instance
-            if nativePageButton then
-                nativePageButton.MouseButton1Down:Connect(function()
-                    for _, candidatePage in ipairs(Window.Pages or {}) do
-                        if candidatePage and type(candidatePage.Turn) == "function" then
-                            candidatePage:Turn(candidatePage == page)
-                        end
-                    end
-                end)
-            end
+            -- Page:Turn and its native Inactive-button connection are provided by the embedded Neverlose library.
+            -- Do not attach a second MouseButton1Down handler here: it races the library's page debounce.
             if selected == true and type(page.Turn) == "function" then page:Turn(true) end
 			local sectionCounts = {}
 			local tabProxy = {}
