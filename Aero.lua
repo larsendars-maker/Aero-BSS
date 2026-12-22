@@ -14385,13 +14385,28 @@ return Library
                     Size = UDim2New(0, 16, 0, 16),]]
 		librarySource = replaceFirstPlain(librarySource, notificationIconBlock, notificationIconReplacement)
 
-		local mobileClickBlock = [[            if IsMobile then
-                if Event == "MouseButton1Down" or Event == "MouseButton1Click" then 
-                    Event = "TouchTap"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then 
-                    Event = "TouchLongPress"
-                end
-            end]]
+		local function replaceMobileClickBlock(source, replacementText)
+			local connectStart = string.find(source, "        Instances.Connect = function(self, Event, Callback, Name)", 1, true)
+			if not connectStart then
+				return source, false
+			end
+
+			local connectReturn = string.find(source, "            return Library:Connect(self.Instance[Event], Callback, Name)", connectStart, true)
+			local mobileStart = string.find(source, "            if IsMobile then", connectStart, true)
+			if not connectReturn or not mobileStart or mobileStart >= connectReturn then
+				return source, false
+			end
+
+			-- Match the outer mobile-condition end by indentation. This tolerates
+			-- harmless trailing spaces in the embedded upstream library.
+			local mobileEndStart = string.find(source, "\n            end", mobileStart, true)
+			if not mobileEndStart or mobileEndStart >= connectReturn then
+				return source, false
+			end
+
+			local mobileEnd = mobileEndStart + #("\n            end") - 1
+			return string.sub(source, 1, mobileStart - 1) .. replacementText .. string.sub(source, mobileEnd + 1), true
+		end
 		local mobileClickReplacement = [[            if IsMobile then
                 if Event == "MouseButton1Down" then
                     Event = "InputBegan"
@@ -14590,7 +14605,7 @@ return Library
 		pageTransitionBlock = string.gsub(pageTransitionBlock, "([^\n]+)", "    %1")
 		pageTransitionReplacement = string.gsub(pageTransitionReplacement, "([^\n]+)", "    %1")
 		local patchedClick, patchedClose, patchedSetting, patchedMenuInput, patchedPageOpenDropdown, patchedPageTransition, patchedDropdownOpen
-		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
+		librarySource, patchedClick = replaceMobileClickBlock(librarySource, mobileClickReplacement)
 		librarySource, patchedClose = replaceFirstPlain(librarySource, closeButtonBlock, closeButtonReplacement)
 		librarySource, patchedSetting = replaceFirstPlain(librarySource, menuKeySettingBlock, menuKeySettingReplacement)
 		librarySource, patchedMenuInput = replaceFirstPlain(librarySource, menuInputBlock, menuInputReplacement)
