@@ -12,6 +12,6 @@ AERO BSS — небольшой проект, который мы делаем �
 
 Start/Запуск
 
-local URL = "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/AERO_bss.lua"
+loadstring(game:HttpGet("https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/Aero.lua"))()
 
  
