@@ -21,7 +21,7 @@ if previousGui or previousHolder or previousShutdown or _aeroShared.__aeroNeverl
         pcall(previousShutdown)
     end
     local previousLibrary = _aeroShared.__aeroNeverloseLibrary or _G.__aeroNeverloseLibrary
-    if previousLibrary and type(previousLibrary.Unload) == "function" then
+    if type(previousLibrary) == "table" and type(previousLibrary.Unload) == "function" then
         pcall(function() previousLibrary:Unload() end)
     end
     if typeof(previousHolder) == "Instance" then
@@ -2321,7 +2321,7 @@ aeroShutdownFn = function()
 	pcall(function() threads:CancelAll() end)
 
 	local activeLibrary = _aeroShared.__aeroNeverloseLibrary or _G.__aeroNeverloseLibrary
-	if activeLibrary and type(activeLibrary.Unload) == "function" then
+	if type(activeLibrary) == "table" and type(activeLibrary.Unload) == "function" then
 		pcall(function() activeLibrary:Unload() end)
 	end
 	local activeHolder = _aeroShared.__aeroNeverloseHolder or _G.__aeroNeverloseHolder
@@ -75130,7 +75130,7 @@ ScreenGui.Destroying:Connect(function()
 	_G[_loadKey] = nil
 	_aeroShared[_loadKey] = nil
 	local activeLibrary = aeroNeverloseLibrary or _G.__aeroNeverloseLibrary
-	if activeLibrary and type(activeLibrary.Unload) == "function" then
+	if type(activeLibrary) == "table" and type(activeLibrary.Unload) == "function" then
 		pcall(function() activeLibrary:Unload() end)
 	end
 	local activeHolder = _G.__aeroNeverloseHolder
@@ -78416,6 +78416,9 @@ Are you sure you want to enable it?]])
 					if n then
 						local n, p = pcall(function()
 							local u = require(ReplicatedStorage.CollectiblesAnimator)
+							if type(u) ~= "table" or type(u.Spawn) ~= "function" or type(u.AnimateCollect) ~= "function" or type(u.Destroy) ~= "function" or type(u.Update) ~= "function" then
+								error("CollectiblesAnimator API is unavailable or has changed")
+							end
 
 							if not compat.isFunctionHooked(u.Spawn) then
 								local P
@@ -78524,6 +78527,9 @@ Are you sure you want to enable it?]])
 					if n then
 						local n, p = pcall(function()
 							local y = require(ReplicatedStorage.DupedTokensAnimator)
+							if type(y) ~= "table" or type(y.Spawn) ~= "function" or type(y.Destroy) ~= "function" or type(y.Charge) ~= "function" or type(y.Uncharge) ~= "function" then
+								error("DupedTokensAnimator API is unavailable or has changed")
+							end
 
 							if not compat.isFunctionHooked(y.Spawn) then
 								local P
