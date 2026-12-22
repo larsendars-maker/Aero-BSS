@@ -14882,19 +14882,20 @@ return Library
 			local iconId = tostring(image or ""):match("(%d+)") or "100050851789190"
 			local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
 			local nativeTwoColumn = twoColumn == true and not UserInputService.TouchEnabled and (not viewport or viewport.X >= 900)
-			page = Window:Page({
+			local tabPage = Window:Page({
 				Name = tabName,
 				Icon = iconId,
 				Columns = nativeTwoColumn and 2 or 1,
 			})
             -- Page:Turn and its native Inactive-button connection are provided by the embedded Neverlose library.
             -- Do not attach a second MouseButton1Down handler here: it races the library's page debounce.
-            if selected == true and type(page.Turn) == "function" then page:Turn(true) end
+            page = tabPage
+            if selected == true and type(tabPage.Turn) == "function" then tabPage:Turn(true) end
 			local sectionCounts = {}
 			local tabProxy = {}
 
 			tabProxy.AddFolder = function(folderName, useRightColumn)
-				local ownerPage = page
+				local ownerPage = tabPage
 				-- Lightweight compatibility backend. It preserves callbacks and config
 				-- updates without cloning hidden legacy GUI objects for every control.
 				local legacyFolder = {}
@@ -14974,7 +14975,7 @@ return Library
 				sectionCounts[folderName] = count
 				local displayName = count == 1 and folderName or (folderName .. " (" .. tostring(count) .. ")")
 				local side = (nativeTwoColumn and useRightColumn) and 2 or 1
-				local section = page:Section({ Name = displayName, Side = side })
+				local section = tabPage:Section({ Name = displayName, Side = side })
 				local nativeDropdowns = {}
 				local folderProxy = { NativeSection = section }
 				local sectionContent = section.Items["Content"].Instance
