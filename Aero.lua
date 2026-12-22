@@ -1,14 +1,26 @@
 local _lpInit = game:GetService("Players").LocalPlayer
 local _accKey = tostring(_lpInit and _lpInit.UserId or "0") .. "_" .. tostring(game.JobId or "local")
-local _loadKey = "atlas_loading_" .. _accKey
-local _guiKey = "atlas_gui_" .. _accKey
-local previousLoad = tonumber(_G[_loadKey])
-local previousGui = _G[_guiKey]
-local previousHolder = _G.__aeroNeverloseHolder
+local _loadKey = "aero_loading_" .. _accKey
+local _guiKey = "aero_gui_" .. _accKey
+local _legacyLoadKey = "atlas_loading_" .. _accKey
+local _legacyGuiKey = "atlas_gui_" .. _accKey
+local _aeroShared = _G
+pcall(function()
+    if type(getgenv) == "function" then
+        _aeroShared = getgenv()
+    end
+end)
+local previousLoad = tonumber(_aeroShared[_loadKey] or _G[_loadKey] or _aeroShared[_legacyLoadKey] or _G[_legacyLoadKey])
+local previousGui = _aeroShared[_guiKey] or _G[_guiKey] or _aeroShared[_legacyGuiKey] or _G[_legacyGuiKey]
+local previousHolder = _aeroShared.__aeroNeverloseHolder or _G.__aeroNeverloseHolder
+local previousShutdown = _aeroShared.__aeroShutdown or _G.__aeroShutdown
 
--- Replace an already running Aero instance instead of leaving its GUI and loops alive.
-if previousGui or previousHolder then
-    local previousLibrary = _G.__aeroNeverloseLibrary
+-- Replace an already running Aero instance before building a new GUI.
+if previousGui or previousHolder or previousShutdown or _aeroShared.__aeroNeverloseLibrary or _G.__aeroNeverloseLibrary then
+    if type(previousShutdown) == "function" then
+        pcall(previousShutdown)
+    end
+    local previousLibrary = _aeroShared.__aeroNeverloseLibrary or _G.__aeroNeverloseLibrary
     if previousLibrary and type(previousLibrary.Unload) == "function" then
         pcall(function() previousLibrary:Unload() end)
     end
@@ -21,19 +33,31 @@ if previousGui or previousHolder then
         while previousGui.Parent and os.clock() < shutdownDeadline do
             task.wait()
         end
-        if _G[_guiKey] == previousGui then
-            _G[_guiKey] = nil
-        end
+        if _aeroShared[_guiKey] == previousGui then _aeroShared[_guiKey] = nil end
+        if _G[_guiKey] == previousGui then _G[_guiKey] = nil end
+        if _aeroShared[_legacyGuiKey] == previousGui then _aeroShared[_legacyGuiKey] = nil end
+        if _G[_legacyGuiKey] == previousGui then _G[_legacyGuiKey] = nil end
     end
+    _aeroShared.__aeroNeverloseLibrary = nil
+    _aeroShared.__aeroNeverloseWindow = nil
+    _aeroShared.__aeroNeverloseHolder = nil
+    _aeroShared.__aeroRaiseOverlay = nil
+    _aeroShared.__aeroShutdown = nil
+    _G.__aeroShutdown = nil
+    _G[_legacyLoadKey] = nil
+    _aeroShared[_legacyLoadKey] = nil
+    _G[_legacyGuiKey] = nil
+    _aeroShared[_legacyGuiKey] = nil
     _G.__aeroNeverloseLibrary = nil
     _G.__aeroNeverloseWindow = nil
     _G.__aeroNeverloseHolder = nil
     _G.__aeroRaiseOverlay = nil
-elseif previousLoad and (os.clock() - previousLoad) < 30 then
-    -- Keep the guard only while another copy is still in its startup phase.
+elseif previousLoad and (os.clock() - previousLoad) < 5 then
+    -- A second copy entered while the first one is still before GUI creation.
     return
 end
 _G[_loadKey] = os.clock()
+_aeroShared[_loadKey] = _G[_loadKey]
 
 local compat = {}
 do
@@ -233,23 +257,36 @@ do
 	compat.httpRequest = rawHttpReq
 
 	compat.httpGet = function(url)
-		local ok1, res1 = pcall(function()
-			return compat.httpGet(url)
-		end)
-		if ok1 and type(res1) == "string" then return res1 end
-
-		local ok2, res2 = pcall(function()
-			return game:HttpGetAsync(url)
-		end)
-		if ok2 and type(res2) == "string" then return res2 end
+		url = tostring(url or "")
+		if url == "" then
+			error("HTTP GET requires a URL")
+		end
 
 		if type(rawHttpReq) == "function" then
-			local ok3, res3 = pcall(rawHttpReq, { Url = url, Method = "GET" })
-			if ok3 and type(res3) == "table" and type(res3.Body) == "string" then
-				return res3.Body
+			local okRequest, response = pcall(rawHttpReq, { Url = url, Method = "GET" })
+			if okRequest and type(response) == "table" and type(response.Body) == "string" and response.Success ~= false then
+				local statusCode = tonumber(response.StatusCode or response.StatusCodeNumber)
+				if not statusCode or (statusCode >= 200 and statusCode < 300) then
+					return response.Body
+				end
 			end
 		end
-		error("HTTP GET failed for " .. tostring(url))
+
+		local okAsync, asyncBody = pcall(function()
+			return game:HttpGetAsync(url)
+		end)
+		if okAsync and type(asyncBody) == "string" then
+			return asyncBody
+		end
+
+		local okHttp, httpBody = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if okHttp and type(httpBody) == "string" then
+			return httpBody
+		end
+
+		error("HTTP GET failed for " .. url .. ": " .. tostring(asyncBody or httpBody))
 	end
 
 	compat.loadstring = function(code, chunkName)
@@ -623,6 +660,7 @@ end
 
 if game.PlaceId == 15579077077 then
 	_G[_loadKey] = nil
+	_aeroShared[_loadKey] = nil
 	local okHub, body = pcall(compat.httpGet, getUrl("hivehub.lua"))
 	if okHub and type(body) == "string" then
 		local fn = compat.loadstring(body)
@@ -633,6 +671,7 @@ end
 
 if game.PlaceId ~= 1537690962 then
 	_G[_loadKey] = nil
+	_aeroShared[_loadKey] = nil
 	local StarterGui = getService("StarterGui")
 	if StarterGui then
 		pcall(function()
@@ -958,8 +997,7 @@ local cfg = {
 		enabled = false,
 		method = "Manual",
 		manual = {
-			farmfield = false,
-			planter1 = {
+			farmfield = false,			planter1 = {
 				harvest = false,
 				plant = false,
 				harvestatpercentage = true,
@@ -1958,7 +1996,6 @@ gameApi.CanBuy = function(api, item, costs, v29)
 			return false
 		end
 	end
-
 	local ipairs_ = ipairs
 	local costList = not costs[1] and { costs } or costs
 
@@ -2268,7 +2305,7 @@ connections.Cancel = function(manager, connectionId)
 end
 
 connections.CancelAll = function(manager)
-	for k, connection in pairs(connections.list) do
+	for k, connection in pairs(manager.list) do
 		pcall(function()
 			connection:Disconnect()
 		end)
@@ -2277,18 +2314,53 @@ connections.CancelAll = function(manager)
 	end
 end
 
+-- Publish an early shutdown hook so a new copy can stop the old copy even
+-- before its late ScreenGui.Destroying handler has been connected.
+local aeroShutdownFn
+local aeroShutdownStarted = false
+aeroShutdownFn = function()
+	if aeroShutdownStarted then
+		return
+	end
+	aeroShutdownStarted = true
+
+	if state and type(state.restorePerformanceProfile) == "function" then
+		pcall(state.restorePerformanceProfile)
+	end
+	pcall(stopMovement)
+	pcall(function() connections:CancelAll() end)
+	pcall(function() threads:CancelAll() end)
+
+	local activeLibrary = _aeroShared.__aeroNeverloseLibrary or _G.__aeroNeverloseLibrary
+	if activeLibrary and type(activeLibrary.Unload) == "function" then
+		pcall(function() activeLibrary:Unload() end)
+	end
+	local activeHolder = _aeroShared.__aeroNeverloseHolder or _G.__aeroNeverloseHolder
+	if activeHolder then
+		pcall(function() activeHolder:Destroy() end)
+	end
+	local activeGui = _aeroShared[_guiKey] or _G[_guiKey] or _aeroShared[_legacyGuiKey] or _G[_legacyGuiKey]
+	if activeGui then
+		pcall(function() activeGui:Destroy() end)
+	end
+end
+_aeroShared.__aeroShutdown = aeroShutdownFn
+_G.__aeroShutdown = aeroShutdownFn
+
 local ui = {}
 local uiParts = {}
 ui.aeroGuiEnabled = true
 
-if _G[_guiKey] then
-	pcall(function() _G[_guiKey]:Destroy() end)
+local registeredGui = _aeroShared[_guiKey] or _G[_guiKey]
+if registeredGui then
+	pcall(function() registeredGui:Destroy() end)
 	local now = os.clock()
 
-	while _G[_guiKey] and os.clock() - now < 3 do
+	while registeredGui.Parent and os.clock() - now < 3 do
 		RunService.Heartbeat:Wait()
 	end
-	_G[_guiKey] = nil
+	if _G[_guiKey] == registeredGui then _G[_guiKey] = nil end
+	if _aeroShared[_guiKey] == registeredGui then _aeroShared[_guiKey] = nil end
 end
 
 local ScreenGui = Instance.new("ScreenGui")
@@ -2302,7 +2374,9 @@ do
 	if not pcall(function() ScreenGui.Parent = guiParent end) then
 		ScreenGui.Parent = localPlayer:WaitForChild("PlayerGui")
 	end
+	ScreenGui.Enabled = false
 	_G[_guiKey] = ScreenGui
+	_aeroShared[_guiKey] = ScreenGui
 	local visible = true
 	local fieldClones = {}
 	local aeroRefs = {}
@@ -2921,8 +2995,7 @@ do
 		ScrollingFrame.ScrollBarThickness = ui.aeroGuiEnabled and 2 or 6
 		ScrollingFrame.ScrollBarImageColor3 = ui.aeroGuiEnabled and aeroBlue or Color3.fromRGB(180, 180, 180)
 		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
+		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
 		ScrollingFrame.Parent = Frame9
 		ScrollingFrame.ZIndex = 2
 		local UIListLayout3 = Instance.new("UIListLayout")
@@ -3921,7 +3994,6 @@ do
 				end
 				clone5.Parent = box
 				uiParts.layoutSwitch(switch)
-
 				if not (not options or not options.Tooltip) then
 					local ImageButton2 = Instance.new("ImageButton")
 					ImageButton2.Name = "Indicator"
@@ -4921,8 +4993,7 @@ do
 					end
 					v79 = measuredHeight
 					TweenService:Create(clone4, TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = v76 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1, 0, 0, 23) }):Play()
-				end
-			end
+				end			end
 
 			folderApi.SetVisible = function(visible2)
 				clone4.Visible = visible2
@@ -5922,7 +5993,6 @@ do
 				switch2.Position = UDim2.new(0, 0, 0, 25)
 				switch2.Parent = clone2
 				uiParts.layoutSwitch(switch2)
-
 				if not (not itemConfig or not itemConfig[2]) then
 					switch2.Text = utf8.char(10003)
 					lockUpgrade = true
@@ -6650,7 +6720,7 @@ do
 	local aeroMenuKeyLabel = nil
 
 	local function initializeNeverloseAdapter()
-		local librarySource = [====[
+		local function buildEmbeddedNeverloseLibrary()
 local Library do 
     local Workspace = game:GetService("Workspace")
     local UserInputService = game:GetService("UserInputService")
@@ -6725,9 +6795,9 @@ local Library do
         FadeSpeed = 0.2,
 
         Folders = {
-            Directory = "lyapossss",
-            Configs = "lyapossss/Configs",
-            Assets = "lyapossss/Assets",
+            Directory = "Aero",
+            Configs = "Aero/Configs",
+            Assets = "Aero/Assets",
         },
 
         -- Ignore below
@@ -6921,8 +6991,7 @@ local Library do
                 return
             end
 
-            return self.Tween, self.Info, self.Goal
-        end
+            return self.Tween, self.Info, self.Goal        end
 
         Tween.Pause = function(self)
             if not self.Tween then 
@@ -7025,9 +7094,11 @@ local Library do
             end
 
             if IsMobile then
-                if Event == "MouseButton1Down" or Event == "MouseButton1Click" then 
-                    Event = "TouchTap"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then 
+                if Event == "MouseButton1Down" then
+                    Event = "InputBegan"
+                elseif Event == "MouseButton1Click" then
+                    Event = "Activated"
+                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
                     Event = "TouchLongPress"
                 end
             end
@@ -7373,35 +7444,93 @@ local Library do
     })    
 
     Library.Unload = function(self)
-        for Index, Value in self.Connections do 
-            Value.Connection:Disconnect()
+        if self.Unloading then
+            return
         end
+        self.Unloading = true
 
-        for Index, Value in self.Threads do 
-            coroutine.close(Value)
+        local openFrames = {}
+        for _, openFrame in pairs(self.OpenFrames or {}) do
+            TableInsert(openFrames, openFrame)
         end
-
-        if self.Holder then 
-            self.Holder:Clean()
-        end
-
-        if self.UnusedHolder then 
-            self.UnusedHolder:Clean()
-        end
-
-        if self.WatermarkFrame then
-            self.WatermarkFrame.Instance:Destroy()
-            self.WatermarkFrame = nil
-        end
-
-        for _, Object in pairs(self.ToClean) do
-            if Object and Object.Parent then
-                Object:Destroy()
+        for _, openFrame in ipairs(openFrames) do
+            if openFrame and type(openFrame.SetOpen) == "function" then
+                pcall(function()
+                    openFrame:SetOpen(false)
+                end)
             end
         end
 
-        Library = nil 
-        getgenv().Library = nil
+        for _, entry in ipairs(self.Connections or {}) do
+            local connection = entry and entry.Connection
+            if connection then
+                pcall(function()
+                    connection:Disconnect()
+                end)
+                entry.Connection = nil
+            end
+        end
+        local function clearTable(t)
+            if type(table.clear) == "function" then
+                table.clear(t)
+            else
+                for key in pairs(t) do
+                    t[key] = nil
+                end
+            end
+        end
+        pcall(clearTable, self.Connections or {})
+
+        for _, thread in ipairs(self.Threads or {}) do
+            if type(thread) == "thread" then
+                pcall(function()
+                    if coroutine.status(thread) ~= "dead" then
+                        coroutine.close(thread)
+                    end
+                end)
+            end
+        end
+        pcall(clearTable, self.Threads or {})
+
+        if self.Holder then
+            pcall(function()
+                self.Holder:Clean()
+            end)
+        end
+        if self.UnusedHolder then
+            pcall(function()
+                self.UnusedHolder:Clean()
+            end)
+        end
+        if self.WatermarkFrame and self.WatermarkFrame.Instance then
+            pcall(function()
+                self.WatermarkFrame.Instance:Destroy()
+            end)
+            self.WatermarkFrame = nil
+        end
+
+        for _, object in ipairs(self.ToClean or {}) do
+            if object then
+                pcall(function()
+                    object:Destroy()
+                end)
+            end
+        end
+        pcall(clearTable, self.ToClean or {})
+        pcall(clearTable, self.OpenFrames or {})
+
+        local environment = _G
+        pcall(function()
+            if type(getgenv) == "function" then
+                environment = getgenv()
+            end
+        end)
+        if environment and environment.Library == self then
+            environment.Library = nil
+        end
+        if _G.Library == self then
+            _G.Library = nil
+        end
     end
 
     Library.GetImage = function(self, Image)
@@ -7443,18 +7572,25 @@ local Library do
     end
 
     Library.Connect = function(self, Event, Callback, Name)
+        if self.Unloading or not Event or type(Callback) ~= "function" then
+            return nil
+        end
+
         Name = Name or StringFormat("connection_number_%s_%s", self.UnnamedConnections + 1, HttpService:GenerateGUID(false))
+
+        local ok, connection = pcall(function()
+            return Event:Connect(Callback)
+        end)
+        if not ok or not connection then
+            return nil
+        end
 
         local NewConnection = {
             Event = Event,
             Callback = Callback,
             Name = Name,
-            Connection = nil
+            Connection = connection
         }
-
-        Library:Thread(function()
-            NewConnection.Connection = Event:Connect(Callback)
-        end)
 
         TableInsert(self.Connections, NewConnection)
         return NewConnection
@@ -7854,8 +7990,7 @@ local Library do
                 
                 Items["Palette"] = Instances:Create("TextButton", {
                     Parent = Items["ColorpickerWindow"].Instance,
-                    Name = "\0",
-                    FontFace = Library.Font,
+                    Name = "\0",                    FontFace = Library.Font,
                     TextColor3 = FromRGB(0, 0, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = "",
@@ -8771,6 +8906,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Data.Title,
                     BackgroundTransparency = 1,
+                    Position = UDim2New(0, 22, 0, 0),
                     Size = UDim2New(0, 0, 0, 15),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.XY,
@@ -8803,7 +8939,7 @@ local Library do
                     Size = UDim2New(0, 0, 0, 15),
                     BorderSizePixel = 0,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(0, 0, 0, 20),
+                    Position = UDim2New(0, 22, 0, 20),
                     BorderColor3 = FromRGB(0, 0, 0),
                     AutomaticSize = Enum.AutomaticSize.XY,
                     TextSize = 14,
@@ -8839,10 +8975,10 @@ local Library do
                     Name = "\0",
                     ImageColor3 = FromRGB(255, 255, 255),
                     BorderColor3 = FromRGB(0, 0, 0),
-                    AnchorPoint = Vector2New(1, 0),
+                    AnchorPoint = Vector2New(0, 0),
                     Image = "rbxassetid://"..Data.Icon,
                     BackgroundTransparency = 1,
-                    Position = UDim2New(1, 0, 0, 0),
+                    Position = UDim2New(0, 0, 0, 0),
                     Size = UDim2New(0, 16, 0, 16),
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(255, 255, 255)
@@ -8853,8 +8989,7 @@ local Library do
                         Parent = Items["Icon"].Instance,
                         Name = "\0",
                         Rotation = -115,
-                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
-                    }):AddToTheme({Color = function()
+                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}                    }):AddToTheme({Color = function()
                         return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
                     end})             
                 else
@@ -9242,7 +9377,7 @@ local Library do
                 })  Items["CloseIcon"]:AddToTheme({ImageColor3 = "Text"})        
                 
                 Items["CloseButton"]:Connect("MouseButton1Down", function()
-                    Library:Unload()
+                    Window:SetOpen(false)
                 end)
 
                 Items["CloseIconAccent"] = Instances:Create("Frame", {
@@ -9853,17 +9988,9 @@ local Library do
                     Flag = "BackgroundTransparency",
                     Callback = function(Value)
                         Window:SetTransparency(Value)
-                    end
-                })
+                    end                })
 
-                Settings:Keybind({
-                    Name = "Menu Keybind",
-                    Flag = "MenuBind",
-                    Default = Enum.KeyCode.Z,
-                    Callback = function(Value)
-                        Window:SetOpen(Value)
-                    end
-                })
+                -- Menu keybind is managed by the AERO Settings page.
 
                 Window.Items = Items
             end
@@ -9879,43 +10006,28 @@ local Library do
             end
 
             function Window:SetOpen(Bool)
-                if Debounce then 
-                    return
-                end
+                local shouldOpen = Bool == true
+                Window.IsOpen = shouldOpen
 
-                Window.IsOpen = Bool
-
-                Debounce = true 
-
-                if Window.IsOpen then 
-                    Items["MainFrame"].Instance.Visible = true 
-                end
-
-                local Descendants = Items["MainFrame"].Instance:GetDescendants()
-                TableInsert(Descendants, Items["MainFrame"].Instance)
-
-                local NewTween
-
-                for Index, Value in Descendants do 
-                    local TransparencyProperty = Tween:GetProperty(Value)
-
-                    if not TransparencyProperty then
-                        continue 
+                if not shouldOpen then
+                    local openFrames = {}
+                    for _, openFrame in Library.OpenFrames do
+                        TableInsert(openFrames, openFrame)
                     end
-
-                    if type(TransparencyProperty) == "table" then 
-                        for _, Property in TransparencyProperty do 
-                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                    for _, openFrame in ipairs(openFrames) do
+                        if openFrame and type(openFrame.SetOpen) == "function" then
+                            pcall(function()
+                                openFrame:SetOpen(false)
+                            end)
                         end
-                    else
-                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
                     end
                 end
-                
-                NewTween.Tween.Completed:Connect(function()
-                    Debounce = false 
-                    Items["MainFrame"].Instance.Visible = Window.IsOpen
-                end)
+
+                local mainFrame = Items["MainFrame"] and Items["MainFrame"].Instance
+                if mainFrame then
+                    mainFrame.Visible = shouldOpen
+                end
+                Debounce = false
             end
 
             if IsMobile then 
@@ -10072,13 +10184,13 @@ local Library do
             end
 
             Library:Connect(UserInputService.InputBegan, function(Input)
-                if tostring(Input.KeyCode) == Library.MenuKeybind or tostring(Input.UserInputType) == Library.MenuKeybind then
+                if not UserInputService:GetFocusedTextBox()
+                    and (tostring(Input.KeyCode) == Library.MenuKeybind or tostring(Input.UserInputType) == Library.MenuKeybind) then
                     Window:SetOpen(not Window.IsOpen)
                 end
             end)
 
             Window:SetCenter()
-            task.wait()
             Window:SetOpen(true)
             return setmetatable(Window, Library)
         end
@@ -10430,62 +10542,49 @@ local Library do
             local Debounce = false
 
             function Page:Turn(Bool)
-                if Debounce then 
-                    return 
+                if Debounce then
+                    return
                 end
 
-                Page.Active = Bool 
-                
+                local shouldActivate = Bool == true
+                if Page.Active == shouldActivate then
+                    return
+                end
+
                 Debounce = true
-                Items["Page"].Instance.Visible = Bool 
-                Items["Page"].Instance.Parent = Bool and Page.Window.Items["Content"].Instance or Library.UnusedHolder.Instance
+                Page.Active = shouldActivate
+                local pageInstance = Items["Page"].Instance
+                pageInstance.Visible = shouldActivate
+                pageInstance.Parent = shouldActivate and Page.Window.Items["Content"].Instance or Library.UnusedHolder.Instance
 
-                if Page.Active then
-                    Items["Inactive"]:Tween(nil, {BackgroundTransparency = 0.25})
-                    Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
-
-                    for Index, Value in Page.Sections do 
-                        task.spawn(function()
-                            Value:TweenElements(true)
+                for _, Section in Page.Sections do
+                    if Section and type(Section.TweenElements) == "function" then
+                        pcall(function()
+                            Section:TweenElements(shouldActivate, true)
                         end)
                     end
+                end
+
+                local transitionInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                Items["Inactive"]:Tween(transitionInfo, {
+                    BackgroundTransparency = shouldActivate and 0.25 or 1
+                })
+                local pageTween = Items["Page"]:Tween(transitionInfo, {
+                    Position = shouldActivate and UDim2New(0, 0, 0, 0) or UDim2New(0, 0, 0, 60)
+                })
+
+                if pageTween and pageTween.Tween then
+                    local completedConnection
+                    completedConnection = pageTween.Tween.Completed:Connect(function()
+                        if completedConnection then
+                            completedConnection:Disconnect()
+                            completedConnection = nil
+                        end
+                        Debounce = false
+                    end)
                 else
-                    Items["Inactive"]:Tween(nil, {BackgroundTransparency = 1})
-                    Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 60)})
-                end
-
-                local AllInstances = Items["Page"].Instance:GetDescendants()
-                TableInsert(AllInstances, Items["Page"].Instance)
-                
-                local NewTween 
-
-                for Index, Value in AllInstances do 
-                    local TransparencyProperty = Tween:GetProperty(Value)
-
-                    if not TransparencyProperty then 
-                        continue
-                    end
-
-                    if type(TransparencyProperty) == "table" then 
-                        for _, Property in TransparencyProperty do 
-                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
-                        end
-                    else
-                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
-                    end
-                end
-
-                Library:Connect(NewTween.Tween.Completed, function()
                     Debounce = false
-
-                    if not Page.Active then 
-                        for Index, Value in Page.Sections do 
-                            task.spawn(function()
-                                Value:TweenElements(false, true)
-                            end)   
-                        end
-                    end
-                end)
+                end
             end
 
             Items["Inactive"]:Connect("MouseButton1Down", function()
@@ -10888,8 +10987,7 @@ local Library do
                         })
 
                         SubItems["MessageText"] = Instances:Create("TextLabel", {
-                            Parent = SubItems["RealMessage"].Instance,
-                            Name = "\0",
+                            Parent = SubItems["RealMessage"].Instance,                            Name = "\0",
                             FontFace = Library.Font,
                             TextColor3 = FromRGB(240, 240, 240),
                             BorderColor3 = FromRGB(0, 0, 0),
@@ -11888,7 +11986,6 @@ local Library do
             function Toggle:SetVisibility(Bool)
                 Items["Toggle"].Instance.Visible = Bool 
             end
-
             function Toggle:Colorpicker(Data)
                 Data = Data or { }
 
@@ -11945,8 +12042,8 @@ local Library do
 
             function Toggle:RefreshPosition(Bool)
                 if Bool then 
-                    Items["Indicator"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
-                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 24, 0, 0)})
+                    Items["Indicator"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                    Items["Text"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 24, 0, 0)})
                 else
                     Items["Indicator"].Instance.Position = UDim2New(0, 60, 0, 0)
                     Items["Text"].Instance.Position = UDim2New(0, 84, 0, 0)
@@ -12312,8 +12409,8 @@ local Library do
 
             function Slider:RefreshPosition(Bool)
                 if Bool then 
-                    Items["RealSlider"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 20, 1, -3)})
-                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                    Items["RealSlider"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 20, 1, -3)})
+                    Items["Text"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
                 -- Items["Value"].Instance.TextTransparency = 0.3
                 else
                     Items["RealSlider"].Instance.Position = UDim2New(0, 80, 1, -3)
@@ -12594,8 +12691,8 @@ local Library do
 
             function Dropdown:RefreshPosition(Bool)
                 if Bool then
-                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
-                    Items["RealDropdown"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
+                    Items["Text"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                    Items["RealDropdown"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
                 else
                     Items["Text"].Instance.Position = UDim2New(0, 30, 0.5, 0)
                     Items["RealDropdown"].Instance.Position = UDim2New(1, 30, 0, 0)
@@ -12620,98 +12717,80 @@ local Library do
                 Items["Gradient"].Instance.Enabled = false
             end)
 
-            local RenderStepped 
+            local RenderStepped
 
             function Dropdown:SetOpen(Bool)
-                if Debounce then 
+                if Debounce then
                     return
                 end
 
-                Dropdown.IsOpen = Bool
+                local shouldOpen = Bool == true
+                if Dropdown.IsOpen == shouldOpen then
+                    return
+                end
 
-                Debounce = true 
+                Dropdown.IsOpen = shouldOpen
+                Debounce = true
 
-                if Dropdown.IsOpen then 
-                    Items["OptionHolder"].Instance.Visible = true
+                if shouldOpen then
+                    for _, OpenDropdown in Library.OpenFrames do
+                        if OpenDropdown ~= Dropdown and not Dropdown.Section.IsSettings then
+                            pcall(function()
+                                OpenDropdown:SetOpen(false)
+                            end)
+                        end
+                    end
+
                     Items["OptionHolder"].Instance.Parent = Library.Holder.Instance
-
+                    Items["OptionHolder"].Instance.Visible = true
                     Items["ArrowIcon"]:Tween(nil, {Rotation = 180, ImageColor3 = FromRGB(255, 255, 255)})
                     Items["Gradient"].Instance.Enabled = true
-                    
-                    Library:Thread(function()
-                        for Index, Value in Dropdown.OptionsWithIndexes do 
-                            task.spawn(function()
-                                Value:RefreshPosition(true)
-                            end)
-                            task.wait(0.05)
+
+                    for _, OptionData in Dropdown.OptionsWithIndexes do
+                        if OptionData.Selected then
+                            OptionData.OptionAccent.Instance.Position = UDim2New(0, 0, 0.5, 0)
+                            OptionData.OptionText.Instance.Position = UDim2New(0, 15, 0.5, 0)
+                        else
+                            OptionData.OptionText.Instance.Position = UDim2New(0, 0, 0.5, 0)
                         end
-                    end)
-                    
+                    end
+
+                    if RenderStepped then
+                        RenderStepped:Disconnect()
+                    end
                     RenderStepped = RunService.RenderStepped:Connect(function()
-                        Items["OptionHolder"].Instance.Position = UDim2New(0, Items["RealDropdown"].Instance.AbsolutePosition.X, 0, Items["RealDropdown"].Instance.AbsolutePosition.Y + Items["RealDropdown"].Instance.AbsoluteSize.Y + 5)
-                        Items["OptionHolder"].Instance.Size = UDim2New(0, Items["RealDropdown"].Instance.AbsoluteSize.X, 0, Dropdown.OptionHolderSize)
+                        local dropdown = Items["RealDropdown"].Instance
+                        local holder = Items["OptionHolder"].Instance
+                        if not dropdown or not dropdown.Parent or not holder or not holder.Parent then
+                            if RenderStepped then
+                                RenderStepped:Disconnect()
+                                RenderStepped = nil
+                            end
+                            return
+                        end
+                        holder.Position = UDim2New(0, dropdown.AbsolutePosition.X, 0, dropdown.AbsolutePosition.Y + dropdown.AbsoluteSize.Y + 5)
+                        holder.Size = UDim2New(0, dropdown.AbsoluteSize.X, 0, Dropdown.OptionHolderSize)
                     end)
-
-                    for Index, Value in Library.OpenFrames do 
-                        if Value ~= Dropdown and not Dropdown.Section.IsSettings then 
-                            Value:SetOpen(false)
-                        end
-                    end
-
-                    Library.OpenFrames[Dropdown] = Dropdown 
+                    Library.OpenFrames[Dropdown] = Dropdown
                 else
-                    if not Dropdown.IsOpen then
-                        for Index, Value in Dropdown.OptionsWithIndexes do 
-                            task.spawn(function()
-                                Value:RefreshPosition(false)
-                            end)
-                        end
-                    end
-
-                    if Library.OpenFrames[Dropdown] then 
-                        Library.OpenFrames[Dropdown] = nil
-                    end
-
-                    if RenderStepped then 
+                    Library.OpenFrames[Dropdown] = nil
+                    if RenderStepped then
                         RenderStepped:Disconnect()
                         RenderStepped = nil
                     end
-
                     Items["ArrowIcon"]:Tween(nil, {Rotation = 0, ImageColor3 = FromRGB(141, 141, 150)})
                     Items["Gradient"].Instance.Enabled = false
+                    Items["OptionHolder"].Instance.Visible = false
+                    Items["OptionHolder"].Instance.Parent = Library.UnusedHolder.Instance
                 end
 
-                local Descendants = Items["OptionHolder"].Instance:GetDescendants()
-                TableInsert(Descendants, Items["OptionHolder"].Instance)
-
-                local NewTween
-
-                for Index, Value in Descendants do 
-                    local TransparencyProperty = Tween:GetProperty(Value)
-
-                    if not TransparencyProperty then
-                        continue 
-                    end
-
-                    if not Value.ClassName:find("UI") then 
-                        Value.ZIndex = (Dropdown.IsOpen and Dropdown.Section.IsSettings and 8) or (Dropdown.IsOpen and 3) or 1
-                    end
-
-                    if type(TransparencyProperty) == "table" then 
-                        for _, Property in TransparencyProperty do 
-                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
-                        end
-                    else
-                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                for _, Descendant in Items["OptionHolder"].Instance:GetDescendants() do
+                    if not Descendant.ClassName:find("UI") then
+                        Descendant.ZIndex = (shouldOpen and Dropdown.Section.IsSettings and 8) or (shouldOpen and 3) or 1
                     end
                 end
-                
-                NewTween.Tween.Completed:Connect(function()
-                    Debounce = false 
-                    Items["OptionHolder"].Instance.Visible = Dropdown.IsOpen
-                    task.wait(0.2)
-                    Items["OptionHolder"].Instance.Parent = not Dropdown.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
-                end)
+
+                Debounce = false
             end
 
             function Dropdown:Set(Option)
@@ -12845,10 +12924,10 @@ local Library do
                 function OptionData:RefreshPosition(Bool)
                     if Bool then 
                         if OptionData.Selected then
-                            OptionAccent:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
-                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 15, 0.5, 0)})
+                            OptionAccent:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                            OptionText:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 15, 0.5, 0)})
                         else
-                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                            OptionText:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
                         end
                     else
                         if OptionData.Selected then
@@ -12860,7 +12939,7 @@ local Library do
                     end
 
                     --if Bool then
-                        --OptionAccent:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                        --OptionAccent:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
                     --else
                         --OptionAccent.Instance.Position = UDim2New(0, 30, 0.5, 0)
                     --end
@@ -12868,10 +12947,10 @@ local Library do
                     --[[
                     if Bool then 
                         if OptionData.Selected then 
-                            OptionAccent:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
-                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 15, 0.5, 0)})
+                            OptionAccent:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                            OptionText:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 15, 0.5, 0)})
                         else
-                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                            OptionText:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
                         end
                     else
                         if OptionData.Selected then
@@ -12906,7 +12985,6 @@ local Library do
                         if OptionData.Selected then 
                             Dropdown.Value = OptionData.Name
                             Library.Flags[Dropdown.Flag] = OptionData.Name
-
                             OptionData.Selected = true
                             OptionData:Toggle("Active")
 
@@ -13066,18 +13144,18 @@ local Library do
 
             function Label:RefreshPosition(Bool)
                 if Bool then 
-                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 5)})
+                    Items["Text"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 5)})
 
                     if Items["SubElements"] then
-                        Items["SubElements"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
-                        Tween:Create(Items["Label"].Instance:FindFirstChild("nig"), TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, -16, 1, -6)}, true)
+                        Items["SubElements"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
+                        Tween:Create(Items["Label"].Instance:FindFirstChild("nig"), TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, -16, 1, -6)}, true)
                     end
                 else 
                     Items["Text"].Instance.Position = UDim2New(0, 30, 0, 5)
 
                     if Items["SubElements"] then
-                        Items["SubElements"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 30, 0, 30)})
-                        Tween:Create(Items["Label"].Instance:FindFirstChild("nig"), TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 30, 1, -6)}, true)
+                        Items["SubElements"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 30, 0, 30)})
+                        Tween:Create(Items["Label"].Instance:FindFirstChild("nig"), TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 30, 1, -6)}, true)
                     end
                 end
             end
@@ -13374,9 +13452,9 @@ local Library do
 
             function Keybind:RefreshPosition(Bool)
                 if Bool then 
-                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 5)})
-                    Items["SubElements"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
-                    Items["Modes"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
+                    Items["Text"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 5)})
+                    Items["SubElements"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
+                    Items["Modes"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
                 else
                     Items["Text"].Instance.Position = UDim2New(0, 30, 0, 5)
                     Items["SubElements"].Instance.Position = UDim2New(0, 30, 0, 30)
@@ -13745,7 +13823,7 @@ local Library do
 
             function Textbox:RefreshPosition(Bool)
                 if Bool then
-                    Items["Background"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                    Items["Background"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
                 else
                     Items["Background"].Instance.Position = UDim2New(0, 30, 0, 0)
                 end
@@ -13906,8 +13984,7 @@ local Library do
                     PaddingLeft = UDimNew(0, 8)
                 })      
                 
-                Items["_"] = Instances:Create("Frame", {
-                    Parent = Items["Listbox"].Instance,
+                Items["_"] = Instances:Create("Frame", {                    Parent = Items["Listbox"].Instance,
                     Name = "\0",
                     Size = UDim2New(1, 0, 0, 10),
                     Position = UDim2New(0, 0, 0, 25),
@@ -13940,9 +14017,9 @@ local Library do
 
             function Dropdown:RefreshPosition(Bool)
                 if Bool then
-                    Items["Background"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
-                    Items["Search"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
-                    Items["_"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 25)})
+                    Items["Background"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
+                    Items["Search"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                    Items["_"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 25)})
                 else
                     Items["Background"].Instance.Position = UDim2New(0, 30, 0, 30)
                     Items["Search"].Instance.Position = UDim2New(0, 30, 0, 0)
@@ -14320,318 +14397,11 @@ end
 getgenv().Library = Library
 return Library
 
-]====]
-		if type(librarySource) ~= "string" or librarySource == "" then
-			warn("[Aero] Embedded Neverlose UI library source is empty.")
-			return false
 		end
 
-		librarySource = string.gsub(librarySource, "lyapossss", "Aero")
-		-- Shorten the library's fixed one-second control-position tweens for low-end devices.
-		librarySource = string.gsub(librarySource, "TweenInfo%.new%(1, Enum%.EasingStyle%.Quint, Enum%.EasingDirection%.Out%)", "TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)")
-		local function replaceFirstPlain(source, searchText, replacementText)
-			local first, last = string.find(source, searchText, 1, true)
-			if not first then
-				-- Treat an already-applied compatibility patch as successful.
-				return source, string.find(source, replacementText, 1, true) ~= nil
-			end
-			return string.sub(source, 1, first - 1) .. replacementText .. string.sub(source, last + 1), true
-		end
-		local function replaceDropdownOpenFunction(source, replacementText)
-			local functionStart = string.find(source, "function Dropdown:SetOpen(Bool)", 1, true)
-			if not functionStart then
-				return source, false
-			end
-			local declarationStart = nil
-			local cursor = 1
-			while true do
-				local found = string.find(source, "            local RenderStepped", cursor, true)
-				if not found or found >= functionStart then
-					break
-				end
-				declarationStart = found
-				cursor = found + 1
-			end
-			local nextFunction = string.find(source, "            function Dropdown:Set(Option)", functionStart, true)
-			if not declarationStart or not nextFunction then
-				return source, false
-			end
-			return string.sub(source, 1, declarationStart - 1) .. replacementText .. string.sub(source, nextFunction), true
-		end
-		local notificationTitleBlock = [[                    Text = Data.Title,
-                    BackgroundTransparency = 1,
-                    Size = UDim2New(0, 0, 0, 15),]]
-		local notificationTitleReplacement = [[                    Text = Data.Title,
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(0, 22, 0, 0),
-                    Size = UDim2New(0, 0, 0, 15),]]
-		librarySource = replaceFirstPlain(librarySource, notificationTitleBlock, notificationTitleReplacement)
-		local notificationDescriptionBlock = [[                    Position = UDim2New(0, 0, 0, 20),
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.XY,]]
-		local notificationDescriptionReplacement = [[                    Position = UDim2New(0, 22, 0, 20),
-                    BorderColor3 = FromRGB(0, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.XY,]]
-		librarySource = replaceFirstPlain(librarySource, notificationDescriptionBlock, notificationDescriptionReplacement)
-		local notificationIconBlock = [[                    AnchorPoint = Vector2New(1, 0),
-                    Image = "rbxassetid://"..Data.Icon,
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(1, 0, 0, 0),
-                    Size = UDim2New(0, 16, 0, 16),]]
-		local notificationIconReplacement = [[                    AnchorPoint = Vector2New(0, 0),
-                    Image = "rbxassetid://"..Data.Icon,
-                    BackgroundTransparency = 1,
-                    Position = UDim2New(0, 0, 0, 0),
-                    Size = UDim2New(0, 16, 0, 16),]]
-		librarySource = replaceFirstPlain(librarySource, notificationIconBlock, notificationIconReplacement)
-
-		local function replaceMobileClickBlock(source, replacementText)
-			local connectStart = string.find(source, "        Instances.Connect = function(self, Event, Callback, Name)", 1, true)
-			if not connectStart then
-				return source, false
-			end
-
-			local connectReturn = string.find(source, "            return Library:Connect(self.Instance[Event], Callback, Name)", connectStart, true)
-			local mobileStart = string.find(source, "            if IsMobile then", connectStart, true)
-			if not connectReturn or not mobileStart or mobileStart >= connectReturn then
-				return source, false
-			end
-
-			-- Match the outer mobile-condition end by indentation. This tolerates
-			-- harmless trailing spaces in the embedded upstream library.
-			local mobileEndStart = string.find(source, "\n            end", mobileStart, true)
-			if not mobileEndStart or mobileEndStart >= connectReturn then
-				return source, false
-			end
-
-			local mobileEnd = mobileEndStart + #("\n            end") - 1
-			return string.sub(source, 1, mobileStart - 1) .. replacementText .. string.sub(source, mobileEnd + 1), true
-		end
-		local mobileClickReplacement = [[            if IsMobile then
-                if Event == "MouseButton1Down" then
-                    Event = "InputBegan"
-                elseif Event == "MouseButton1Click" then
-                    Event = "Activated"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
-                    Event = "TouchLongPress"
-                end
-            end]]
-		local closeButtonBlock = [[                Items["CloseButton"]:Connect("MouseButton1Down", function()
-                    Library:Unload()
-                end)]]
-		local closeButtonReplacement = [[                Items["CloseButton"]:Connect("MouseButton1Down", function()
-                    Window:SetOpen(false)
-                end)]]
-		local menuKeySettingBlock = [[                Settings:Keybind({
-                    Name = "Menu Keybind",
-                    Flag = "MenuBind",
-                    Default = Enum.KeyCode.Z,
-                    Callback = function(Value)
-                        Window:SetOpen(Value)
-                    end
-                })]]
-		local menuKeySettingReplacement = [[                -- Menu keybind is managed by the AERO Settings page.]]
-		local menuInputBlock = [[            Library:Connect(UserInputService.InputBegan, function(Input)
-                if tostring(Input.KeyCode) == Library.MenuKeybind or tostring(Input.UserInputType) == Library.MenuKeybind then
-                    Window:SetOpen(not Window.IsOpen)
-                end
-            end)]]
-		local menuInputReplacement = [[            Library:Connect(UserInputService.InputBegan, function(Input)
-                if not UserInputService:GetFocusedTextBox()
-                    and (tostring(Input.KeyCode) == Library.MenuKeybind or tostring(Input.UserInputType) == Library.MenuKeybind) then
-                    Window:SetOpen(not Window.IsOpen)
-                end
-            end)]]
-		local pageOpenDropdownBlock = [[            function Page:Turn(Bool)
-                if Debounce then 
-                    return 
-                end
-
-                Page.Active = Bool]]
-		local pageOpenDropdownReplacement = [[            function Page:Turn(Bool)
-                if Debounce then
-                    return
-                end
-
-                if Bool then
-                    local openFrames = {}
-                    for _, openFrame in Library.OpenFrames do
-                        table.insert(openFrames, openFrame)
-                    end
-                    for _, openFrame in ipairs(openFrames) do
-                        if openFrame and type(openFrame.SetOpen) == "function" then
-                            pcall(function()
-                                openFrame:SetOpen(false)
-                            end)
-                        end
-                    end
-                end
-
-                Page.Active = Bool]]
-		local pageTransitionBlock = [[            if Page.Active then
-                Items["Inactive"]:Tween(nil, {BackgroundTransparency = 0.25})
-                Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
-
-                for Index, Value in Page.Sections do 
-                    task.spawn(function()
-                        Value:TweenElements(true)
-                    end)
-                end
-            else
-                Items["Inactive"]:Tween(nil, {BackgroundTransparency = 1})
-                Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 60)})
-            end
-
-            local AllInstances = Items["Page"].Instance:GetDescendants()
-            TableInsert(AllInstances, Items["Page"].Instance)
-            
-            local NewTween 
-
-            for Index, Value in AllInstances do 
-                local TransparencyProperty = Tween:GetProperty(Value)
-
-                if not TransparencyProperty then 
-                    continue
-                end
-
-                if type(TransparencyProperty) == "table" then 
-                    for _, Property in TransparencyProperty do 
-                        NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
-                    end
-                else
-                    NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
-                end
-            end
-
-            Library:Connect(NewTween.Tween.Completed, function()
-                Debounce = false
-
-                if not Page.Active then 
-                    for Index, Value in Page.Sections do 
-                        task.spawn(function()
-                            Value:TweenElements(false, true)
-                        end)   
-                    end
-                end
-            end)]]
-		local pageTransitionReplacement = [[            -- Normalize control positions without staggered waits or per-descendant fades.
-            if Page.Active then
-                for _, Section in Page.Sections do
-                    Section:TweenElements(true, true)
-                end
-            end
-            local transitionInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-            Items["Inactive"]:Tween(transitionInfo, {
-                BackgroundTransparency = Page.Active and 0.25 or 1
-            })
-            local pageTween = Items["Page"]:Tween(transitionInfo, {
-                Position = Page.Active and UDim2New(0, 0, 0, 0) or UDim2New(0, 0, 0, 60)
-            })
-            if pageTween and pageTween.Tween then
-                Library:Connect(pageTween.Tween.Completed, function()
-                    Debounce = false
-                end)
-            else
-                Debounce = false
-            end]]
-		local dropdownOpenReplacement = [[            local RenderStepped
-
-            function Dropdown:SetOpen(Bool)
-                if Debounce then
-                    return
-                end
-
-                local shouldOpen = Bool == true
-                if Dropdown.IsOpen == shouldOpen then
-                    return
-                end
-
-                Dropdown.IsOpen = shouldOpen
-                Debounce = true
-
-                if shouldOpen then
-                    Items["OptionHolder"].Instance.Parent = Library.Holder.Instance
-                    Items["OptionHolder"].Instance.Visible = true
-                    Items["ArrowIcon"]:Tween(nil, {Rotation = 180, ImageColor3 = FromRGB(255, 255, 255)})
-                    Items["Gradient"].Instance.Enabled = true
-
-                    for _, OptionData in Dropdown.OptionsWithIndexes do
-                        if OptionData.Selected then
-                            OptionData.OptionAccent.Instance.Position = UDim2New(0, 0, 0.5, 0)
-                            OptionData.OptionText.Instance.Position = UDim2New(0, 15, 0.5, 0)
-                        else
-                            OptionData.OptionText.Instance.Position = UDim2New(0, 0, 0.5, 0)
-                        end
-                    end
-
-                    if RenderStepped then
-                        RenderStepped:Disconnect()
-                    end
-                    RenderStepped = RunService.RenderStepped:Connect(function()
-                        Items["OptionHolder"].Instance.Position = UDim2New(0, Items["RealDropdown"].Instance.AbsolutePosition.X, 0, Items["RealDropdown"].Instance.AbsolutePosition.Y + Items["RealDropdown"].Instance.AbsoluteSize.Y + 5)
-                        Items["OptionHolder"].Instance.Size = UDim2New(0, Items["RealDropdown"].Instance.AbsoluteSize.X, 0, Dropdown.OptionHolderSize)
-                    end)
-
-                    for _, OpenDropdown in Library.OpenFrames do
-                        if OpenDropdown ~= Dropdown and not Dropdown.Section.IsSettings then
-                            OpenDropdown:SetOpen(false)
-                        end
-                    end
-                    Library.OpenFrames[Dropdown] = Dropdown
-                else
-                    Library.OpenFrames[Dropdown] = nil
-                    if RenderStepped then
-                        RenderStepped:Disconnect()
-                        RenderStepped = nil
-                    end
-                    Items["ArrowIcon"]:Tween(nil, {Rotation = 0, ImageColor3 = FromRGB(141, 141, 150)})
-                    Items["Gradient"].Instance.Enabled = false
-                    Items["OptionHolder"].Instance.Visible = false
-                    Items["OptionHolder"].Instance.Parent = Library.UnusedHolder.Instance
-                end
-
-                for _, Descendant in Items["OptionHolder"].Instance:GetDescendants() do
-                    if not Descendant.ClassName:find("UI") then
-                        Descendant.ZIndex = (shouldOpen and Dropdown.Section.IsSettings and 8) or (shouldOpen and 3) or 1
-                    end
-                end
-
-                Debounce = false
-            end
-
-]]
-		-- Page:Turn is nested one level deeper inside the embedded library.
-		-- Indent only non-empty lines so this exact replacement remains stable.
-		pageTransitionBlock = string.gsub(pageTransitionBlock, "([^\n]+)", "    %1")
-		pageTransitionReplacement = string.gsub(pageTransitionReplacement, "([^\n]+)", "    %1")
-		local patchedClick, patchedClose, patchedSetting, patchedMenuInput, patchedPageOpenDropdown, patchedPageTransition, patchedDropdownOpen
-		librarySource, patchedClick = replaceMobileClickBlock(librarySource, mobileClickReplacement)
-		librarySource, patchedClose = replaceFirstPlain(librarySource, closeButtonBlock, closeButtonReplacement)
-		librarySource, patchedSetting = replaceFirstPlain(librarySource, menuKeySettingBlock, menuKeySettingReplacement)
-		librarySource, patchedMenuInput = replaceFirstPlain(librarySource, menuInputBlock, menuInputReplacement)
-		librarySource, patchedPageOpenDropdown = replaceFirstPlain(librarySource, pageOpenDropdownBlock, pageOpenDropdownReplacement)
-		librarySource, patchedPageTransition = replaceFirstPlain(librarySource, pageTransitionBlock, pageTransitionReplacement)
-		librarySource, patchedDropdownOpen = replaceDropdownOpenFunction(librarySource, dropdownOpenReplacement)
-		if not (patchedClick and patchedClose and patchedSetting and patchedMenuInput and patchedPageOpenDropdown and patchedPageTransition and patchedDropdownOpen) then
-			warn("[Aero] Neverlose patch status:", tostring(patchedClick), tostring(patchedClose), tostring(patchedSetting), tostring(patchedMenuInput), tostring(patchedPageOpenDropdown), tostring(patchedPageTransition), tostring(patchedDropdownOpen))
-			warn("[Aero] Neverlose compatibility patches could not all be applied; refusing to initialize a broken UI.")
-			return false
-		end
-
-		if type(loadstring) ~= "function" then
-			warn("[Aero] This executor does not provide loadstring.")
-			return false
-		end
-
-		local compileOk, libraryLoader = pcall(loadstring, librarySource)
-		if not compileOk or type(libraryLoader) ~= "function" then
-			warn("[Aero] Neverlose UI library failed to compile: " .. tostring(libraryLoader))
-			return false
-		end
-
-		local libraryOk, Library = pcall(libraryLoader)
+		local libraryOk, Library = pcall(buildEmbeddedNeverloseLibrary)
 		if not libraryOk or type(Library) ~= "table" then
-			warn("[Aero] Neverlose UI library failed to initialize: " .. tostring(Library))
+			warn("[Aero] Embedded Neverlose UI library failed to initialize: " .. tostring(Library))
 			return false
 		end
 
@@ -14664,6 +14434,9 @@ return Library
 		_G.__aeroNeverloseLibrary = Library
 		_G.__aeroNeverloseWindow = Window
 		_G.__aeroNeverloseHolder = Library.Holder and Library.Holder.Instance or nil
+		_aeroShared.__aeroNeverloseLibrary = Library
+		_aeroShared.__aeroNeverloseWindow = Window
+		_aeroShared.__aeroNeverloseHolder = _G.__aeroNeverloseHolder
 		_G.__aeroRaiseOverlay = function(root)
 			if not root or not root.Parent then return end
 			local function raise(guiObject)
@@ -15210,8 +14983,7 @@ return Library
 										elseif newValue[itemName] then
 											table.insert(active, itemName)
 											end
-									end
-								end
+									end								end
 							end
 						end
 						return active
@@ -15431,14 +15203,16 @@ return Library
 				child.Visible = false
 			end
 		end
-		if _G.__aeroNeverloseHolder and _G.__aeroNeverloseHolder ~= ScreenGui then
-			ScreenGui.Enabled = false
-		end
+		-- The legacy interface is retained only as a hidden compatibility host.
+		-- Never show a second GUI if the Neverlose adapter fails to initialize.
+		ScreenGui.Enabled = false
 
 		return true
 	end
 
 	local neverloseAdapterLoaded = initializeNeverloseAdapter()
+	-- The legacy GUI is only a hidden compatibility host; never display it as a fallback.
+	ScreenGui.Enabled = false
 
 	controls = {
 		home = ui.AddTab("Home", "rbxassetid://10723407389", nil, true),
@@ -16208,8 +15982,7 @@ return Library
 					}, "Failed to send webhook:")
 				end
 
-				if cfg.webhook.dashboard and cfg.webhook.key ~= "" then
-					local logEntries = {
+				if cfg.webhook.dashboard and cfg.webhook.key ~= "" then					local logEntries = {
 						{ log_level = "error", content = "Kick message: " .. kickMessage },
 					}
 					httprequest({
@@ -17209,7 +16982,6 @@ inventory.Use = function(owner, itemName)
 		owner.time[itemName] = os.clock()
 		return
 	end
-
 	if not ownedItems[itemName] then
 		owner.time[itemName] = os.clock()
 		return
@@ -18208,8 +17980,7 @@ do
 		while true do
 			local heartbeat
 
-			if distanceTo(target, true) > 4 then
-				heartbeat = RunService.Heartbeat
+			if distanceTo(target, true) > 4 then				heartbeat = RunService.Heartbeat
 
 				if heartbeat:Wait() then
 					if os.clock() - now > 2 or getHumanoid().Health == 0 then
@@ -19208,8 +18979,7 @@ do
 			[95] = { bidirectional = true, label = "" },
 			[167] = { bidirectional = true, label = "" },
 			[171] = { bidirectional = true, label = "" },
-		},
-		[97] = { [91] = { bidirectional = true, label = "" }, [98] = { bidirectional = true, label = "" } },
+		},		[97] = { [91] = { bidirectional = true, label = "" }, [98] = { bidirectional = true, label = "" } },
 		[98] = {
 			[92] = { bidirectional = true, label = "" },
 			[97] = { bidirectional = true, label = "" },
@@ -20208,8 +19978,7 @@ do
 			[226] = { bidirectional = true, label = "" },
 			[211] = { bidirectional = true, label = "" },
 			[212] = { bidirectional = true, label = "" },
-			[220] = { bidirectional = true, label = "" },
-		},
+			[220] = { bidirectional = true, label = "" },		},
 		[220] = {
 			[212] = { bidirectional = true, label = "" },
 			[213] = { bidirectional = true, label = "" },
@@ -21208,8 +20977,7 @@ do
 			[327] = { bidirectional = true, label = "" },
 			[333] = { bidirectional = true, label = "" },
 			[336] = { bidirectional = true, label = "" },
-			[338] = { bidirectional = true, label = "" },
-		},
+			[338] = { bidirectional = true, label = "" },		},
 		[333] = {
 			[328] = { bidirectional = true, label = "" },
 			[337] = { bidirectional = true, label = "" },
@@ -22208,8 +21976,7 @@ do
 			[3196] = { bidirectional = true, label = "" },
 			[458] = { bidirectional = true, label = "" },
 			[446] = { bidirectional = true, label = "" },
-		},
-		[448] = {
+		},		[448] = {
 			[1494] = { bidirectional = true, label = "" },
 			[436] = { bidirectional = true, label = "" },
 			[449] = { bidirectional = true, label = "" },
@@ -23208,8 +22975,7 @@ do
 			[566] = { bidirectional = true, label = "" },
 			[540] = { bidirectional = true, label = "" },
 			[552] = { bidirectional = true, label = "" },
-			[554] = { bidirectional = true, label = "" },
-		},
+			[554] = { bidirectional = true, label = "" },		},
 		[554] = {
 			[542] = { bidirectional = true, label = "" },
 			[566] = { bidirectional = true, label = "" },
@@ -24208,8 +23974,7 @@ do
 			[656] = { bidirectional = true, label = "" },
 			[665] = { bidirectional = true, label = "" },
 			[677] = { bidirectional = true, label = "" },
-			[657] = { bidirectional = true, label = "" },
-			[667] = { bidirectional = true, label = "" },
+			[657] = { bidirectional = true, label = "" },			[667] = { bidirectional = true, label = "" },
 			[675] = { bidirectional = true, label = "" },
 		},
 		[667] = {
@@ -25208,8 +24973,7 @@ do
 			[783] = { bidirectional = true, label = "" },
 			[781] = { bidirectional = true, label = "" },
 		},
-		[781] = {
-			[782] = { bidirectional = true, label = "" },
+		[781] = {			[782] = { bidirectional = true, label = "" },
 			[780] = { bidirectional = true, label = "" },
 			[778] = { bidirectional = true, label = "" },
 			[783] = { bidirectional = true, label = "" },
@@ -26208,8 +25972,7 @@ do
 			[2182] = { bidirectional = true, label = "" },
 			[894] = { bidirectional = true, label = "" },
 			[893] = { bidirectional = true, label = "" },
-			[902] = { bidirectional = true, label = "" },
-			[1322] = { bidirectional = true, label = "" },
+			[902] = { bidirectional = true, label = "" },			[1322] = { bidirectional = true, label = "" },
 			[901] = { bidirectional = true, label = "" },
 			[1311] = { bidirectional = true, label = "" },
 		},
@@ -27208,8 +26971,7 @@ do
 			[998] = { bidirectional = true, label = "" },
 			[1022] = { bidirectional = true, label = "" },
 			[1009] = { bidirectional = true, label = "" },
-			[1020] = { bidirectional = true, label = "" },
-			[999] = { bidirectional = true, label = "" },
+			[1020] = { bidirectional = true, label = "" },			[999] = { bidirectional = true, label = "" },
 			[1000] = { bidirectional = true, label = "" },
 		},
 		[1011] = {
@@ -28208,8 +27970,7 @@ do
 			[1167] = { bidirectional = true, label = "" },
 			[1179] = { bidirectional = true, label = "" },
 			[1178] = { bidirectional = true, label = "" },
-			[1157] = { bidirectional = true, label = "" },
-			[1156] = { bidirectional = true, label = "" },
+			[1157] = { bidirectional = true, label = "" },			[1156] = { bidirectional = true, label = "" },
 		},
 		[1169] = {
 			[1159] = { bidirectional = true, label = "" },
@@ -29208,8 +28969,7 @@ do
 			[1295] = { bidirectional = true, label = "" },
 			[1282] = { bidirectional = true, label = "" },
 			[1294] = { bidirectional = true, label = "" },
-			[1273] = { bidirectional = true, label = "" },
-		},
+			[1273] = { bidirectional = true, label = "" },		},
 		[1284] = {
 			[1283] = { bidirectional = true, label = "" },
 			[1294] = { bidirectional = true, label = "" },
@@ -30208,8 +29968,7 @@ do
 			[1392] = { bidirectional = true, label = "" },
 			[3545] = { bidirectional = false, label = "" },
 			[1403] = { bidirectional = true, label = "" },
-			[1381] = { bidirectional = true, label = "" },
-			[1380] = { bidirectional = true, label = "" },
+			[1381] = { bidirectional = true, label = "" },			[1380] = { bidirectional = true, label = "" },
 			[1379] = { bidirectional = true, label = "" },
 		},
 		[1392] = {
@@ -31208,8 +30967,7 @@ do
 			[1501] = { bidirectional = true, label = "" },
 		},
 		[1505] = {
-			[1507] = { bidirectional = true, label = "" },
-			[1508] = { bidirectional = true, label = "" },
+			[1507] = { bidirectional = true, label = "" },			[1508] = { bidirectional = true, label = "" },
 			[1504] = { bidirectional = true, label = "" },
 			[1501] = { bidirectional = true, label = "" },
 			[1509] = { bidirectional = true, label = "" },
@@ -32208,8 +31966,7 @@ do
 			[1636] = { bidirectional = true, label = "" },
 		},
 		[1638] = {
-			[1644] = { bidirectional = true, label = "" },
-			[1639] = { bidirectional = true, label = "" },
+			[1644] = { bidirectional = true, label = "" },			[1639] = { bidirectional = true, label = "" },
 			[1637] = { bidirectional = true, label = "" },
 		},
 		[1639] = {
@@ -33208,8 +32965,7 @@ do
 		},
 		[1773] = {
 			[1778] = { bidirectional = true, label = "" },
-			[1779] = { bidirectional = true, label = "" },
-			[1768] = { bidirectional = true, label = "" },
+			[1779] = { bidirectional = true, label = "" },			[1768] = { bidirectional = true, label = "" },
 			[1777] = { bidirectional = true, label = "" },
 			[1767] = { bidirectional = true, label = "" },
 			[1769] = { bidirectional = true, label = "" },
@@ -34208,8 +33964,7 @@ do
 			[1880] = { bidirectional = true, label = "" },
 			[1881] = { bidirectional = true, label = "" },
 			[1895] = { bidirectional = true, label = "" },
-		},
-		[1888] = {
+		},		[1888] = {
 			[1882] = { bidirectional = true, label = "" },
 			[1889] = { bidirectional = true, label = "" },
 			[1887] = { bidirectional = true, label = "" },
@@ -35208,8 +34963,7 @@ do
 			[2044] = { bidirectional = true, label = "" },
 		},
 		[2037] = {
-			[2031] = { bidirectional = true, label = "" },
-			[2030] = { bidirectional = true, label = "" },
+			[2031] = { bidirectional = true, label = "" },			[2030] = { bidirectional = true, label = "" },
 			[2038] = { bidirectional = true, label = "" },
 			[2036] = { bidirectional = true, label = "" },
 			[2045] = { bidirectional = true, label = "" },
@@ -36208,8 +35962,7 @@ do
 			[2359] = { bidirectional = true, label = "" },
 			[2213] = { bidirectional = true, label = "" },
 			[2212] = { bidirectional = true, label = "" },
-			[2214] = { bidirectional = true, label = "" },
-			[2207] = { bidirectional = true, label = "" },
+			[2214] = { bidirectional = true, label = "" },			[2207] = { bidirectional = true, label = "" },
 			[2358] = { bidirectional = true, label = "" },
 			[2205] = { bidirectional = true, label = "" },
 		},
@@ -37208,8 +36961,7 @@ do
 		[2348] = {
 			[2347] = { bidirectional = true, label = "" },
 			[2350] = { bidirectional = true, label = "" },
-			[2351] = { bidirectional = true, label = "" },
-			[2344] = { bidirectional = true, label = "" },
+			[2351] = { bidirectional = true, label = "" },			[2344] = { bidirectional = true, label = "" },
 		},
 		[2349] = {
 			[2350] = { bidirectional = true, label = "" },
@@ -38208,8 +37960,7 @@ do
 			[2449] = { bidirectional = true, label = "" },
 			[2459] = { bidirectional = true, label = "" },
 			[2450] = { bidirectional = true, label = "" },
-			[2468] = { bidirectional = true, label = "" },
-			[2466] = { bidirectional = true, label = "" },
+			[2468] = { bidirectional = true, label = "" },			[2466] = { bidirectional = true, label = "" },
 			[2467] = { bidirectional = true, label = "" },
 			[2448] = { bidirectional = true, label = "" },
 			[2457] = { bidirectional = true, label = "" },
@@ -39208,8 +38959,7 @@ do
 			[2580] = { bidirectional = true, label = "" },
 			[3085] = { bidirectional = false, label = "" },
 			[3086] = { bidirectional = false, label = "" },
-			[2564] = { bidirectional = true, label = "" },
-			[2565] = { bidirectional = true, label = "" },
+			[2564] = { bidirectional = true, label = "" },			[2565] = { bidirectional = true, label = "" },
 		},
 		[2573] = {
 			[2564] = { bidirectional = true, label = "" },
@@ -40208,8 +39958,7 @@ do
 			[2668] = { bidirectional = true, label = "" },
 			[2683] = { bidirectional = true, label = "" },
 			[2700] = { bidirectional = true, label = "" },
-			[2685] = { bidirectional = true, label = "" },
-			[2669] = { bidirectional = true, label = "" },
+			[2685] = { bidirectional = true, label = "" },			[2669] = { bidirectional = true, label = "" },
 			[2698] = { bidirectional = true, label = "" },
 			[2670] = { bidirectional = true, label = "" },
 		},
@@ -41208,8 +40957,7 @@ do
 			[2818] = { bidirectional = true, label = "" },
 			[2823] = { bidirectional = true, label = "" },
 			[2819] = { bidirectional = true, label = "" },
-		},
-		[2823] = {
+		},		[2823] = {
 			[1307] = { bidirectional = false, label = "" },
 			[2822] = { bidirectional = true, label = "" },
 			[2825] = { bidirectional = true, label = "" },
@@ -42208,8 +41956,7 @@ do
 		[2964] = {
 			[2391] = { bidirectional = false, label = "" },
 			[2970] = { bidirectional = true, label = "" },
-			[2390] = { bidirectional = false, label = "" },
-			[2392] = { bidirectional = false, label = "" },
+			[2390] = { bidirectional = false, label = "" },			[2392] = { bidirectional = false, label = "" },
 			[2971] = { bidirectional = true, label = "" },
 			[2965] = { bidirectional = true, label = "" },
 		},
@@ -43208,8 +42955,7 @@ do
 		},
 		[3115] = {
 			[3087] = { bidirectional = false, label = "" },
-			[3124] = { bidirectional = true, label = "" },
-			[3086] = { bidirectional = false, label = "" },
+			[3124] = { bidirectional = true, label = "" },			[3086] = { bidirectional = false, label = "" },
 			[3118] = { bidirectional = true, label = "" },
 			[3091] = { bidirectional = false, label = "" },
 			[3112] = { bidirectional = true, label = "" },
@@ -44208,8 +43954,7 @@ do
 			[3293] = { bidirectional = true, label = "" },
 			[3292] = { bidirectional = true, label = "" },
 		},
-		[3259] = {
-			[2668] = { bidirectional = false, label = "" },
+		[3259] = {			[2668] = { bidirectional = false, label = "" },
 			[3260] = { bidirectional = false, label = "" },
 			[2683] = { bidirectional = false, label = "" },
 			[3258] = { bidirectional = true, label = "" },
@@ -45208,8 +44953,7 @@ do
 			[1866] = { bidirectional = false, label = "" },
 			[3384] = { bidirectional = true, label = "" },
 			[1853] = { bidirectional = false, label = "" },
-		},
-		[3387] = {
+		},		[3387] = {
 			[3389] = { bidirectional = true, label = "" },
 			[3371] = { bidirectional = true, label = "" },
 			[3355] = { bidirectional = true, label = "" },
@@ -46208,8 +45952,7 @@ do
 			[3523] = { bidirectional = true, label = "" },
 			[3520] = { bidirectional = true, label = "" },
 			[3530] = { bidirectional = true, label = "" },
-			[3519] = { bidirectional = true, label = "" },
-			[3527] = { bidirectional = true, label = "" },
+			[3519] = { bidirectional = true, label = "" },			[3527] = { bidirectional = true, label = "" },
 			[3567] = { bidirectional = false, label = "Jump1" },
 		},
 		[3525] = {
@@ -47208,8 +46951,7 @@ do
 			[3646] = { bidirectional = false, label = "" },
 			[3650] = { bidirectional = true, label = "" },
 		},
-		[3649] = {
-			[3647] = { bidirectional = true, label = "" },
+		[3649] = {			[3647] = { bidirectional = true, label = "" },
 			[3652] = { bidirectional = false, label = "Jump1" },
 			[3648] = { bidirectional = true, label = "" },
 			[3650] = { bidirectional = true, label = "" },
@@ -48208,8 +47950,7 @@ do
 		nodes[937] = Vector3.new(33, 174, -228)
 		nodes[938] = Vector3.new(33, 174, -215)
 		nodes[939] = Vector3.new(33, 174, -202)
-		nodes[940] = Vector3.new(33, 174, -189)
-		nodes[941] = Vector3.new(33, 174, -176)
+		nodes[940] = Vector3.new(33, 174, -189)		nodes[941] = Vector3.new(33, 174, -176)
 		nodes[942] = Vector3.new(33, 174, -163)
 		nodes[943] = Vector3.new(33, 174, -150)
 		nodes[944] = Vector3.new(33, 174, -137)
@@ -49208,8 +48949,7 @@ do
 		nodes[2045] = Vector3.new(-304, 66, 240)
 		nodes[2046] = Vector3.new(-304, 66, 253)
 		nodes[2047] = Vector3.new(-379, 48, 359)
-		nodes[2048] = Vector3.new(-379, 48, 372)
-		nodes[2049] = Vector3.new(-379, 48, 385)
+		nodes[2048] = Vector3.new(-379, 48, 372)		nodes[2049] = Vector3.new(-379, 48, 385)
 		nodes[2050] = Vector3.new(-379, 48, 398)
 		nodes[2051] = Vector3.new(-366, 48, 359)
 		nodes[2052] = Vector3.new(-366, 48, 372)
@@ -50208,8 +49948,7 @@ do
 		nodes[3120] = Vector3.new(494, 138, -345)
 		nodes[3121] = Vector3.new(504, 138, -324)
 		nodes[3122] = Vector3.new(496, 138, -365)
-		nodes[3123] = Vector3.new(523, 138, -316)
-		nodes[3124] = Vector3.new(554, 142, -363)
+		nodes[3123] = Vector3.new(523, 138, -316)		nodes[3124] = Vector3.new(554, 142, -363)
 		nodes[3125] = Vector3.new(535, 138, -384)
 		nodes[3126] = Vector3.new(464, 130, -295)
 		nodes[3127] = Vector3.new(475, 130, -289)
@@ -51208,7 +50947,6 @@ do
 			if not entryA.wind then
 				amount += 10
 			end
-
 			if not entryB.wind then
 				amount2 += 10
 			end
@@ -52208,7 +51946,6 @@ do
 													chosenBooster = "Field Dice"
 												elseif dice1field.field ~= field then
 													ok3 = not dice2field
-
 													if not ok3 then
 														time2 = dice2field.time
 														ok3 = os.time() - time2 > 720 or dice2field.field1 ~= field and dice2field.field2 ~= field
@@ -53208,8 +52945,7 @@ do
 		local beeStats = localPlayer.PlayerGui.ScreenGui.BeeStats
 		local beePopUp = localPlayer.PlayerGui.ScreenGui.BeePopUp
 		local windShrineGui = localPlayer.PlayerGui.ScreenGui.WindShrineGui
-		local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox
-		local quantityBox = localPlayer.PlayerGui.ScreenGui.QuantityBox
+		local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox		local quantityBox = localPlayer.PlayerGui.ScreenGui.QuantityBox
 
 		if dialog.Visible then
 			runtimeFns.skipDialog(dialog)
@@ -54208,8 +53944,7 @@ do
 			local ok, result = pcall(function()
 				local itemsText = v121.Items(true)
 
-				if not itemsText or not (#itemsText > 1000) then
-					if itemsText then
+				if not itemsText or not (#itemsText > 1000) then					if itemsText then
 						table.insert(fields2, { name = "Items:", value = "```" .. itemsText .. "```", inline = false })
 					end
 				else
@@ -55208,8 +54943,7 @@ do
 							value *= 100
 						elseif not isPercent then
 							if statDef.Op == "Mul" then
-								modifier = "x"
-							end
+								modifier = "x"							end
 						else
 							if value > 1 then
 								value -= 1
@@ -56208,8 +55942,7 @@ do
 
 				gameApi:Event("PlayerActivesCommand", { Name = "Sprinkler Builder" })
 
-				if #positions > 1 and i < #positions then
-					task.wait(0.8)
+				if #positions > 1 and i < #positions then					task.wait(0.8)
 				end
 			end
 		end
@@ -57209,7 +56942,6 @@ do
 										if flameIsObject then
 											k = flame
 										end
-
 										if (not flameIsObject and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4)) or not (not flameIsObject or not (k.Size > 1.4))) and (not opts.range or (opts.origin - k.Position).magnitude < opts.range) and not ((not opts.ignorefield or getFieldAt(k.Position)) and not (not opts.ignorefield and getFieldAt(k.Position) == currentField) or not (not opts.avoid or not isPathClear(k.Position, opts.avoid))) then
 											joinedCluster = nil
 
@@ -58208,8 +57940,7 @@ do
 
 											for k2, cluster in pairs(flameClusters) do
 												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)
-													joinedCluster = true
+													table.insert(flameClusters[k2], k)													joinedCluster = true
 													break
 												end
 											end
@@ -59208,8 +58939,7 @@ do
 
 										if (not preciseKind or preciseKind == "Precise") and not isPurpleMark and not (not preciseMarkActive or scorchingStarAura) then
 											if not opts.avoid then
-												opts.avoid = {}
-											end
+												opts.avoid = {}											end
 
 											opts.avoid[k] = 7
 										end
@@ -60208,7 +59938,6 @@ do
 							if fallbackToken then
 								return "Token", fallbackToken.v
 							end
-
 							if not opts.loot and autofarm.farmleaves then
 								for k in pairs(tracked.leaves) do
 									if (not opts.range or (opts.origin - k.Position).magnitude < opts.range) and not ((not opts.ignorefield or getFieldAt(k.Position)) and not (not opts.ignorefield and getFieldAt(k.Position) == currentField) or not (not opts.avoid or not isPathClear(k.Position, opts.avoid))) then
@@ -61208,7 +60937,6 @@ do
 
 								for k, flame in pairs(tracked.flames) do
 									flameIsObject = type(flame) ~= "number"
-
 									if flameIsObject then
 										k = flame
 									end
@@ -62208,8 +61936,7 @@ do
 
 					if i == 0 or not (i ~= countX and not (i2 == 0 or i2 == countZ)) then
 						edgeSet[newNodeId] = 1
-						table.insert(edgeNodes, newNodeId)
-					end
+						table.insert(edgeNodes, newNodeId)					end
 
 					table.insert(column, newNodeId)
 				end
@@ -63208,8 +62935,7 @@ do
 				if not requestOk then
 					logger.warn("Combat Demon Mask request failed:", tostring(requestResult))
 				end
-			end)
-		end
+			end)		end
 
 		runtimeFns.equipCollector = function(label, skipRespawn)
 			local isOwned = nil
@@ -64208,7 +63934,6 @@ do
 							end
 						end
 					end
-
 					for _, questEntry in ipairs(planterInfo.data) do
 						if #tracked.planters > 2 then
 							return
@@ -65208,8 +64933,7 @@ do
 			end
 		end
 
-		toyUse.messages = {
-			["discover 3 mythic bee types"] = "Auto Meteor Shower",
+		toyUse.messages = {			["discover 3 mythic bee types"] = "Auto Meteor Shower",
 			["discover 4 legendary bee types"] = "Auto Honeystorm",
 			["discover 5 bee types"] = "Auto Wealth Clock",
 			["discover 8 legendary bee types"] = "Auto Sprout Summoner",
@@ -66208,7 +65932,6 @@ do
 			if bees >= 10 and not (not cfg.memorymatch.basic and v139 ~= "Match" or not (value > 25000)) then
 				toyUse:Do("Memory Match")
 			end
-
 			if bees >= 10 and cfg.dispensers.treat then
 				toyUse:Do("Treat Dispenser")
 			end
@@ -67208,8 +66931,7 @@ do
 						task.wait()
 						logger.warn(result)
 						task.wait(1)
-					end
-				end
+					end				end
 			end
 		end
 	end
@@ -68208,8 +67930,7 @@ do
 				end
 			end
 
-			if os.clock() - now >= 300 then
-				tracked.sprouts[sprout] = nil
+			if os.clock() - now >= 300 then				tracked.sprouts[sprout] = nil
 				error("return", 0)
 			end
 
@@ -69209,7 +68930,6 @@ do
 								end
 							end
 						end
-
 						if not v131 then
 							toyUse.time.crab = os.clock()
 							v127()
@@ -70208,8 +69928,7 @@ do
 				"Patterns and Probability",
 				"Chemical Analysis",
 				"Mark Mechanics",
-				"Meditating On Phenomenon",
-				"Beesperanto",
+				"Meditating On Phenomenon",				"Beesperanto",
 				"Hive Minded Bias",
 				"Mushroom Measurement Monotony",
 				"The Power Of Information",
@@ -71208,8 +70927,7 @@ do
 																autoquest.oldtool = gameApi:Cache("EquippedCollector")
 																saveConfig()
 															end
-														end
-													end
+														end													end
 												end
 											end
 										else
@@ -72208,8 +71926,7 @@ do
 			end
 			local unit = offset.unit
 
-			for i = 1, math.floor(magnitude / spacing) - 1 do
-				avoidTable[startPosition + unit * (i * spacing)] = 15
+			for i = 1, math.floor(magnitude / spacing) - 1 do				avoidTable[startPosition + unit * (i * spacing)] = 15
 			end
 		end,
 		Priority = function(v131, targetPollen)
@@ -73208,8 +72925,7 @@ do
 			if rbc.disableroundend then
 				controls["Auto RBC"].Set(false)
 				rbc.disableroundend = nil
-				rbc.DefaultMask()
-				return
+				rbc.DefaultMask()				return
 			end
 
 			if not (not cfg.combat.killcrab or state.bees ~= 35) then
@@ -74208,8 +73924,7 @@ do
 								end
 
 								local itemCost = secureCall(gameApi.ItemPackages.GetCost, itemPackage, playerData)
-								local value = localPlayer.CoreStats.Honey.Value
-								local canAfford = true
+								local value = localPlayer.CoreStats.Honey.Value								local canAfford = true
 								local ipairs_3 = ipairs
 								local costList = not itemCost[1] and { itemCost } or itemCost
 
@@ -75074,6 +74789,7 @@ ScreenGui.Destroying:Connect(function()
 	end
 	pcall(stopMovement)
 	_G[_loadKey] = nil
+	_aeroShared[_loadKey] = nil
 	local activeLibrary = aeroNeverloseLibrary or _G.__aeroNeverloseLibrary
 	if activeLibrary and type(activeLibrary.Unload) == "function" then
 		pcall(function() activeLibrary:Unload() end)
@@ -75086,6 +74802,12 @@ ScreenGui.Destroying:Connect(function()
 	_G.__aeroNeverloseWindow = nil
 	_G.__aeroNeverloseHolder = nil
 	_G.__aeroRaiseOverlay = nil
+	_aeroShared.__aeroNeverloseLibrary = nil
+	_aeroShared.__aeroNeverloseWindow = nil
+	_aeroShared.__aeroNeverloseHolder = nil
+	_aeroShared.__aeroRaiseOverlay = nil
+	if _aeroShared.__aeroShutdown == aeroShutdownFn then _aeroShared.__aeroShutdown = nil end
+	if _G.__aeroShutdown == aeroShutdownFn then _G.__aeroShutdown = nil end
 	aeroNeverloseLibrary = nil
 	aeroNeverloseWindow = nil
 	connections:CancelAll()
@@ -75122,16 +74844,17 @@ ScreenGui.Destroying:Connect(function()
 	logger = nil
 	mobileToggleButton = nil
 	_G[_guiKey] = nil
+	_aeroShared[_guiKey] = nil
 end)
 
 connections:Add("robloxmenu", getService("GuiService").MenuOpened:Connect(function()
-	local activeGui = _G.__aeroNeverloseHolder or ScreenGui
-	activeGui.Enabled = false
+	local activeGui = _aeroShared.__aeroNeverloseHolder or _G.__aeroNeverloseHolder
+	if activeGui then activeGui.Enabled = false end
 end))
 
 connections:Add("robloxmenu2", getService("GuiService").MenuClosed:Connect(function()
-	local activeGui = _G.__aeroNeverloseHolder or ScreenGui
-	activeGui.Enabled = true
+	local activeGui = _aeroShared.__aeroNeverloseHolder or _G.__aeroNeverloseHolder
+	if activeGui then activeGui.Enabled = true end
 end))
 
 coroutine.running()
@@ -75200,8 +74923,7 @@ do
 				for _, amuletName in ipairs({ "Moon Amulet", "Star Amulet", "Mutations", "Royal Jelly", "Gifted Basic" }) do
 					if not threads:Get("Auto " .. amuletName) then
 						continue
-					end
-					ui.Notify("Warning", "Auto " .. amuletName .. " is still running")
+					end					ui.Notify("Warning", "Auto " .. amuletName .. " is still running")
 					controls["Stop Everything"].Set(true)
 					return
 				end
@@ -75335,6 +75057,7 @@ do
 			end
 
 			_G[_loadKey] = nil
+	_aeroShared[_loadKey] = nil
 			runtimeFns.claimHive()
 			if not cfg then
 				return
@@ -76199,7 +75922,6 @@ which bees and get all 3 targets if
 				local cycleFolders = {}
 				local Nectar = nil
 				controls["Auto Planters"] = Planters.AddSwitch("Auto Planters", nil, "planters", "enabled")
-
 				Planters.AddDropdown("Method", { "Manual", "Nectar", "Cycles" }, nil, function(n)
 					if Nectar then
 						if n == "Manual" then
@@ -77200,7 +76922,6 @@ which bees and get all 3 targets if
 						bitterberrySlider.SetVisible(true)
 					end
 				end, "hive", "feedtype")
-
 				bitterberrySlider = Hive.AddSlider("Bitterberry Feed Amount", nil, 1, 200, "hive", "amount", { Left = true })
 				beeTypesDropdown = Hive.AddDropdown("Bee Types", beeTypes, nil, nil, "hive", "beetypes", { Multiple = true })
 
@@ -78199,8 +77920,7 @@ more accurate dodging]],
 
 				state.restorePerformanceProfile = function()
 					restorePerformanceVisuals()
-					connections:Cancel("aeroPerformanceFx")
-					state.performanceStepInterval = 0
+					connections:Cancel("aeroPerformanceFx")					state.performanceStepInterval = 0
 					if performanceFpsApplied and compat.caps.hasFpsCap then
 						compat.setFpsCap(performanceOriginalFpsCap or 60)
 					end
@@ -79199,8 +78919,7 @@ Are you sure you want to enable it?]])
 						return calcNameCache[itemType]
 					end
 
-					local ok, displayName = pcall(function()
-						return inventory:GetName(itemType)
+					local ok, displayName = pcall(function()						return inventory:GetName(itemType)
 					end)
 
 					if ok and type(displayName) == "string" and displayName ~= "" then
