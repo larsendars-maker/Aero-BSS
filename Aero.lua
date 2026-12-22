@@ -6767,8 +6767,7 @@ do
 				else
 					local hasInstanceConnect = string.find(librarySource, "Instances.Connect", 1, true) ~= nil
 					local hasDirectInstanceEvent = string.find(librarySource, "self.Instance[Event]", 1, true) ~= nil
-					local hasTouchTapMapping = string.find(librarySource, '"TouchTap"', 1, true) ~= nil
-					-- Versions without TouchTap remapping already use native GUI events.
+					-- The upstream library already exposes native GUI event connections; mobile remapping is optional.
 					patchedClick = hasInstanceConnect and hasDirectInstanceEvent
 				end
 			end
