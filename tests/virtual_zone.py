@@ -26,6 +26,12 @@ require('ReplicatedStorage:FindFirstChild("BeeModels")' in source and
         "Bee selector does not guard missing hive data")
 require('local faceTexture = beeModel and beeModel:FindFirstChild("FaceTexture")' in source,
         "Bee selector does not guard missing bee face assets")
+bee_helper_start = source.find("local function createBeeModalOpener(configKey, selectionKey)")
+bee_helper_end = source.find("\\n\\t\\tlocal nextNativeFlag", bee_helper_start)
+bee_helper = source[bee_helper_start:bee_helper_end] if bee_helper_start >= 0 and bee_helper_end >= 0 else ""
+require('ReplicatedStorage:FindFirstChild("BeeModels")' in bee_helper and
+        'local hiveCells = state and state.hive and state.hive.Cells' in bee_helper,
+        "Live Bee modal helper is missing its hive readiness guards")
 require("calcScanIconRoot" not in source and "calcIconIds" not in source,
         "Calculator still contains the removed icon scanner")
 require('return "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/fix/neverlose-adapter-audit/Aero.lua"' in source,
