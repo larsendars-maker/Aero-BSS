@@ -682,7 +682,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
+print("[Aero] Build: 2026-12-22-r11 | Neverlose layout, tabs and slider safety")
 
 local cfg = {
 	vars = {
@@ -10583,25 +10583,31 @@ local Library do
                 Page.Items = Items
             end
 
-            local Debounce = false
-
             function Page:Turn(Bool)
-                if Debounce then
-                    return
-                end
-
                 local shouldActivate = Bool == true
-                if Page.Active == shouldActivate then
+                local pageInstance = Items["Page"].Instance
+                if not pageInstance then
                     return
                 end
 
-                Debounce = true
-                Page.Active = shouldActivate
-                local pageInstance = Items["Page"].Instance
-                pageInstance.Visible = shouldActivate
-                pageInstance.Parent = shouldActivate and Page.Window.Items["Content"].Instance or Library.UnusedHolder.Instance
+                if Page.Active == shouldActivate then
+                    if shouldActivate then
+                        pageInstance.Parent = Page.Window.Items["Content"].Instance
+                        pageInstance.Visible = true
+                    end
+                    return
+                end
 
-                for _, Section in Page.Sections do
+                Page.Active = shouldActivate
+                if shouldActivate then
+                    pageInstance.Parent = Page.Window.Items["Content"].Instance
+                    pageInstance.Visible = true
+                else
+                    pageInstance.Visible = false
+                    pageInstance.Parent = Library.UnusedHolder.Instance
+                end
+
+                for _, Section in pairs(Page.Sections) do
                     if Section and type(Section.TweenElements) == "function" then
                         pcall(function()
                             Section:TweenElements(shouldActivate, true)
@@ -10610,25 +10616,14 @@ local Library do
                 end
 
                 local transitionInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-                Items["Inactive"]:Tween(transitionInfo, {
-                    BackgroundTransparency = shouldActivate and 0.25 or 1
-                })
-                local pageTween = Items["Page"]:Tween(transitionInfo, {
-                    Position = shouldActivate and UDim2New(0, 0, 0, 0) or UDim2New(0, 0, 0, 60)
-                })
-
-                if pageTween and pageTween.Tween then
-                    local completedConnection
-                    completedConnection = pageTween.Tween.Completed:Connect(function()
-                        if completedConnection then
-                            completedConnection:Disconnect()
-                            completedConnection = nil
-                        end
-                        Debounce = false
-                    end)
-                else
-                    Debounce = false
-                end
+                pcall(function()
+                    Items["Inactive"]:Tween(transitionInfo, {
+                        BackgroundTransparency = shouldActivate and 0.25 or 1
+                    })
+                    Items["Page"]:Tween(transitionInfo, {
+                        Position = shouldActivate and UDim2New(0, 0, 0, 0) or UDim2New(0, 0, 0, 60)
+                    })
+                end)
             end
 
             Items["Inactive"]:Connect("MouseButton1Down", function()
@@ -11239,6 +11234,14 @@ local Library do
                     AutomaticSize = Enum.AutomaticSize.None,
                     BackgroundColor3 = FromRGB(29, 28, 32)
                 })  Items["Section"]:AddToTheme({BackgroundColor3 = "Section Background 2"})
+
+                local sectionOutline = InstanceNew("UIStroke")
+                sectionOutline.Name = "AeroSectionOutline"
+                sectionOutline.Color = FromRGB(66, 69, 82)
+                sectionOutline.Thickness = 1
+                sectionOutline.Transparency = 0.22
+                sectionOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                sectionOutline.Parent = Items["Section"].Instance
                 
                 Items["Top"] = Instances:Create("Frame", {
                     Parent = Items["Section"].Instance,
@@ -12299,6 +12302,14 @@ local Library do
         Library.Sections.Slider = function(self, Data)
             Data = Data or { }
 
+            local function finiteSliderNumber(value, fallback)
+                local number = tonumber(value)
+                if number == nil or number ~= number or number == math.huge or number == -math.huge then
+                    return fallback
+                end
+                return number
+            end
+
             local Slider = {
                 Window = self.Window,
                 Page = self.Page,
@@ -12306,16 +12317,23 @@ local Library do
 
                 Name = Data.Name or Data.name or "Slider",
                 Flag = Data.Flag or Data.flag or Library:NextFlag(),
-                Min = Data.Min or Data.min or 0,
-                Default = Data.Default or Data.default or 0,
-                Max = Data.Max or Data.max or 100,
+                Min = finiteSliderNumber(Data.Min or Data.min, 0),
+                Default = finiteSliderNumber(Data.Default or Data.default, 0),
+                Max = finiteSliderNumber(Data.Max or Data.max, 100),
                 Suffix = Data.Suffix or Data.suffix or "",
-                Decimals = Data.Decimals or Data.decimals or 1,
+                Decimals = finiteSliderNumber(Data.Decimals or Data.decimals, 1),
                 Callback = Data.Callback or Data.callback or function() end,
 
                 Value = 0,
                 Sliding = false
             }
+
+            if Slider.Max <= Slider.Min then
+                Slider.Max = Slider.Min + 1
+            end
+            if Slider.Decimals < 0 then
+                Slider.Decimals = 0
+            end
 
             local Items = { } do 
                 Items["Slider"] = Instances:Create("Frame", {
@@ -12362,6 +12380,14 @@ local Library do
                     TextSize = 14,
                     BackgroundColor3 = FromRGB(27, 26, 29)
                 })  Items["RealSlider"]:AddToTheme({BackgroundColor3 = "Element"})
+
+                local sliderOutline = InstanceNew("UIStroke")
+                sliderOutline.Name = "AeroSliderOutline"
+                sliderOutline.Color = FromRGB(74, 78, 91)
+                sliderOutline.Thickness = 1
+                sliderOutline.Transparency = 0.16
+                sliderOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                sliderOutline.Parent = Items["RealSlider"].Instance
 
                 Instances:Create("UICorner", {
                     Parent = Items["RealSlider"].Instance,
@@ -12499,10 +12525,25 @@ local Library do
             end
 
             function Slider:Set(Value)
-                Slider.Value = Library:Round(MathClamp(Value, Slider.Min, Slider.Max), Slider.Decimals)
+                local numericValue = finiteSliderNumber(Value, Slider.Value or Slider.Min)
+                local range = Slider.Max - Slider.Min
+                if range <= 0 or range ~= range or range == math.huge then
+                    Slider.Max = Slider.Min + 1
+                    range = 1
+                end
+
+                Slider.Value = Library:Round(MathClamp(numericValue, Slider.Min, Slider.Max), Slider.Decimals)
+                if Slider.Value ~= Slider.Value or Slider.Value == math.huge or Slider.Value == -math.huge then
+                    Slider.Value = Slider.Min
+                end
                 Library.Flags[Slider.Flag] = Slider.Value
 
-                Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New((Slider.Value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1, 0)})
+                local progress = (Slider.Value - Slider.Min) / range
+                if progress ~= progress or progress == math.huge or progress == -math.huge then
+                    progress = 0
+                end
+                progress = MathClamp(progress, 0, 1)
+                Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New(progress, 0, 1, 0)})
                 Items["Value"].Instance.Text = StringFormat("%s%s", Slider.Value, Slider.Suffix)
 
                 if Slider.Value >= Slider.Max then 
@@ -12517,12 +12558,26 @@ local Library do
             end
 
             Items["Plus"]:Connect("MouseButton1Down", function()
-                Slider:Set(Slider.Value + Slider.Decimals)
+                Slider:Set(Slider.Value + (Slider.Decimals > 0 and Slider.Decimals or 1))
             end)
 
             Items["Minus"]:Connect("MouseButton1Down", function()
-                Slider:Set(Slider.Value - Slider.Decimals)
+                Slider:Set(Slider.Value - (Slider.Decimals > 0 and Slider.Decimals or 1))
             end)
+
+            local function sliderValueFromInput(Input)
+                local track = Items["RealSlider"].Instance
+                local trackWidth = track.AbsoluteSize.X
+                if trackWidth <= 0 then
+                    return nil
+                end
+                local progress = (Input.Position.X - track.AbsolutePosition.X) / trackWidth
+                if progress ~= progress or progress == math.huge or progress == -math.huge then
+                    return nil
+                end
+                progress = MathClamp(progress, 0, 1)
+                return Slider.Min + (Slider.Max - Slider.Min) * progress
+            end
 
             local InputChanged 
             
@@ -12530,10 +12585,10 @@ local Library do
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                     Slider.Sliding = true
 
-                    local SizeX = (Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / Items["RealSlider"].Instance.AbsoluteSize.X
-                    local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
-
-                    Slider:Set(Value)
+                    local Value = sliderValueFromInput(Input)
+                    if Value ~= nil then
+                        Slider:Set(Value)
+                    end
 
                     if InputChanged then
                         return
@@ -12553,10 +12608,10 @@ local Library do
             Library:Connect(UserInputService.InputChanged, function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
                     if Slider.Sliding then
-                        local SizeX = (Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / Items["RealSlider"].Instance.AbsoluteSize.X
-                        local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
-
-                        Slider:Set(Value)
+                        local Value = sliderValueFromInput(Input)
+                        if Value ~= nil then
+                            Slider:Set(Value)
+                        end
                     end
                 end
             end)
@@ -14765,10 +14820,15 @@ return Library
 		end
 
 		local function normalizeNewControl(control, registerChildren)
-			-- A native control can be absent on an incompatible library build.
-			-- Never index optional members such as Active without validating them.
 			if type(registerChildren) == "function" then
 				pcall(registerChildren)
+			end
+			-- Controls are created after the active page's opening animation.
+			-- Reset their temporary animation offsets immediately so they stay visible.
+			if control and type(control.RefreshPosition) == "function" then
+				pcall(function()
+					control:RefreshPosition(true)
+				end)
 			end
 			return control
 		end
@@ -14859,7 +14919,7 @@ return Library
 				Columns = nativeTwoColumn and 2 or 1,
 			})
 			local sectionCounts = {}
-			local tabProxy = {}
+			local tabProxy = { NativePage = page }
 
 			tabProxy.AddFolder = function(folderName, useRightColumn)
 				-- Lightweight compatibility backend. It preserves callbacks and config
@@ -14945,6 +15005,11 @@ return Library
 				local nativeDropdowns = {}
 				local folderProxy = { NativeSection = section }
 				local sectionContent = section.Items["Content"].Instance
+				local sectionListLayout = sectionContent:FindFirstChildOfClass("UIListLayout")
+				if sectionListLayout then
+					sectionListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+					sectionListLayout.Padding = UDim.new(0, 7)
+				end
 				local nextSectionLayoutOrder = 0
 				local registeredSectionChildren = setmetatable({}, { __mode = "k" })
 				folderProxy.RegisterChild = function(child)
@@ -79542,183 +79607,7 @@ Are you sure you want to enable it?]])
 
 				local calcCalculate
 				local calcUpdateGoal
-				local calcPreviewImage
 				local calcPreviewText
-				local calcIconIds = {
-					["Loaded Dice"] = "8055428094",
-					["Super Smoothie"] = "5144657109",
-					["Turpentine"] = "8310376128",
-					["Red Extract"] = "2495935291",
-					["Blue Extract"] = "2495936060",
-					["Star Jelly"] = "2319943273",
-					["Purple Potion"] = "4935580111",
-					["Swirled Wax"] = "8277783113",
-					["Caustic Wax"] = "8277781666",
-					["Field Dice"] = "2863468407",
-					["Enzymes"] = "2584584968",
-					["Oil"] = "2545746569",
-					["Glue"] = "2504978518",
-					["Tropical Drink"] = "3835877932",
-					["Gumdrops"] = "1838129169",
-					["Moon Charm"] = "2306224708",
-					["Glitter"] = "2542899798",
-				}
-
-				for displayName, iconId in pairs(runtimeFns.eggIconIds or {}) do
-					if calcAllowedSet[displayName] and type(iconId) == "string" and iconId:match("%d+") then
-						calcIconIds[displayName] = iconId:match("%d+")
-					end
-				end
-
-				local calcExtraIconIds = {
-					["Gumdrops"] = "1838129169",
-					["Field Dice"] = "2863468407",
-					["Moon Charm"] = "2306224708",
-				}
-				for displayName, iconId in pairs(calcExtraIconIds) do
-					if not calcIconIds[displayName] then
-						calcIconIds[displayName] = iconId
-					end
-				end
-
-				local function calcNormalizeAsset(value)
-					if type(value) ~= "string" and type(value) ~= "number" then
-						return nil
-					end
-					local raw = tostring(value)
-					return raw:match("rbxassetid://(%d+)") or raw:match("[?&]id=(%d+)") or raw:match("^(%d+)$")
-				end
-
-				local function calcNormalizeName(value)
-					return string.gsub(string.lower(tostring(value or "")), "[^%w]", "")
-				end
-
-				local calcIconNames = {}
-				for displayName, itemType in pairs(calcNameToType) do
-					calcIconNames[calcNormalizeName(displayName)] = displayName
-					calcIconNames[calcNormalizeName(itemType)] = displayName
-				end
-
-				local function calcReadImage(instance)
-					local imageValue
-					pcall(function()
-						if instance:IsA("ImageLabel") or instance:IsA("ImageButton") then
-							imageValue = instance.Image
-						elseif instance:IsA("Decal") or instance:IsA("Texture") then
-							imageValue = instance.Texture
-						end
-					end)
-					return calcNormalizeAsset(imageValue)
-				end
-
-				local function calcFindIconTarget(instance)
-					local current = instance
-					for _ = 1, 5 do
-						if not current then
-							break
-						end
-						local normalizedName = calcNormalizeName(current.Name)
-						local targetName = calcIconNames[normalizedName]
-						if not targetName then
-							for candidate, candidateName in pairs(calcIconNames) do
-								if #candidate >= 6 and string.find(normalizedName, candidate, 1, true) then
-									targetName = candidateName
-									break
-								end
-							end
-						end
-						if not targetName then
-							local children = {}
-							pcall(function()
-								children = current:GetChildren()
-							end)
-							for _, child in ipairs(children) do
-								local childName = calcNormalizeName(child.Name)
-								targetName = calcIconNames[childName]
-								if not targetName then
-									local childText
-									pcall(function()
-										if child:IsA("TextLabel") or child:IsA("TextButton") or child:IsA("TextBox") then
-											childText = child.Text
-										end
-									end)
-									local normalizedText = calcNormalizeName(childText)
-									if normalizedText ~= "" then
-										 targetName = calcIconNames[normalizedText]
-										if not targetName then
-											for candidate, candidateName in pairs(calcIconNames) do
-												if #candidate >= 6 and string.find(normalizedText, candidate, 1, true) then
-													targetName = candidateName
-													break
-												end
-											end
-										end
-									end
-								end
-								if targetName then
-									break
-								end
-							end
-						end
-						if targetName then
-							return targetName
-						end
-						current = current.Parent
-					end
-					return nil
-				end
-
-				local function calcScanIconRoot(root)
-					if not root then
-						return
-					end
-					local descendants = {}
-					pcall(function()
-						descendants = root:GetDescendants()
-					end)
-					for index, instance in ipairs(descendants) do
-						if index > 15000 then
-							break
-						end
-						local iconId = calcReadImage(instance)
-						if iconId then
-							local targetName = calcFindIconTarget(instance)
-							if targetName and not calcIconIds[targetName] then
-								calcIconIds[targetName] = iconId
-							end
-						end
-					end
-				end
-
-				local calculatorPlayerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
-				-- Scan game assets away from the UI construction thread.
-				task.spawn(function()
-					task.wait(1)
-					pcall(function()
-						calcScanIconRoot(ReplicatedStorage)
-					end)
-					pcall(function()
-						calcScanIconRoot(calculatorPlayerGui)
-					end)
-				end)
-				if calculatorPlayerGui then
-					calculatorPlayerGui.DescendantAdded:Connect(function(instance)
-						local iconId = calcReadImage(instance)
-						if not iconId then
-							return
-						end
-						local targetName = calcFindIconTarget(instance)
-						if targetName and not calcIconIds[targetName] then
-							calcIconIds[targetName] = iconId
-							if calcSelectedType and calcItemName(calcSelectedType) == targetName and calcPreviewImage and calcPreviewText then
-								calcPreviewImage.Image = "rbxassetid://" .. iconId
-								calcPreviewImage.Visible = true
-								calcPreviewText.Position = UDim2.fromOffset(42, 0)
-								calcPreviewText.Size = UDim2.new(1, -42, 1, 0)
-							end
-						end
-					end)
-				end
 
 				local function calcRefreshPanel(resultRows)
 					calcClearPanel()
@@ -79780,38 +79669,14 @@ Are you sure you want to enable it?]])
 				)
 
 				if calcPanelContainer then
-					local previewFrame = Instance.new("Frame")
-					previewFrame.Name = "CalculatorItemPreview"
-					previewFrame.BackgroundTransparency = 1
-					previewFrame.BorderSizePixel = 0
-					previewFrame.Size = UDim2.new(1, 0, 0, 38)
-					previewFrame.Parent = calcPanelContainer
-					if calcFolder.RegisterChild then
-						calcFolder.RegisterChild(previewFrame)
-					end
-
-					calcPreviewImage = Instance.new("ImageLabel")
-					calcPreviewImage.Name = "ItemIcon"
-					calcPreviewImage.BackgroundTransparency = 1
-					calcPreviewImage.BorderSizePixel = 0
-					calcPreviewImage.Size = UDim2.fromOffset(32, 32)
-					calcPreviewImage.Position = UDim2.fromOffset(0, 3)
-					calcPreviewImage.ScaleType = Enum.ScaleType.Fit
-					calcPreviewImage.Visible = false
-					calcPreviewImage.Parent = previewFrame
-
-					calcPreviewText = Instance.new("TextLabel")
-					calcPreviewText.Name = "ItemName"
-					calcPreviewText.BackgroundTransparency = 1
-					calcPreviewText.BorderSizePixel = 0
-					calcPreviewText.Position = UDim2.fromOffset(0, 0)
-					calcPreviewText.Size = UDim2.new(1, 0, 1, 0)
+					calcPreviewText = calcFolder.AddLabel("")
 					calcPreviewText.Font = Enum.Font.GothamSemibold
 					calcPreviewText.TextSize = 12
 					calcPreviewText.TextColor3 = Color3.fromRGB(245, 245, 245)
 					calcPreviewText.TextTransparency = 0
 					calcPreviewText.TextXAlignment = Enum.TextXAlignment.Left
-					calcPreviewText.Parent = previewFrame
+					calcPreviewText.TextYAlignment = Enum.TextYAlignment.Center
+					calcPreviewText.TextWrapped = false
 				end
 
 				calcUpdateGoal = function()
@@ -79826,19 +79691,6 @@ Are you sure you want to enable it?]])
 					local displayName = calcSelectedType and calcItemName(calcSelectedType) or "Choose a target"
 					if calcPreviewText then
 						calcPreviewText.Text = displayName .. "   x" .. tostring(calcAmount)
-					end
-					local iconId = calcIconIds[displayName]
-					if calcPreviewImage and calcPreviewText then
-						if iconId then
-							calcPreviewImage.Image = "rbxassetid://" .. tostring(iconId)
-							calcPreviewImage.Visible = true
-							calcPreviewText.Position = UDim2.fromOffset(42, 0)
-							calcPreviewText.Size = UDim2.new(1, -42, 1, 0)
-						else
-							calcPreviewImage.Visible = false
-							calcPreviewText.Position = UDim2.fromOffset(0, 0)
-							calcPreviewText.Size = UDim2.new(1, 0, 1, 0)
-						end
 					end
 					calcRefreshPanel(nil)
 					if calcCalculate then
@@ -80098,7 +79950,14 @@ Are you sure you want to enable it?]])
 				calcSelectedType = calcNameToType[calcRecipeNames[1]]
 				calcUpdateGoal()
 			end
-			buildCalculatorTab()
+			local calculatorBuildOk, calculatorBuildError = pcall(buildCalculatorTab)
+			if not calculatorBuildOk then
+				warn("[Aero Calculator] UI initialization failed: " .. tostring(calculatorBuildError))
+				pcall(function()
+					local fallbackFolder = controls.calculator.AddFolder("Calculator")
+					fallbackFolder.AddLabel("Calculator loaded in limited mode. Recipe data could not be initialized.")
+				end)
+			end
 			if controls.calculatorLoading then
 				controls.calculatorLoading.SetVisible(false)
 				controls.calculatorLoading = nil
