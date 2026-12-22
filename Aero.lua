@@ -14590,11 +14590,14 @@ return Library
 			return label
 		end
 
-		local function normalizeNewControl(control)
-			if page.Active and control and type(control.RefreshPosition) == "function" then
-				pcall(function()
-					control:RefreshPosition(true)
-				end)
+		local function normalizeNewControl(control, ownerPage)
+			if ownerPage and ownerPage.Active and type(control) == "table" then
+				local refreshPosition = control.RefreshPosition
+				if type(refreshPosition) == "function" then
+					pcall(function()
+						control:RefreshPosition(true)
+					end)
+				end
 			end
 			return control
 		end
@@ -14793,7 +14796,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, page)
 				end
 
 				folderProxy.AddSwitch = function(name, callback, configSource, configKey, options)
@@ -14820,7 +14823,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSwitch)
+					normalizeNewControl(nativeSwitch, page)
 					return {
 						Set = function(value)
 							nativeSwitch:Set(value == true)
@@ -14868,7 +14871,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeTextBox)
+					normalizeNewControl(nativeTextBox, page)
 					if options.Live ~= true and nativeTextBox.Items and nativeTextBox.Items["Input"] then
 						nativeTextBox.Items["Input"].Instance.FocusLost:Connect(function()
 							local currentValue = nativeTextBox.Items["Input"].Instance.Text
@@ -14975,7 +14978,7 @@ return Library
 					})
 					table.insert(nativeDropdowns, nativeDropdown)
 					initializing = false
-					normalizeNewControl(nativeDropdown)
+					normalizeNewControl(nativeDropdown, page)
 
 					local function convertToActiveList(newValue)
 						local active = {}
@@ -15110,7 +15113,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSlider)
+					normalizeNewControl(nativeSlider, page)
 					return {
 						Set = function(value)
 							nativeSlider:Set(tonumber(value) or defaultValue)
@@ -15131,7 +15134,7 @@ return Library
 							ui.Modal(modalData, modalTitle, callback)
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, page)
 				end
 
 				folderProxy.AddAmuletModal = function(name, amuletKey, options)
@@ -15141,7 +15144,7 @@ return Library
 							ui.AmuletModal(name, amuletKey, options)
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, page)
 				end
 
 				folderProxy.AddBeeModal = function(buttonText, configKey, value)
@@ -15154,7 +15157,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, page)
 				end
 
 				folderProxy.Toggle = function()
