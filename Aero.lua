@@ -14878,6 +14878,7 @@ return Library
 				Name = tabName,
 				Icon = iconId,
 				Columns = nativeTwoColumn and 2 or 1,
+			})
             -- Keep Neverlose page switching explicit so content never remains in UnusedHolder.
             local nativePageButton = page.Items and page.Items["Inactive"] and page.Items["Inactive"].Instance
             if nativePageButton then
@@ -14890,7 +14891,6 @@ return Library
                 end)
             end
             if selected == true and type(page.Turn) == "function" then page:Turn(true) end
-			})
 			local sectionCounts = {}
 			local tabProxy = {}
 
