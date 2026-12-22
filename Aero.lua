@@ -646,9 +646,10 @@ end
 
 local function getUrl(fileName, v5)
 	if fileName == "script.lua" then
+		return "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/fix/neverlose-adapter-audit/Aero.lua"
 	end
 
-	if fileName == "script.lua" or fileName == "hivehub.lua" then
+	if fileName == "hivehub.lua" then
 		return _G.githuburl and _G.githuburl .. "/" .. fileName or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/" .. fileName
 	end
 
