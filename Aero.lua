@@ -14722,7 +14722,6 @@ return Library
 			end
 		end
 
-		local legacyAddTab = ui.AddTab
 
 		local function createBeeModalOpener(configKey, selectionKey)
 			local openBeeModal = function()
