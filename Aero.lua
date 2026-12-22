@@ -79341,7 +79341,6 @@ Are you sure you want to enable it?]])
 						label.Parent.AutomaticSize = Enum.AutomaticSize.None
 						label.Parent.Size = UDim2.new(1, 0, 0, measuredHeight)
 					end
-						end
 					label.AutomaticSize = Enum.AutomaticSize.None
 					label.BackgroundTransparency = 1
 					label.BorderSizePixel = 0
