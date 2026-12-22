@@ -1,0 +1,43 @@
+from pathlib import Path
+import re
+import sys
+
+source = Path("Aero.lua").read_text(encoding="utf-8")
+errors = []
+
+def require(condition, message):
+    if not condition:
+        errors.append(message)
+
+tabs = re.findall(r'ui\\.AddTab\\(\\s*["\']([^"\']+)["\']', source)
+expected_tabs = [
+    "Home", "Farming", "Combat", "Quests", "Planters",
+    "Toys", "RBC", "Webhook", "Settings", "Calculator",
+]
+require(tabs == expected_tabs, f"Unexpected Neverlose tab list: {tabs}")
+require("getLegacyTab" not in source, "Legacy tab lazy-loader still exists")
+require("legacyAddTab(" not in source, "Legacy tab factory is still invoked")
+require("return createBeeModalOpener(configKey, value)" in source,
+        "Bee selector is not routed through the standalone modal opener")
+require("beeSelection[selectionKey] = i .." in source,
+        "Bee selector no longer writes the chosen hive cell")
+require("calcScanIconRoot" not in source and "calcIconIds" not in source,
+        "Calculator still contains the removed icon scanner")
+require('return "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/fix/neverlose-adapter-audit/Aero.lua"' in source,
+        "Script reload URL does not point to this Aero branch")
+require('connections:Add(dropdownConnectionKey .. "_Added"' in source,
+        "PlayerAdded connection is not managed by the cleanup registry")
+require('connections:Add(dropdownConnectionKey .. "_Removing"' in source,
+        "PlayerRemoving connection is not managed by the cleanup registry")
+require("local function releaseDebounce()" in source and
+        "task.delay(0.35, releaseDebounce)" in source,
+        "Page switch debounce has no timeout recovery")
+
+if errors:
+    print("VIRTUAL ZONE: FAIL")
+    for error in errors:
+        print(" - " + error)
+    sys.exit(1)
+
+print("VIRTUAL ZONE: PASS")
+print(f"Checked {len(expected_tabs)} Neverlose tabs, Bee modal isolation, calculator scan removal, reload URL, connection cleanup, and page debounce recovery.")
