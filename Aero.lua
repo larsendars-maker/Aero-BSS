@@ -664,6 +664,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
+print("[Aero] Source: pinned-build-2026-12-22-r2 | Neverlose")
 print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
 
 local configControlRegistry = {}
@@ -14785,7 +14786,12 @@ return Library
 			-- Controls created after their page is already active still need their
 			-- native entrance/position state applied immediately. Without this,
 			-- labels and control captions can remain offset outside their rows.
-			if ownerPage and ownerPage.Active and type(control) == "table" and type(control.RefreshPosition) == "function" then
+			local pageIsActive = false
+			if type(ownerPage) == "table" then
+				local activeOk, activeValue = pcall(function() return ownerPage.Active end)
+				pageIsActive = activeOk and activeValue == true
+			end
+			if pageIsActive and type(control) == "table" and type(control.RefreshPosition) == "function" then
 				pcall(function()
 					control:RefreshPosition(true)
 				end)
