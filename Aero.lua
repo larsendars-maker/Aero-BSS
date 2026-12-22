@@ -11233,9 +11233,9 @@ local Library do
                     BackgroundTransparency = 0.6499999761581421,
                     ClipsDescendants = true,
                     BorderSizePixel = 0,
-                    Size = UDim2New(1, 0, 0, 45),
+                    Size = UDim2New(1, 0, 0, 70),
                     ZIndex = 2,
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    AutomaticSize = Enum.AutomaticSize.None,
                     BackgroundColor3 = FromRGB(29, 28, 32)
                 })  Items["Section"]:AddToTheme({BackgroundColor3 = "Section Background 2"})
                 
@@ -11554,6 +11554,17 @@ local Library do
                     Name = "\0",
                     PaddingBottom = UDimNew(0, 10)
                 })
+
+                -- Keep the section container tall enough for every native control.
+                -- AutomaticSize on the outer frame cannot reliably measure a child
+                -- whose background height is scale-based, so controls were clipped.
+                local function updateSectionHeight()
+                    if not Items["Section"].Instance.Parent then return end
+                    local contentHeight = Items["Content"].Instance.AbsoluteSize.Y
+                    Items["Section"].Instance.Size = UDim2New(1, 0, 0, 70 + contentHeight)
+                end
+                Library:Connect(Items["Content"].Instance:GetPropertyChangedSignal("AbsoluteSize"), updateSectionHeight)
+                task.defer(updateSectionHeight)
 
                 Section.Items = Items
             end
