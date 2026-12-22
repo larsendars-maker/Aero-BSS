@@ -14671,7 +14671,8 @@ return Library
 			row.Name = "AeroTextRow"
 			row.BackgroundTransparency = 1
 			row.BorderSizePixel = 0
-			row.Size = UDim2.new(1, 0, 0, 20)
+			row.Size = UDim2.new(1, 0, 0, 0)
+			row.AutomaticSize = Enum.AutomaticSize.Y
 			row.Parent = section.Items["Content"].Instance
 
 			local label = Instance.new("TextLabel")
@@ -14679,8 +14680,8 @@ return Library
 			label.BackgroundTransparency = 1
 			label.BorderSizePixel = 0
 			label.Position = UDim2.new(0, 0, 0, 0)
-			label.Size = UDim2.new(1, 0, 1, 0)
-			label.AutomaticSize = Enum.AutomaticSize.None
+			label.Size = UDim2.new(1, 0, 0, 18)
+			label.AutomaticSize = Enum.AutomaticSize.Y
 			label.Font = Enum.Font.Gotham
 			label.Text = tostring(value or "")
 			label.TextColor3 = Color3.fromRGB(245, 245, 245)
@@ -79337,8 +79338,10 @@ Are you sure you want to enable it?]])
 					end
 					label.Size = UDim2.new(1, 0, 1, 0)
 					if label.Parent and label.Parent.Name == "AeroTextRow" then
+						label.Parent.AutomaticSize = Enum.AutomaticSize.None
 						label.Parent.Size = UDim2.new(1, 0, 0, measuredHeight)
 					end
+						end
 					label.AutomaticSize = Enum.AutomaticSize.None
 					label.BackgroundTransparency = 1
 					label.BorderSizePixel = 0
