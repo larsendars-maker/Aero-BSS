@@ -11575,18 +11575,26 @@ local Library do
                 -- Size sections from measured layout content, not their own scale-based height.
                 local contentInstance = Items["Content"].Instance
                 local contentLayout = contentInstance:FindFirstChildOfClass("UIListLayout")
+                local sectionHeightUpdateQueued = false
                 local function updateSectionHeight()
-                    if not Items["Section"].Instance.Parent then return end
-                    local contentHeight = contentLayout and contentLayout.AbsoluteContentSize.Y or 0
-                    contentHeight = math.max(0, math.ceil(contentHeight))
-                    contentInstance.Size = UDim2New(1, -24, 0, contentHeight + 10)
-                    Items["Background"].Instance.Size = UDim2New(1, -2, 0, contentHeight + 26)
-                    Items["Section"].Instance.Size = UDim2New(1, 0, 0, contentHeight + 82)
-                    Items["Fade"].Instance.Size = UDim2New(1, 0, 0, contentHeight + 20)
+                    if sectionHeightUpdateQueued then return end
+                    sectionHeightUpdateQueued = true
+                    task.defer(function()
+                        sectionHeightUpdateQueued = false
+                        local sectionInstance = Items["Section"].Instance
+                        if not sectionInstance or not sectionInstance.Parent then return end
+                        local contentHeight = contentLayout and contentLayout.AbsoluteContentSize.Y or 0
+                        contentHeight = math.max(0, math.ceil(contentHeight))
+                        contentInstance.Size = UDim2New(1, -24, 0, contentHeight + 10)
+                        Items["Background"].Instance.Size = UDim2New(1, -2, 0, contentHeight + 26)
+                        sectionInstance.Size = UDim2New(1, 0, 0, contentHeight + 82)
+                        Items["Fade"].Instance.Size = UDim2New(1, 0, 0, contentHeight + 20)
+                    end)
                 end
                 if contentLayout then
                     Library:Connect(contentLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateSectionHeight)
                 end
+                Library:Connect(contentInstance:GetPropertyChangedSignal("AbsoluteSize"), updateSectionHeight)
                 task.defer(updateSectionHeight)
 
                 Section.Items = Items
@@ -11624,9 +11632,13 @@ local Library do
             end)
 
             function Section:TweenElements(Bool, Debounce)
-                for Index, Value in Section.Elements do
-                    Value:RefreshPosition(Bool)
-                    if not Debounce then 
+                for _, Value in ipairs(Section.Elements) do
+                    if Value and type(Value.RefreshPosition) == "function" then
+                        pcall(function()
+                            Value:RefreshPosition(Bool == true)
+                        end)
+                    end
+                    if not Debounce then
                         task.wait(0.03)
                     end
                 end
@@ -79969,18 +79981,22 @@ Are you sure you want to enable it?]])
 				calcSelectedType = calcNameToType[calcRecipeNames[1]]
 				calcUpdateGoal()
 			end
-			local calculatorBuildOk, calculatorBuildError = pcall(buildCalculatorTab)
-			if not calculatorBuildOk then
-				warn("[Aero Calculator] UI initialization failed: " .. tostring(calculatorBuildError))
-				pcall(function()
-					local fallbackFolder = controls.calculator.AddFolder("Calculator")
-					fallbackFolder.AddLabel("Calculator loaded in limited mode. Recipe data could not be initialized.")
-				end)
-			end
-			if controls.calculatorLoading then
-				controls.calculatorLoading.SetVisible(false)
-				controls.calculatorLoading = nil
-			end
+			task.spawn(function()
+				local calculatorBuildOk, calculatorBuildError = pcall(buildCalculatorTab)
+				if not calculatorBuildOk then
+					warn("[Aero Calculator] UI initialization failed: " .. tostring(calculatorBuildError))
+					pcall(function()
+						local fallbackFolder = controls.calculator.AddFolder("Calculator")
+						fallbackFolder.AddLabel("Calculator loaded in limited mode. Recipe data could not be initialized.")
+					end)
+				end
+				if controls.calculatorLoading then
+					pcall(function()
+						controls.calculatorLoading.SetVisible(false)
+					end)
+					controls.calculatorLoading = nil
+				end
+			end)
 
 			return
 		end
