@@ -12363,6 +12363,14 @@ local Library do
                     BackgroundColor3 = FromRGB(27, 26, 29)
                 })  Items["RealSlider"]:AddToTheme({BackgroundColor3 = "Element"})
 
+                local sliderOutline = Instance.new("UIStroke")
+                sliderOutline.Name = "AeroSliderOutline"
+                sliderOutline.Color = FromRGB(82, 101, 130)
+                sliderOutline.Thickness = 1
+                sliderOutline.Transparency = 0.28
+                sliderOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                sliderOutline.Parent = Items["RealSlider"].Instance
+
                 Instances:Create("UICorner", {
                     Parent = Items["RealSlider"].Instance,
                     Name = "\0"
@@ -12499,10 +12507,19 @@ local Library do
             end
 
             function Slider:Set(Value)
-                Slider.Value = Library:Round(MathClamp(Value, Slider.Min, Slider.Max), Slider.Decimals)
+                local minimum = tonumber(Slider.Min) or 0
+                local maximum = tonumber(Slider.Max) or minimum
+                if maximum < minimum then minimum, maximum = maximum, minimum end
+                local numericValue = tonumber(Value)
+                if not numericValue or numericValue ~= numericValue or numericValue == math.huge or numericValue == -math.huge then
+                    numericValue = tonumber(Slider.Default) or minimum
+                end
+                local clampedValue = math.clamp(numericValue, minimum, maximum)
+                Slider.Value = Library:Round(clampedValue, math.max(0, tonumber(Slider.Decimals) or 0))
                 Library.Flags[Slider.Flag] = Slider.Value
-
-                Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New((Slider.Value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1, 0)})
+                local range = maximum - minimum
+                local progress = range > 0 and math.clamp((Slider.Value - minimum) / range, 0, 1) or 0
+                Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New(progress, 0, 1, 0)})
                 Items["Value"].Instance.Text = StringFormat("%s%s", Slider.Value, Slider.Suffix)
 
                 if Slider.Value >= Slider.Max then 
@@ -12530,7 +12547,9 @@ local Library do
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                     Slider.Sliding = true
 
-                    local SizeX = (Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / Items["RealSlider"].Instance.AbsoluteSize.X
+                    local sliderWidth = Items["RealSlider"].Instance.AbsoluteSize.X
+                    if sliderWidth <= 0 then return end
+                    local SizeX = math.clamp((Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / sliderWidth, 0, 1)
                     local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
 
                     Slider:Set(Value)
@@ -12553,8 +12572,10 @@ local Library do
             Library:Connect(UserInputService.InputChanged, function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
                     if Slider.Sliding then
-                        local SizeX = (Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / Items["RealSlider"].Instance.AbsoluteSize.X
-                        local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
+                        local sliderWidth = Items["RealSlider"].Instance.AbsoluteSize.X
+                    if sliderWidth <= 0 then return end
+                    local SizeX = math.clamp((Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / sliderWidth, 0, 1)
+                    local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
 
                         Slider:Set(Value)
                     end
@@ -14857,6 +14878,18 @@ return Library
 				Name = tabName,
 				Icon = iconId,
 				Columns = nativeTwoColumn and 2 or 1,
+            -- Keep Neverlose page switching explicit so content never remains in UnusedHolder.
+            local nativePageButton = page.Items and page.Items["Inactive"] and page.Items["Inactive"].Instance
+            if nativePageButton then
+                nativePageButton.MouseButton1Down:Connect(function()
+                    for _, candidatePage in ipairs(Window.Pages or {}) do
+                        if candidatePage and type(candidatePage.Turn) == "function" then
+                            candidatePage:Turn(candidatePage == page)
+                        end
+                    end
+                end)
+            end
+            if selected == true and type(page.Turn) == "function" then page:Turn(true) end
 			})
 			local sectionCounts = {}
 			local tabProxy = {}
@@ -14945,6 +14978,20 @@ return Library
 				local nativeDropdowns = {}
 				local folderProxy = { NativeSection = section }
 				local sectionContent = section.Items["Content"].Instance
+                -- Outline each function group for a consistent Neverlose-style surface.
+                local sectionFrame = section.Items["Section"] and section.Items["Section"].Instance
+                local sectionBackground = section.Items["Background"] and section.Items["Background"].Instance
+                for _, outlinedFrame in ipairs({sectionFrame, sectionBackground}) do
+                    if outlinedFrame and not outlinedFrame:FindFirstChild("AeroSectionOutline") then
+                        local outline = Instance.new("UIStroke")
+                        outline.Name = "AeroSectionOutline"
+                        outline.Color = Color3.fromRGB(67, 82, 105)
+                        outline.Thickness = 1
+                        outline.Transparency = outlinedFrame == sectionFrame and 0.48 or 0.66
+                        outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                        outline.Parent = outlinedFrame
+                    end
+                end
 				local nextSectionLayoutOrder = 0
 				local registeredSectionChildren = setmetatable({}, { __mode = "k" })
 				folderProxy.RegisterChild = function(child)
