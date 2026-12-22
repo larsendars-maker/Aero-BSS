@@ -14879,17 +14879,8 @@ return Library
 				Icon = iconId,
 				Columns = nativeTwoColumn and 2 or 1,
 			})
-            -- Keep Neverlose page switching explicit so content never remains in UnusedHolder.
-            local nativePageButton = page.Items and page.Items["Inactive"] and page.Items["Inactive"].Instance
-            if nativePageButton then
-                nativePageButton.MouseButton1Down:Connect(function()
-                    for _, candidatePage in ipairs(Window.Pages or {}) do
-                        if candidatePage and type(candidatePage.Turn) == "function" then
-                            candidatePage:Turn(candidatePage == page)
-                        end
-                    end
-                end)
-            end
+            -- The embedded Neverlose library already owns page-button input and switching.
+            -- Avoid a second handler racing the page debounce.
             if selected == true and type(page.Turn) == "function" then page:Turn(true) end
 			local sectionCounts = {}
 			local tabProxy = {}
@@ -15320,12 +15311,17 @@ return Library
 					}
 
 					if items == "Players" then
-						playerService.PlayerAdded:Connect(function(player)
-							dropdownProxy.Add(player.Name)
-						end)
-						playerService.PlayerRemoving:Connect(function(player)
-							dropdownProxy.Remove(player.Name)
-						end)
+						local dropdownConnectionKey = "aeroPlayersDropdown_" .. tostring(nativeDropdown.Flag)
+						connections:Add(dropdownConnectionKey .. "_Added", playerService.PlayerAdded:Connect(function(player)
+							if nativeDropdown and nativeDropdown.Items and nativeDropdown.Items["Dropdown"] then
+								dropdownProxy.Add(player.Name)
+							end
+						end))
+						connections:Add(dropdownConnectionKey .. "_Removing", playerService.PlayerRemoving:Connect(function(player)
+							if nativeDropdown and nativeDropdown.Items and nativeDropdown.Items["Dropdown"] then
+								dropdownProxy.Remove(player.Name)
+							end
+						end))
 					end
 
 					return dropdownProxy
@@ -15492,11 +15488,7 @@ return Library
 			warn("[Aero] Expected 10 Neverlose pages; only " .. tostring(#registeredPageNames) .. " were registered.")
 		end
 	end
-	if ui.aeroGuiEnabled then
-		controls.calculatorLoading = controls.calculator.AddFolder("Calculator")
-		controls.calculatorLoading.AddLabel("Loading recipes and inventory...")
-		controls.calculatorLoading.Toggle(true)
-	end
+    -- Calculator content is built directly in its Neverlose page; no legacy loading folder.
 	if ui.aeroGuiEnabled and ui.SetNavigationPosition and not neverloseAdapterLoaded then
 		ui.SetNavigationPosition("Top")
 	end
