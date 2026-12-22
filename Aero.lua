@@ -10569,19 +10569,14 @@ local Library do
                 Page.Items = Items
             end
 
-            local Debounce = false
-
             function Page:Turn(Bool)
-                if Debounce then
-                    return
-                end
-
                 local shouldActivate = Bool == true
                 if Page.Active == shouldActivate then
                     return
                 end
 
-                Debounce = true
+                -- Apply page state immediately. A per-page debounce can reject a
+                -- rapid second tab click and leave multiple pages active at once.
                 Page.Active = shouldActivate
                 local pageInstance = Items["Page"].Instance
                 pageInstance.Visible = shouldActivate
@@ -10599,22 +10594,9 @@ local Library do
                 Items["Inactive"]:Tween(transitionInfo, {
                     BackgroundTransparency = shouldActivate and 0.25 or 1
                 })
-                local pageTween = Items["Page"]:Tween(transitionInfo, {
+                Items["Page"]:Tween(transitionInfo, {
                     Position = shouldActivate and UDim2New(0, 0, 0, 0) or UDim2New(0, 0, 0, 60)
                 })
-
-                if pageTween and pageTween.Tween then
-                    local completedConnection
-                    completedConnection = pageTween.Tween.Completed:Connect(function()
-                        if completedConnection then
-                            completedConnection:Disconnect()
-                            completedConnection = nil
-                        end
-                        Debounce = false
-                    end)
-                else
-                    Debounce = false
-                end
             end
 
             Items["Inactive"]:Connect("MouseButton1Down", function()
