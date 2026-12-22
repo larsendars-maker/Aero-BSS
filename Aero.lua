@@ -54749,7 +54749,6 @@ do
 			if compat.caps.hasHttp then
 				local renderOk, renderedUrl = pcall(runtimeFns.createAeroDashboardImage, payload, value, sessionHoney, sessionSeconds, currentHoneyPerHour, planterList)
 				if renderOk and type(renderedUrl) == "string" and string.match(renderedUrl, "^https?://") then
-					graphImage = renderedUrl
 					local imageOk, imageBytes = pcall(function()
 						return httprequest({
 							Method = "GET",
@@ -54759,7 +54758,9 @@ do
 					if imageOk and type(imageBytes) == "string" and string.sub(imageBytes, 1, 8) == "\137PNG\r\n\26\n" then
 						graphImage = imageBytes
 					end
-				else
+				end
+
+				if not graphImage then
 					local fallbackImage = httprequest({
 						Method = "POST",
 						Url = getUrl("graph", true),
@@ -54772,29 +54773,19 @@ do
 				end
 			end
 
-			local graphEmbed = {
-				author = {
-					name = (isTest and "Webhook Test" or "Aero BSS") .. (identifyexecutor_ and " - " .. identifyexecutor_ or ""),
-					icon_url = getUrl("icon.png"),
-				},
-			}
-
 			local graphResponse = nil
-			if type(graphImage) == "string" and #graphImage > 0 then
-				if string.match(graphImage, "^https?://") then
-					graphEmbed.title = "Aero Session Monitor"
-					graphEmbed.color = 15908685
-					graphEmbed.image = { url = graphImage }
-					graphEmbed.footer = { text = "Aero | Honey, Backpack and Buff Monitor" }
-					graphResponse = httpRequestWithRetry({
-						Method = "POST",
-						Url = cfg.webhook.graphurl,
-						Headers = { ["Content-Type"] = "application/json" },
-						Body = HttpService:JSONEncode({ username = "Aero", avatar_url = getUrl("icon.png"), embeds = { graphEmbed } }),
-					}, "Failed to send Aero dashboard graph:", 3)
-				else
-				local boundary = "AtlasGraphBoundary"
-				graphEmbed.image = { url = "attachment://image.png" }
+			if type(graphImage) == "string" and string.sub(graphImage, 1, 8) == "\137PNG\r\n\26\n" then
+				local graphEmbed = {
+					author = {
+						name = (isTest and "Webhook Test" or "Aero BSS") .. (identifyexecutor_ and " - " .. identifyexecutor_ or ""),
+						icon_url = getUrl("icon.png"),
+					},
+					title = "Aero Session Monitor",
+					color = 15908685,
+					image = { url = "attachment://image.png" },
+					footer = { text = "Aero | Honey, Backpack and Buff Monitor" },
+				}
+				local boundary = "AeroGraphBoundary"
 				local multipartBody = "--" .. boundary .. "\r\n"
 					.. 'Content-Disposition: form-data; name="payload_json"\r\n\r\n'
 					.. HttpService:JSONEncode({
@@ -54813,60 +54804,16 @@ do
 					Url = cfg.webhook.graphurl,
 					Headers = { ["Content-Type"] = "multipart/form-data; boundary=" .. boundary },
 					Body = multipartBody,
-				}, "Failed to send fallback graph image:", 3)
-				end
+				}, "Failed to send attached graph image:", 3)
 			end
 
-			if not httpRequestSucceeded(graphResponse) then
-				local backendMessage = {
-					username = "Aero",
-					avatar_url = getUrl("icon.png"),
-					webhook = cfg.webhook.graphurl,
-					embeds = { graphEmbed },
-				}
-				for key, fieldValue in pairs(payload) do
-					backendMessage[key] = fieldValue
-				end
-				local backendResponse = httpRequestWithRetry({
-					Method = "POST",
-					Url = getUrl("graph/message", true),
-					Headers = { ["Content-Type"] = "application/json" },
-					Body = HttpService:JSONEncode(backendMessage),
-				}, "Failed to send graph through fallback service:", 3)
-
-				if httpRequestSucceeded(backendResponse) then
-					graphWebhookSent = true
-					if not isTest then deliveryState.graph = true end
-				else
-					local message = {
-						username = "Aero",
-						avatar_url = getUrl("icon.png"),
-					embeds = {
-						{
-							author = graphEmbed.author,
-							description = "Honey: **" .. formatNumber(value) .. "**\nSession honey: **" .. formatNumber(sessionHoney) .. "**\nHoney/hour: **" .. formatNumber(currentHoneyPerHour) .. "**\nUptime: **" .. formatTime(sessionSeconds) .. "**",
-						},
-					},
-					}
-					local fallbackResponse = httpRequestWithRetry({
-						Method = "POST",
-						Url = cfg.webhook.graphurl,
-						Headers = { ["Content-Type"] = "application/json" },
-						Body = HttpService:JSONEncode(message),
-					}, "Failed to send graph fallback:", 3)
-					if httpRequestSucceeded(fallbackResponse) then
-						graphWebhookSent = true
-						if not isTest then deliveryState.graph = true end
-					else
-						logger.warn("Graph was not delivered to Discord; check graph webhook URL and executor HTTP support")
-					end
-				end
-			else
+			if httpRequestSucceeded(graphResponse) then
 				graphWebhookSent = true
 				if not isTest then deliveryState.graph = true end
+			else
+				logger.warn("Graph image was not delivered; no text-only fallback was sent. Check graph rendering, webhook URL and HTTP support")
 			end
 		end
-
 		local deliveredAll = dashboardSent and graphWebhookSent
 		if deliveredAll and not isTest then
 			state.honey_earned = earnedThisGraph
