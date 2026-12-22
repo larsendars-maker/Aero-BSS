@@ -14779,6 +14779,8 @@ return Library
 			return label
 		end
 
+		local page
+
 		local function normalizeNewControl(control, registerChildren)
 			-- Controls created after their page is already active still need their
 			-- native entrance/position state applied immediately. Without this,
@@ -14874,7 +14876,7 @@ return Library
 			local iconId = tostring(image or ""):match("(%d+)") or "100050851789190"
 			local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
 			local nativeTwoColumn = twoColumn == true and not UserInputService.TouchEnabled and (not viewport or viewport.X >= 900)
-			local page = Window:Page({
+			page = Window:Page({
 				Name = tabName,
 				Icon = iconId,
 				Columns = nativeTwoColumn and 2 or 1,
