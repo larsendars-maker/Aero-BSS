@@ -13788,17 +13788,16 @@ local Library do
                     end
                 end)
 
-                local InputBegan
-                InputBegan = UserInputService.InputBegan:Connect(function(Input)
+                local inputConnectionId = "neverlose_keybind_capture_" .. tostring(Keybind)
+                connections:Add(inputConnectionId, UserInputService.InputBegan:Connect(function(Input)
                     if Input.UserInputType == Enum.UserInputType.Keyboard then 
                         Keybind:Set(Input.KeyCode)
                     else
                         Keybind:Set(Input.UserInputType)
                     end
 
-                    InputBegan:Disconnect()
-                    InputBegan = nil
-                end)
+                    connections:Cancel(inputConnectionId)
+                end))
             end)
 
             Library:Connect(UserInputService.InputBegan, function(Input)
@@ -15306,12 +15305,14 @@ return Library
 					}
 
 					if items == "Players" then
-						playerService.PlayerAdded:Connect(function(player)
+						local playerAddedConnectionId = "neverlose_players_added_" .. tostring(nativeDropdown.Flag)
+						local playerRemovingConnectionId = "neverlose_players_removing_" .. tostring(nativeDropdown.Flag)
+						connections:Add(playerAddedConnectionId, playerService.PlayerAdded:Connect(function(player)
 							dropdownProxy.Add(player.Name)
-						end)
-						playerService.PlayerRemoving:Connect(function(player)
+						end))
+						connections:Add(playerRemovingConnectionId, playerService.PlayerRemoving:Connect(function(player)
 							dropdownProxy.Remove(player.Name)
-						end)
+						end))
 					end
 
 					if configTable and configKey ~= nil then
@@ -77792,7 +77793,7 @@ more accurate dodging]],
 						end
 					else
 						threads:Add("dashboard", function()
-							while true do
+							while not state.disconnect and cfg.webhook.dashboard do
 								discord:SendDashboard()
 								task.wait(240)
 							end
