@@ -6618,7 +6618,7 @@ do
 			body.BackgroundTransparency = 1
 			body.Font = Enum.Font.GothamMedium
 			body.Text = text2
-			body.TextColor3 = Color3.fromRGB(205, 213, 225)
+			body.TextColor3 = Color3.fromRGB(255, 255, 255)
 			body.TextSize = 11
 			body.TextXAlignment = Enum.TextXAlignment.Left
 			body.TextYAlignment = Enum.TextYAlignment.Top
@@ -6913,7 +6913,7 @@ local Library do
             ["AccentGradient"] = FromRGB(0, 195, 255),   -- Slightly deeper blue accent
             ["Background 2"] = FromRGB(10, 10, 12),      -- Very dark gray
             ["Background"] = FromRGB(12, 12, 14),        -- Main near-black background
-            ["Text"] = FromRGB(235, 235, 235),           -- Slightly dimmed light text
+            ["Text"] = FromRGB(255, 255, 255),           -- Pure white UI text
             ["Outline"] = FromRGB(25, 25, 28),           -- Subtle outline, almost invisible
             ["Section Top"] = FromRGB(28, 27, 31),       -- Dark section header
             ["Section Background"] = FromRGB(10, 10, 12),-- Deep black section background
@@ -11264,7 +11264,7 @@ local Library do
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 50, 0, 28),
                     BorderSizePixel = 0,
-                    TextTransparency = 0.4,
+                    TextTransparency = 0,
                     ZIndex = 2,
                     TextSize = 15,
                     BackgroundColor3 = FromRGB(255, 255, 255)
@@ -14581,7 +14581,7 @@ return Library
 			label.AutomaticSize = Enum.AutomaticSize.Y
 			label.Font = Enum.Font.Gotham
 			label.Text = tostring(value or "")
-			label.TextColor3 = Color3.fromRGB(225, 231, 240)
+			label.TextColor3 = Color3.fromRGB(255, 255, 255)
 			label.TextSize = 13
 			label.TextWrapped = true
 			label.TextXAlignment = Enum.TextXAlignment.Left
