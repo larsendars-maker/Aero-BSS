@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: aero-luau-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   compile-and-structure-check:
     runs-on: ubuntu-latest
@@ -24,7 +28,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: luau-lang/luau
+          ref: 0.751
           path: .tools/luau
+
+      - name: Cache Luau compiler build
+        uses: actions/cache@v4
+        with:
+          path: .tools/luau/build
+          key: luau-compiler-ubuntu-0.751
 
       - name: Build Luau compiler
         run: |
