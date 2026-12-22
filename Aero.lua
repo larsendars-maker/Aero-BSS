@@ -79581,183 +79581,7 @@ Are you sure you want to enable it?]])
 
 				local calcCalculate
 				local calcUpdateGoal
-				local calcPreviewImage
 				local calcPreviewText
-				local calcIconIds = {
-					["Loaded Dice"] = "8055428094",
-					["Super Smoothie"] = "5144657109",
-					["Turpentine"] = "8310376128",
-					["Red Extract"] = "2495935291",
-					["Blue Extract"] = "2495936060",
-					["Star Jelly"] = "2319943273",
-					["Purple Potion"] = "4935580111",
-					["Swirled Wax"] = "8277783113",
-					["Caustic Wax"] = "8277781666",
-					["Field Dice"] = "2863468407",
-					["Enzymes"] = "2584584968",
-					["Oil"] = "2545746569",
-					["Glue"] = "2504978518",
-					["Tropical Drink"] = "3835877932",
-					["Gumdrops"] = "1838129169",
-					["Moon Charm"] = "2306224708",
-					["Glitter"] = "2542899798",
-				}
-
-				for displayName, iconId in pairs(runtimeFns.eggIconIds or {}) do
-					if calcAllowedSet[displayName] and type(iconId) == "string" and iconId:match("%d+") then
-						calcIconIds[displayName] = iconId:match("%d+")
-					end
-				end
-
-				local calcExtraIconIds = {
-					["Gumdrops"] = "1838129169",
-					["Field Dice"] = "2863468407",
-					["Moon Charm"] = "2306224708",
-				}
-				for displayName, iconId in pairs(calcExtraIconIds) do
-					if not calcIconIds[displayName] then
-						calcIconIds[displayName] = iconId
-					end
-				end
-
-				local function calcNormalizeAsset(value)
-					if type(value) ~= "string" and type(value) ~= "number" then
-						return nil
-					end
-					local raw = tostring(value)
-					return raw:match("rbxassetid://(%d+)") or raw:match("[?&]id=(%d+)") or raw:match("^(%d+)$")
-				end
-
-				local function calcNormalizeName(value)
-					return string.gsub(string.lower(tostring(value or "")), "[^%w]", "")
-				end
-
-				local calcIconNames = {}
-				for displayName, itemType in pairs(calcNameToType) do
-					calcIconNames[calcNormalizeName(displayName)] = displayName
-					calcIconNames[calcNormalizeName(itemType)] = displayName
-				end
-
-				local function calcReadImage(instance)
-					local imageValue
-					pcall(function()
-						if instance:IsA("ImageLabel") or instance:IsA("ImageButton") then
-							imageValue = instance.Image
-						elseif instance:IsA("Decal") or instance:IsA("Texture") then
-							imageValue = instance.Texture
-						end
-					end)
-					return calcNormalizeAsset(imageValue)
-				end
-
-				local function calcFindIconTarget(instance)
-					local current = instance
-					for _ = 1, 5 do
-						if not current then
-							break
-						end
-						local normalizedName = calcNormalizeName(current.Name)
-						local targetName = calcIconNames[normalizedName]
-						if not targetName then
-							for candidate, candidateName in pairs(calcIconNames) do
-								if #candidate >= 6 and string.find(normalizedName, candidate, 1, true) then
-									targetName = candidateName
-									break
-								end
-							end
-						end
-						if not targetName then
-							local children = {}
-							pcall(function()
-								children = current:GetChildren()
-							end)
-							for _, child in ipairs(children) do
-								local childName = calcNormalizeName(child.Name)
-								targetName = calcIconNames[childName]
-								if not targetName then
-									local childText
-									pcall(function()
-										if child:IsA("TextLabel") or child:IsA("TextButton") or child:IsA("TextBox") then
-											childText = child.Text
-										end
-									end)
-									local normalizedText = calcNormalizeName(childText)
-									if normalizedText ~= "" then
-										 targetName = calcIconNames[normalizedText]
-										if not targetName then
-											for candidate, candidateName in pairs(calcIconNames) do
-												if #candidate >= 6 and string.find(normalizedText, candidate, 1, true) then
-													targetName = candidateName
-													break
-												end
-											end
-										end
-									end
-								end
-								if targetName then
-									break
-								end
-							end
-						end
-						if targetName then
-							return targetName
-						end
-						current = current.Parent
-					end
-					return nil
-				end
-
-				local function calcScanIconRoot(root)
-					if not root then
-						return
-					end
-					local descendants = {}
-					pcall(function()
-						descendants = root:GetDescendants()
-					end)
-					for index, instance in ipairs(descendants) do
-						if index > 15000 then
-							break
-						end
-						local iconId = calcReadImage(instance)
-						if iconId then
-							local targetName = calcFindIconTarget(instance)
-							if targetName and not calcIconIds[targetName] then
-								calcIconIds[targetName] = iconId
-							end
-						end
-					end
-				end
-
-				local calculatorPlayerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
-				-- Scan game assets away from the UI construction thread.
-				task.spawn(function()
-					task.wait(1)
-					pcall(function()
-						calcScanIconRoot(ReplicatedStorage)
-					end)
-					pcall(function()
-						calcScanIconRoot(calculatorPlayerGui)
-					end)
-				end)
-				if calculatorPlayerGui then
-					calculatorPlayerGui.DescendantAdded:Connect(function(instance)
-						local iconId = calcReadImage(instance)
-						if not iconId then
-							return
-						end
-						local targetName = calcFindIconTarget(instance)
-						if targetName and not calcIconIds[targetName] then
-							calcIconIds[targetName] = iconId
-							if calcSelectedType and calcItemName(calcSelectedType) == targetName and calcPreviewImage and calcPreviewText then
-								calcPreviewImage.Image = "rbxassetid://" .. iconId
-								calcPreviewImage.Visible = true
-								calcPreviewText.Position = UDim2.fromOffset(42, 0)
-								calcPreviewText.Size = UDim2.new(1, -42, 1, 0)
-							end
-						end
-					end)
-				end
 
 				local function calcRefreshPanel(resultRows)
 					calcClearPanel()
@@ -79829,16 +79653,6 @@ Are you sure you want to enable it?]])
 						calcFolder.RegisterChild(previewFrame)
 					end
 
-					calcPreviewImage = Instance.new("ImageLabel")
-					calcPreviewImage.Name = "ItemIcon"
-					calcPreviewImage.BackgroundTransparency = 1
-					calcPreviewImage.BorderSizePixel = 0
-					calcPreviewImage.Size = UDim2.fromOffset(32, 32)
-					calcPreviewImage.Position = UDim2.fromOffset(0, 3)
-					calcPreviewImage.ScaleType = Enum.ScaleType.Fit
-					calcPreviewImage.Visible = false
-					calcPreviewImage.Parent = previewFrame
-
 					calcPreviewText = Instance.new("TextLabel")
 					calcPreviewText.Name = "ItemName"
 					calcPreviewText.BackgroundTransparency = 1
@@ -79866,18 +79680,9 @@ Are you sure you want to enable it?]])
 					if calcPreviewText then
 						calcPreviewText.Text = displayName .. "   x" .. tostring(calcAmount)
 					end
-					local iconId = calcIconIds[displayName]
-					if calcPreviewImage and calcPreviewText then
-						if iconId then
-							calcPreviewImage.Image = "rbxassetid://" .. tostring(iconId)
-							calcPreviewImage.Visible = true
-							calcPreviewText.Position = UDim2.fromOffset(42, 0)
-							calcPreviewText.Size = UDim2.new(1, -42, 1, 0)
-						else
-							calcPreviewImage.Visible = false
-							calcPreviewText.Position = UDim2.fromOffset(0, 0)
-							calcPreviewText.Size = UDim2.new(1, 0, 1, 0)
-						end
+					if calcPreviewText then
+						calcPreviewText.Position = UDim2.fromOffset(0, 0)
+						calcPreviewText.Size = UDim2.new(1, 0, 1, 0)
 					end
 					calcRefreshPanel(nil)
 					if calcCalculate then
