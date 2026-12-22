@@ -40,8 +40,8 @@ require('connections:Add(dropdownConnectionKey .. "_Added"' in source,
         "PlayerAdded connection is not managed by the cleanup registry")
 require('connections:Add(dropdownConnectionKey .. "_Removing"' in source,
         "PlayerRemoving connection is not managed by the cleanup registry")
-require("local function releaseDebounce()" in source and
-        "task.delay(0.35, releaseDebounce)" in source,
+require("local function finishTransition()" in source and
+        "task.delay(0.35, finishTransition)" in source,
         "Page switch debounce has no timeout recovery")
 page_turn_start = source.find("function Page:Turn(Bool)")
 page_turn_end = source.find("Items[\"Inactive\"]:Connect", page_turn_start)
