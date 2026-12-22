@@ -10559,7 +10559,7 @@ local Library do
                         ScrollBarImageColor3 = FromRGB(0, 0, 0),
                         Active = true,
                         AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                        ScrollBarThickness = 0,
+                        ScrollBarThickness = 3,
                         BorderColor3 = FromRGB(0, 0, 0),
                         BackgroundTransparency = 1,
                         Size = UDim2New(0, 100, 0, 100),
@@ -10568,6 +10568,7 @@ local Library do
                         BorderSizePixel = 0,
                         CanvasSize = UDim2New(0, 0, 0, 0)
                     })
+                    NewColumn:AddToTheme({ScrollBarImageColor3 = "Accent"})
                     
                     Instances:Create("UIListLayout", {
                         Parent = NewColumn.Instance,
@@ -12715,6 +12716,8 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     Size = UDim2New(0, 159, 0, 87),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 80,
                     BackgroundColor3 = FromRGB(27, 25, 29)
                 })  Items["OptionHolder"]:AddToTheme({BackgroundColor3 = "Background"})
                 
@@ -12736,8 +12739,9 @@ local Library do
                     Name = "\0",
                     Active = true,
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                    ScrollBarThickness = 2,
+                    ScrollBarThickness = 3,
                     Size = UDim2New(1, -16, 1, -16),
+                    ZIndex = 81,
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 8, 0, 8),
                     BackgroundColor3 = FromRGB(255, 255, 255),
@@ -12756,8 +12760,58 @@ local Library do
 
             --ropdown.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Dropdown.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
 
-            Items["Text"].Instance.Position = UDim2New(0, 30, 0.5, 0)
-            Items["RealDropdown"].Instance.Position = UDim2New(1, 30, 0, 0)
+            local dropdownStacked = false
+            local function getDropdownScale()
+                local scale = 1
+                local current = Items["Dropdown"].Instance
+                while current do
+                    local scaleObject = current:FindFirstChildOfClass("UIScale")
+                    if scaleObject then
+                        scale *= scaleObject.Scale
+                    end
+                    current = current.Parent
+                end
+                return math.max(0.1, scale)
+            end
+
+            local function updateDropdownLayout()
+                local row = Items["Dropdown"].Instance
+                local label = Items["Text"].Instance
+                local button = Items["RealDropdown"].Instance
+                if not row or not row.Parent or not label or not button then
+                    return
+                end
+
+                local scale = getDropdownScale()
+                local preferredWidth = Dropdown.Size * scale
+                local labelSpace = row.AbsoluteSize.X - preferredWidth - (12 * scale)
+                dropdownStacked = labelSpace < (112 * scale)
+
+                if dropdownStacked then
+                    row.Size = UDim2New(1, 0, 0, 48)
+                    label.AnchorPoint = Vector2New(0, 0)
+                    label.Position = UDim2New(0, 0, 0, 0)
+                    label.Size = UDim2New(1, 0, 0, 15)
+                    label.AutomaticSize = Enum.AutomaticSize.None
+                    label.TextTruncate = Enum.TextTruncate.AtEnd
+                    button.AnchorPoint = Vector2New(0, 0)
+                    button.Position = UDim2New(0, 0, 0, 20)
+                    button.Size = UDim2New(1, 0, 0, 25)
+                else
+                    row.Size = UDim2New(1, 0, 0, 25)
+                    label.AnchorPoint = Vector2New(0, 0.5)
+                    label.Position = UDim2New(0, 0, 0.5, 0)
+                    label.Size = UDim2New(1, -(Dropdown.Size + 12), 0, 15)
+                    label.AutomaticSize = Enum.AutomaticSize.None
+                    label.TextTruncate = Enum.TextTruncate.AtEnd
+                    button.AnchorPoint = Vector2New(1, 0)
+                    button.Position = UDim2New(1, 0, 0, 0)
+                    button.Size = UDim2New(0, Dropdown.Size, 0, 25)
+                end
+            end
+
+            Library:Connect(Items["Dropdown"].Instance:GetPropertyChangedSignal("AbsoluteSize"), updateDropdownLayout)
+            task.defer(updateDropdownLayout)
 
             function Dropdown:Get()
                 return Dropdown.Value
@@ -12768,12 +12822,15 @@ local Library do
             end
 
             function Dropdown:RefreshPosition(Bool)
-                if Bool then
-                    Items["Text"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
-                    Items["RealDropdown"]:Tween(TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
-                else
-                    Items["Text"].Instance.Position = UDim2New(0, 30, 0.5, 0)
-                    Items["RealDropdown"].Instance.Position = UDim2New(1, 30, 0, 0)
+                updateDropdownLayout()
+                if not Bool then
+                    if dropdownStacked then
+                        Items["Text"].Instance.Position = UDim2New(0, 30, 0, 0)
+                        Items["RealDropdown"].Instance.Position = UDim2New(0, 30, 0, 20)
+                    else
+                        Items["Text"].Instance.Position = UDim2New(0, 30, 0.5, 0)
+                        Items["RealDropdown"].Instance.Position = UDim2New(1, 30, 0, 0)
+                    end
                 end
             end
 
@@ -12846,8 +12903,22 @@ local Library do
                             end
                             return
                         end
-                        holder.Position = UDim2New(0, dropdown.AbsolutePosition.X, 0, dropdown.AbsolutePosition.Y + dropdown.AbsoluteSize.Y + 5)
-                        holder.Size = UDim2New(0, dropdown.AbsoluteSize.X, 0, Dropdown.OptionHolderSize)
+                        local camera = Workspace.CurrentCamera
+                        local viewport = camera and camera.ViewportSize or Vector2New(1280, 720)
+                        local margin = 10
+                        local popupWidth = math.min(dropdown.AbsoluteSize.X, math.max(100, viewport.X - margin * 2))
+                        local popupX = math.clamp(dropdown.AbsolutePosition.X, margin, math.max(margin, viewport.X - popupWidth - margin))
+                        local belowY = dropdown.AbsolutePosition.Y + dropdown.AbsoluteSize.Y + 5
+                        local spaceBelow = math.max(0, viewport.Y - belowY - margin)
+                        local spaceAbove = math.max(0, dropdown.AbsolutePosition.Y - margin - 5)
+                        local preferredHeight = math.max(100, tonumber(Dropdown.OptionHolderSize) or 220)
+                        local placeBelow = spaceBelow >= math.min(preferredHeight, 120) or spaceBelow >= spaceAbove
+                        local availableHeight = placeBelow and spaceBelow or spaceAbove
+                        local popupHeight = math.min(preferredHeight, math.max(60, availableHeight))
+                        local popupY = placeBelow and belowY or (dropdown.AbsolutePosition.Y - popupHeight - 5)
+                        popupY = math.clamp(popupY, margin, math.max(margin, viewport.Y - popupHeight - margin))
+                        holder.Position = UDim2New(0, math.floor(popupX), 0, math.floor(popupY))
+                        holder.Size = UDim2New(0, math.floor(popupWidth), 0, math.floor(popupHeight))
                     end)
                     Library.OpenFrames[Dropdown] = Dropdown
                 else
@@ -12862,9 +12933,10 @@ local Library do
                     Items["OptionHolder"].Instance.Parent = Library.UnusedHolder.Instance
                 end
 
+                Items["OptionHolder"].Instance.ZIndex = shouldOpen and 80 or 1
                 for _, Descendant in Items["OptionHolder"].Instance:GetDescendants() do
                     if not Descendant.ClassName:find("UI") then
-                        Descendant.ZIndex = (shouldOpen and Dropdown.Section.IsSettings and 8) or (shouldOpen and 3) or 1
+                        Descendant.ZIndex = shouldOpen and 81 or 1
                     end
                 end
 
@@ -13144,13 +13216,6 @@ local Library do
 
                         Dropdown:SetOpen(false)
                     end
-                end
-            end)
-
-            Items["RealDropdown"]:Connect("Changed", function(Property)
-                if Property == "AbsolutePosition" and Dropdown.IsOpen then
-                    Dropdown.IsOpen = not Library:IsClipped(Items["OptionHolder"].Instance, Dropdown.Section.Items["Section"].Instance.Parent)
-                    Items["OptionHolder"].Instance.Visible = Dropdown.IsOpen
                 end
             end)
 
@@ -15057,7 +15122,7 @@ return Library
 						Items = itemList,
 						Multi = isMultiple,
 						Size = math.max(100, tonumber(options.Width) or 135),
-						OptionHolderSize = math.max(100, tonumber(options.OptionHolderSize) or 170),
+						OptionHolderSize = math.max(100, tonumber(options.OptionHolderSize) or 220),
 						Default = defaultValue,
 						Callback = function(value)
 							if initializing then
@@ -54635,13 +54700,25 @@ do
 				local renderOk, renderedUrl = pcall(runtimeFns.createAeroDashboardImage, payload, value, sessionHoney, sessionSeconds, currentHoneyPerHour, planterList)
 				if renderOk and type(renderedUrl) == "string" and string.match(renderedUrl, "^https?://") then
 					graphImage = renderedUrl
+					local imageOk, imageBytes = pcall(function()
+						return httprequest({
+							Method = "GET",
+							Url = renderedUrl,
+						}, "Failed to download rendered graph image:")
+					end)
+					if imageOk and type(imageBytes) == "string" and string.sub(imageBytes, 1, 8) == "\137PNG\r\n\26\n" then
+						graphImage = imageBytes
+					end
 				else
-					graphImage = httprequest({
+					local fallbackImage = httprequest({
 						Method = "POST",
 						Url = getUrl("graph", true),
 						Headers = { ["Content-Type"] = "application/json" },
 						Body = HttpService:JSONEncode(payload),
 					}, "Failed to render fallback graph image:")
+					if type(fallbackImage) == "string" and string.sub(fallbackImage, 1, 8) == "\137PNG\r\n\26\n" then
+						graphImage = fallbackImage
+					end
 				end
 			end
 
@@ -77449,10 +77526,42 @@ more accurate dodging]],
 				end, 1, 60, "webhook", "interval", { Left = true })
 
 				Webhook.AddButton("Send Test", function()
-					local ok, err = pcall(function()
-						discord:SendHoney(true)
+					local ok, delivered = pcall(function()
+						return discord:SendHoney(true)
 					end)
-					if not ok then logger.warn("Webhook test failed:", err) end
+					if ok and delivered == true then
+						ui.Notify("Webhook", "Test message delivered")
+					elseif ok then
+						ui.Notify("Webhook", "Test message was not delivered. Check Enable Webhook, URL and HTTP support")
+					else
+						logger.warn("Webhook test failed:", delivered)
+						ui.Notify("Webhook", "Test failed: " .. tostring(delivered))
+					end
+				end, 86)
+
+				Webhook.AddButton("Run All Tests", function()
+					local results = {}
+					if cfg.webhook.enabled and cfg.webhook.url ~= "" then
+						local ok, delivered = pcall(function()
+							return discord:SendHoney(true)
+						end)
+						table.insert(results, "Main: " .. (ok and delivered == true and "OK" or "FAILED"))
+						if not ok then logger.warn("Main webhook test failed:", delivered) end
+					else
+						table.insert(results, "Main: SKIPPED (enable webhook and enter URL)")
+					end
+
+					if (cfg.webhook.graph and cfg.webhook.graphurl ~= "") or (cfg.webhook.dashboard and cfg.webhook.key ~= "") then
+						local ok, delivered = pcall(function()
+							return discord:SendGraph(true)
+						end)
+						table.insert(results, "Graph / Dashboard: " .. (ok and delivered == true and "OK" or "FAILED"))
+						if not ok then logger.warn("Graph / dashboard test failed:", delivered) end
+					else
+						table.insert(results, "Graph / Dashboard: SKIPPED (configure graph URL or dashboard API key)")
+					end
+
+					ui.Notify("Webhook Tests", table.concat(results, "\n"))
 				end, 86)
 
 				Webhook.AddLabel("Send Options")
