@@ -579,10 +579,11 @@ end
 
 local function getUrl(fileName, v5)
 	if fileName == "script.lua" then
+		return _G.githuburl and _G.githuburl .. "/Aero.lua" or "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/Aero.lua"
 	end
 
-	if fileName == "script.lua" or fileName == "hivehub.lua" then
-		return _G.githuburl and _G.githuburl .. "/" .. fileName or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/" .. fileName
+	if fileName == "hivehub.lua" then
+		return _G.githuburl and _G.githuburl .. "/hivehub.lua" or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/hivehub.lua"
 	end
 
 	if not v5 then
@@ -14400,6 +14401,7 @@ return Library
                 if Debounce then 
                     return 
                 end
+<<<<<<< HEAD
 
                 Page.Active = Bool]]
 		local pageOpenDropdownReplacement = [[            function Page:Turn(Bool)
@@ -14560,6 +14562,32 @@ return Library
 		pageTransitionReplacement = string.gsub(pageTransitionReplacement, "([^\n]+)", "    %1")
 		local patchedClick, patchedClose, patchedSetting, patchedMenuInput, patchedPageOpenDropdown, patchedPageTransition, patchedDropdownOpen
 		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
+=======
+            end]], 1)
+			if mobilePatternReplacements > 0 then
+				librarySource = updatedSource
+				patchedClick = true
+			else
+				-- Last compatibility path: replace the old TouchTap mapping wherever
+				-- it appears, without relying on the Connect function's exact layout.
+				local touchTapReplacements
+				librarySource, touchTapReplacements = string.gsub(
+					librarySource,
+					'Event%s*=%s*"TouchTap"',
+					'Event = "Activated"',
+					1
+				)
+				if touchTapReplacements > 0 then
+					patchedClick = true
+				else
+					local hasInstanceConnect = string.find(librarySource, "Instances.Connect", 1, true) ~= nil
+					local hasDirectInstanceEvent = string.find(librarySource, "self.Instance[Event]", 1, true) ~= nil
+					-- The upstream library already exposes native GUI event connections; mobile remapping is optional.
+					patchedClick = hasInstanceConnect and hasDirectInstanceEvent
+				end
+			end
+		end
+>>>>>>> d0b36763222f58dab4ea39bad3885563b235402a
 		librarySource, patchedClose = replaceFirstPlain(librarySource, closeButtonBlock, closeButtonReplacement)
 		librarySource, patchedSetting = replaceFirstPlain(librarySource, menuKeySettingBlock, menuKeySettingReplacement)
 		librarySource, patchedMenuInput = replaceFirstPlain(librarySource, menuInputBlock, menuInputReplacement)
@@ -63290,7 +63318,23 @@ do
 			logger.log("Harvesting", planterData.name, "in", planterData.field)
 			setField(planterData.field)
 			runtimeFns.goToField()
-			walkTo(planterData.position, true, 5)
+			local livePlanterPosition = planterData.position
+			for _, planterModel in ipairs(workspace.Planters:GetChildren()) do
+				if planterModel.Name == "PlanterBulb" then
+					local guiAttach = planterModel:FindFirstChild("Gui Attach")
+					local planterGui = guiAttach and guiAttach:FindFirstChild("Planter Gui")
+					local bar = planterGui and planterGui:FindFirstChild("Bar")
+					local textLabel = bar and bar:FindFirstChild("TextLabel")
+					local liveName = textLabel and string.match(textLabel.Text, "(.+)%s%(")
+					local liveField = getFieldAt(planterModel.Position)
+					if liveName == planterData.name and liveField and liveField.Name == planterData.field then
+						livePlanterPosition = planterModel.Position
+						planterData.position = livePlanterPosition
+						break
+					end
+				end
+			end
+			walkTo(livePlanterPosition, true, 5)
 			local planterTypes = safeRequire(ReplicatedStorage:FindFirstChild("PlanterTypes"), "GetTypes")
 			planterTypes = planterTypes and secureCall(planterTypes)
 			local actorID = nil
@@ -79333,7 +79377,7 @@ Are you sure you want to enable it?]])
 					local label = calcFolder.AddLabel(text)
 					local isHeading = style == "heading"
 					local font = isHeading and Enum.Font.GothamSemibold or Enum.Font.Gotham
-					local textSize = isHeading and 12 or 11
+					local textSize = isHeading and 13 or 12
 					local measuredHeight = height or 24
 					local measureOk, textBounds = pcall(function()
 						return calcTextService:GetTextSize(tostring(text or ""), textSize, font, Vector2.new(calcPanelWidth - 8, math.huge))
@@ -79350,7 +79394,7 @@ Are you sure you want to enable it?]])
 					label.TextWrapped = true
 					label.TextYAlignment = Enum.TextYAlignment.Center
 					label.TextXAlignment = Enum.TextXAlignment.Left
-					label.TextColor3 = isHeading and (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Accent or Color3.fromRGB(0, 116, 224)) or (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Text or Color3.fromRGB(235, 235, 235))
+					label.TextColor3 = isHeading and (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Accent or Color3.fromRGB(0, 116, 224)) or Color3.fromRGB(245, 245, 245)
 					return label
 				end
 
@@ -79573,7 +79617,7 @@ Are you sure you want to enable it?]])
 				end
 
 				local calcIntroLabel = calcAddPanelLabel("Select one target and enter the additional amount. Results update automatically.", "muted", 30)
-				local calcPanelContainer = calcFolder.NativeSection and calcFolder.NativeSection.Items["Content"].Instance or (calcIntroLabel and calcIntroLabel.Parent)
+				local calcPanelContainer = (calcFolder.NativeSection and calcFolder.NativeSection.Items and calcFolder.NativeSection.Items["Content"] and calcFolder.NativeSection.Items["Content"].Instance) or (calcIntroLabel and calcIntroLabel.Parent)
 				calcFolder.AddDropdown(
 					"Target",
 					calcRecipeNames,
