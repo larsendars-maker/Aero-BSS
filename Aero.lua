@@ -10598,7 +10598,6 @@ local Library do
                 Page.Items = Items
             end
 
-            local Debounce = false
             local debounceRevision = 0
 
             function Page:Turn(Bool)
@@ -10609,11 +10608,10 @@ local Library do
                     return
                 end
 
-                Debounce = true
                 debounceRevision += 1
                 local currentRevision = debounceRevision
                 local completedConnection
-                local function releaseDebounce()
+                local function finishTransition()
                     if currentRevision ~= debounceRevision then
                         return
                     end
@@ -10621,7 +10619,6 @@ local Library do
                         completedConnection:Disconnect()
                         completedConnection = nil
                     end
-                    Debounce = false
                 end
 
                 Page.Active = shouldActivate
@@ -10646,11 +10643,11 @@ local Library do
                 })
 
                 if pageTween and pageTween.Tween then
-                    completedConnection = pageTween.Tween.Completed:Connect(releaseDebounce)
+                    completedConnection = pageTween.Tween.Completed:Connect(finishTransition)
                     -- A cancelled/destroyed tween must not permanently lock page switching.
-                    task.delay(0.35, releaseDebounce)
+                    task.delay(0.35, finishTransition)
                 else
-                    releaseDebounce()
+                    finishTransition()
                 end
             end
 
