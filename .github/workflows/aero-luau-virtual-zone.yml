@@ -1,0 +1,38 @@
+name: Aero Luau Virtual Zone
+
+on:
+  push:
+    branches:
+      - fix/neverlose-adapter-audit
+  pull_request:
+    branches:
+      - main
+      - fix/neverlose-adapter-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-structure-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Aero
+        uses: actions/checkout@v4
+
+      - name: Checkout Luau compiler source
+        uses: actions/checkout@v4
+        with:
+          repository: luau-lang/luau
+          path: .tools/luau
+
+      - name: Build Luau compiler
+        run: |
+          cmake -S .tools/luau -B .tools/luau/build -DCMAKE_BUILD_TYPE=Release -DLUAU_BUILD_TESTS=OFF -DLUAU_BUILD_WEB=OFF
+          cmake --build .tools/luau/build --target Luau.Compile.CLI --parallel 2
+
+      - name: Compile the complete Aero script
+        run: .tools/luau/build/luau-compile Aero.lua > /dev/null
+
+      - name: Run virtual-zone structural checks
+        run: python3 tests/virtual_zone.py
