@@ -6726,6 +6726,19 @@ do
 	local aeroMenuKeyCaptureActive = false
 	local aeroMenuKeyLabel = nil
 
+	local function getAeroMenuKeyName()
+		if typeof(aeroMenuKeyCode) == "EnumItem" then
+			local ok, keyName = pcall(function()
+				return aeroMenuKeyCode.Name
+			end)
+			if ok and type(keyName) == "string" and keyName ~= "" then
+				return keyName
+			end
+		end
+		aeroMenuKeyCode = Enum.KeyCode.K
+		return "K"
+	end
+
 	local function initializeNeverloseAdapter()
 		local function buildEmbeddedNeverloseLibrary()
 local Library do 
@@ -14731,16 +14744,22 @@ return Library
 			aeroMenuKeyCaptureActive = false
 			if input.KeyCode == Enum.KeyCode.Escape then
 				Library.MenuKeybind = tostring(aeroMenuKeyCode)
-				if aeroMenuKeyLabel then aeroMenuKeyLabel.Text = "Menu key: " .. aeroMenuKeyCode.Name end
+				if aeroMenuKeyLabel then aeroMenuKeyLabel.Text = "Menu key: " .. getAeroMenuKeyName() end
 				ui.Notify("Menu Keybind", "Binding cancelled")
 				return
 			end
+			if typeof(input.KeyCode) ~= "EnumItem" or input.KeyCode == Enum.KeyCode.Unknown then
+				aeroMenuKeyCaptureActive = false
+				Library.MenuKeybind = tostring(aeroMenuKeyCode or Enum.KeyCode.K)
+				return
+			end
 			aeroMenuKeyCode = input.KeyCode
-			cfg.vars.menuKeybind = input.KeyCode.Name
-			Library.MenuKeybind = tostring(input.KeyCode)
+			local selectedKeyName = getAeroMenuKeyName()
+			cfg.vars.menuKeybind = selectedKeyName
+			Library.MenuKeybind = tostring(aeroMenuKeyCode)
 			saveConfig()
-			if aeroMenuKeyLabel then aeroMenuKeyLabel.Text = "Menu key: " .. input.KeyCode.Name end
-			ui.Notify("Menu Keybind", "Changed to " .. input.KeyCode.Name)
+			if aeroMenuKeyLabel then aeroMenuKeyLabel.Text = "Menu key: " .. selectedKeyName end
+			ui.Notify("Menu Keybind", "Changed to " .. selectedKeyName)
 		end))
 
 		local legacyConsole = ScreenGui:FindFirstChild("Console")
@@ -77839,7 +77858,7 @@ more accurate dodging]],
 				cfg.vars = cfg.vars or {}
 				cfg.vars.interfaceStyle = "Neverlose"
 				Settings.AddLabel("Interface: Neverlose")
-				aeroMenuKeyLabel = Settings.AddLabel("Menu key: " .. aeroMenuKeyCode.Name)
+				aeroMenuKeyLabel = Settings.AddLabel("Menu key: " .. getAeroMenuKeyName())
 				Settings.AddButton("Change Menu Key", function()
 					aeroMenuKeyCaptureActive = true
 					if aeroNeverloseLibrary then
