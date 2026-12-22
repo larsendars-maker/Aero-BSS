@@ -14978,11 +14978,21 @@ return Library
 					end
 					return child
 				end
+				local sectionChildrenInitialized = false
 				local function registerSectionChildren()
+					if sectionChildrenInitialized then
+						return
+					end
+					sectionChildrenInitialized = true
 					for _, child in ipairs(sectionContent:GetChildren()) do
 						folderProxy.RegisterChild(child)
 					end
 				end
+				local sectionLayoutConnectionId = "aero_section_layout_" .. tostring(tabName) .. "_" .. tostring(folderName) .. "_" .. tostring(count)
+				connections:Add(sectionLayoutConnectionId, sectionContent.ChildAdded:Connect(function(child)
+					folderProxy.RegisterChild(child)
+				end))
+				registerSectionChildren()
 
 				folderProxy.AddLabel = function(value)
 					local label = addNativeLabel(section, value)
