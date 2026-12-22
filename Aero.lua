@@ -14665,21 +14665,32 @@ return Library
 		end
 
 		local function addNativeLabel(section, value)
+			-- Compact information rows keep plain text readable without creating
+			-- large cards. The returned TextLabel still supports existing .Text updates.
+			local row = Instance.new("Frame")
+			row.Name = "AeroTextRow"
+			row.BackgroundTransparency = 1
+			row.BorderSizePixel = 0
+			row.Size = UDim2.new(1, 0, 0, 20)
+			row.Parent = section.Items["Content"].Instance
+
 			local label = Instance.new("TextLabel")
 			label.Name = "AeroTextLabel"
 			label.BackgroundTransparency = 1
 			label.BorderSizePixel = 0
-			label.Size = UDim2.new(1, 0, 0, 18)
-			label.AutomaticSize = Enum.AutomaticSize.Y
+			label.Position = UDim2.new(0, 0, 0, 0)
+			label.Size = UDim2.new(1, 0, 1, 0)
+			label.AutomaticSize = Enum.AutomaticSize.None
 			label.Font = Enum.Font.Gotham
 			label.Text = tostring(value or "")
-			label.TextColor3 = Color3.fromRGB(255, 255, 255)
+			label.TextColor3 = Color3.fromRGB(245, 245, 245)
 			label.TextTransparency = 0
 			label.TextSize = 13
 			label.TextWrapped = true
+			label.TextTruncate = Enum.TextTruncate.None
 			label.TextXAlignment = Enum.TextXAlignment.Left
-			label.TextYAlignment = Enum.TextYAlignment.Top
-			label.Parent = section.Items["Content"].Instance
+			label.TextYAlignment = Enum.TextYAlignment.Center
+			label.Parent = row
 			return label
 		end
 
@@ -79324,14 +79335,17 @@ Are you sure you want to enable it?]])
 					if measureOk and textBounds then
 						measuredHeight = math.max(measuredHeight, math.ceil(textBounds.Y) + 4)
 					end
-					label.Size = UDim2.new(1, 0, 0, measuredHeight)
+					label.Size = UDim2.new(1, 0, 1, 0)
+					if label.Parent and label.Parent.Name == "AeroTextRow" then
+						label.Parent.Size = UDim2.new(1, 0, 0, measuredHeight)
+					end
 					label.AutomaticSize = Enum.AutomaticSize.None
 					label.BackgroundTransparency = 1
 					label.BorderSizePixel = 0
 					label.Font = font
 					label.TextSize = textSize
 					label.TextWrapped = true
-					label.TextYAlignment = Enum.TextYAlignment.Center
+					label.TextYAlignment = Enum.TextYAlignment.Top
 					label.TextXAlignment = Enum.TextXAlignment.Left
 					label.TextColor3 = isHeading and (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Accent or Color3.fromRGB(0, 116, 224)) or Color3.fromRGB(245, 245, 245)
                     label.TextTransparency = 0
@@ -79341,7 +79355,11 @@ Are you sure you want to enable it?]])
 				local function calcClearPanel()
 					for _, label in ipairs(calcDynamicLabels) do
 						if label and label.Parent then
-							label:Destroy()
+							if label.Parent.Name == "AeroTextRow" then
+								label.Parent:Destroy()
+							else
+								label:Destroy()
+							end
 						end
 					end
 					table.clear(calcDynamicLabels)
