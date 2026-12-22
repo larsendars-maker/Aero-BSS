@@ -79632,7 +79632,6 @@ Are you sure you want to enable it?]])
 						calcGoals[calcSelectedType] = calcAmount
 						table.insert(calcGoalOrder, calcSelectedType)
 					end
-					local displayName = calcSelectedType and calcItemName(calcSelectedType) or "Choose a target"
 					calcRefreshPanel(nil)
 					if calcCalculate then
 						task.defer(function()
@@ -79671,6 +79670,7 @@ Are you sure you want to enable it?]])
 						local okEggs, eggsData = pcall(function()
 							return gameApi:Cache("Eggs")
 						end)
+						if requestRevision ~= calcUpdateRevision then return end
 						if not okEggs or type(eggsData) ~= "table" then
 							eggsData = {}
 						end
@@ -79687,6 +79687,7 @@ Are you sure you want to enable it?]])
 						local okPlayerData, cachedPlayerData = pcall(function()
 							return gameApi:Cache()
 						end)
+						if requestRevision ~= calcUpdateRevision then return end
 						if okPlayerData and type(cachedPlayerData) == "table" then
 							playerData = cachedPlayerData
 						end
@@ -79758,6 +79759,7 @@ Are you sure you want to enable it?]])
 						end
 
 						local function calcResolve(itemType, amount, category, depth, isGoal)
+							if requestRevision ~= calcUpdateRevision then return end
 							amount = math.max(0, tonumber(amount) or 0)
 							if amount <= 0 then
 								return
@@ -79817,6 +79819,7 @@ Are you sure you want to enable it?]])
 						end
 
 						for _, recipeType in ipairs(goalOrder) do
+							if requestRevision ~= calcUpdateRevision then return end
 							calcResolve(recipeType, goalAmounts[recipeType], "Eggs", 0, true)
 						end
 
@@ -79835,6 +79838,7 @@ Are you sure you want to enable it?]])
 							table.insert(resultRows, { Title = "No craftable recipe is needed for the selected goals. Review the additional material requirements below.", Style = "muted" })
 						else
 							for _, recipeType in ipairs(craftTypes) do
+								if requestRevision ~= calcUpdateRevision then return end
 								local craftRow = craftRequirements[recipeType] or {}
 								local required = tonumber(craftRow.required) or (tonumber(craftNeeded[recipeType]) or 0)
 								local owned = tonumber(craftRow.owned) or (initialItems[recipeType] or 0)
@@ -79857,6 +79861,7 @@ Are you sure you want to enable it?]])
 						end)
 
 						for _, key in ipairs(rawKeys) do
+							if requestRevision ~= calcUpdateRevision then return end
 							local resource = rawResources[key]
 							local missing = math.max(0, resource.required - resource.used)
 							local function displayAmount(value)
