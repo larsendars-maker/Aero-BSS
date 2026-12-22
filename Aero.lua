@@ -664,7 +664,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
+print("[Aero] Build: 2026-12-22-r11 | Embedded Neverlose UI")
 
 local configControlRegistry = {}
 local configApplying = false
