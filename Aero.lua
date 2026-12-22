@@ -17637,21 +17637,21 @@ local function findPath(from, to, useCannon, nodes, links)
 	local goalNode = nil
 	local huge = math.huge
 	local huge2 = math.huge
-	local filterList = {}
+	local filterList = { workspace.Map }
 	local Leaderboards = workspace:FindFirstChild("Leaderboards")
+	local Decorations = workspace:FindFirstChild("Decorations")
 
 	if Leaderboards then
 		table.insert(filterList, Leaderboards)
 	end
-
-	for _, descendant in pairs(workspace.Decorations:GetDescendants()) do
-		if descendant:IsA("Model") then
-			table.insert(filterList, descendant)
-		end
+	if Decorations then
+		-- Filtering the root also excludes all decorative descendants without a full scan.
+		table.insert(filterList, Decorations)
 	end
+	table.insert(filterList, workspace.Gates)
 
 	local raycastParams = RaycastParams.new()
-	raycastParams.FilterDescendantsInstances = { workspace.Map, filterList, workspace.Gates }
+	raycastParams.FilterDescendantsInstances = filterList
 	raycastParams.FilterType = Enum.RaycastFilterType.Include
 
 	for k, nodePosition in pairs(nodePositions) do
