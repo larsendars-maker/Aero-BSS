@@ -14623,7 +14623,8 @@ return Library
 			end
 			if root:IsA("GuiObject") then raise(root) end
 			for _, descendant in ipairs(root:GetDescendants()) do raise(descendant) end
-			root.DescendantAdded:Connect(raise)
+			local overlayConnectionId = "aero_raise_overlay_" .. tostring(root.Name)
+			connections:Add(overlayConnectionId, root.DescendantAdded:Connect(raise))
 		end
 
 		local migratedNotifications = ScreenGui:FindFirstChild("AeroNotifications")
@@ -15105,15 +15106,18 @@ return Library
 					initializing = false
 					normalizeNewControl(nativeTextBox, registerSectionChildren)
 					if options.Live ~= true and nativeTextBox.Items and nativeTextBox.Items["Input"] then
-						nativeTextBox.Items["Input"].Instance.FocusLost:Connect(function()
-							local currentValue = nativeTextBox.Items["Input"].Instance.Text
+						local inputObject = nativeTextBox.Items["Input"].Instance
+						local focusLostConnectionId = "aero_textbox_focus_" .. tostring(nativeTextBox.Flag)
+						connections:Add(focusLostConnectionId, inputObject.FocusLost:Connect(function()
+							if not inputObject.Parent then return end
+							local currentValue = inputObject.Text
 							if tostring(nativeTextBox:Get() or "") ~= tostring(currentValue) then
 								nativeTextBox:Set(currentValue)
 							end
 							if options.Clear then
-								nativeTextBox.Items["Input"].Instance.Text = ""
+								inputObject.Text = ""
 							end
-						end)
+						end))
 					end
 					return {
 						Set = function(value)
