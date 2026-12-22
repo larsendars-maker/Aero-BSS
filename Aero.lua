@@ -10602,10 +10602,8 @@ local Library do
             local debounceRevision = 0
 
             function Page:Turn(Bool)
-                if Debounce then
-                    return
-                end
-
+                -- Do not drop rapid tab input; the revision token prevents stale tweens
+                -- from unlocking a newer transition.
                 local shouldActivate = Bool == true
                 if Page.Active == shouldActivate then
                     return
