@@ -14781,11 +14781,11 @@ return Library
 
 		local page
 
-		local function normalizeNewControl(control, registerChildren)
+		local function normalizeNewControl(control, registerChildren, ownerPage)
 			-- Controls created after their page is already active still need their
 			-- native entrance/position state applied immediately. Without this,
 			-- labels and control captions can remain offset outside their rows.
-			if page.Active and type(control) == "table" and type(control.RefreshPosition) == "function" then
+			if ownerPage and ownerPage.Active and type(control) == "table" and type(control.RefreshPosition) == "function" then
 				pcall(function()
 					control:RefreshPosition(true)
 				end)
@@ -14888,6 +14888,7 @@ return Library
 			local tabProxy = {}
 
 			tabProxy.AddFolder = function(folderName, useRightColumn)
+				local ownerPage = page
 				-- Lightweight compatibility backend. It preserves callbacks and config
 				-- updates without cloning hidden legacy GUI objects for every control.
 				local legacyFolder = {}
@@ -15036,7 +15037,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton, registerSectionChildren)
+					return normalizeNewControl(nativeButton, registerSectionChildren, ownerPage)
 				end
 
 				folderProxy.AddSwitch = function(name, callback, configSource, configKey, options)
@@ -15063,7 +15064,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSwitch, registerSectionChildren)
+					normalizeNewControl(nativeSwitch, registerSectionChildren, ownerPage)
 					local switchProxy = {
 						Set = function(value)
 							nativeSwitch:Set(value == true)
@@ -15120,7 +15121,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeTextBox, registerSectionChildren)
+					normalizeNewControl(nativeTextBox, registerSectionChildren, ownerPage)
 					if options.Live ~= true and nativeTextBox.Items and nativeTextBox.Items["Input"] then
 						local inputObject = nativeTextBox.Items["Input"].Instance
 						local focusLostConnectionId = "aero_textbox_focus_" .. tostring(nativeTextBox.Flag)
@@ -15230,7 +15231,7 @@ return Library
 					})
 					table.insert(nativeDropdowns, nativeDropdown)
 					initializing = false
-					normalizeNewControl(nativeDropdown, registerSectionChildren)
+					normalizeNewControl(nativeDropdown, registerSectionChildren, ownerPage)
 
 					local function convertToActiveList(newValue)
 						local active = {}
@@ -15374,7 +15375,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSlider, registerSectionChildren)
+					normalizeNewControl(nativeSlider, registerSectionChildren, ownerPage)
 					local sliderProxy = {
 						Set = function(value)
 							nativeSlider:Set(tonumber(value) or defaultValue)
@@ -15404,7 +15405,7 @@ return Library
 							ui.Modal(modalData, modalTitle, callback)
 						end,
 					})
-					return normalizeNewControl(nativeButton, registerSectionChildren)
+					return normalizeNewControl(nativeButton, registerSectionChildren, ownerPage)
 				end
 
 				folderProxy.AddAmuletModal = function(name, amuletKey, options)
@@ -15414,7 +15415,7 @@ return Library
 							ui.AmuletModal(name, amuletKey, options)
 						end,
 					})
-					return normalizeNewControl(nativeButton, registerSectionChildren)
+					return normalizeNewControl(nativeButton, registerSectionChildren, ownerPage)
 				end
 
 				folderProxy.AddBeeModal = function(buttonText, configKey, value)
@@ -15427,7 +15428,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton, registerSectionChildren)
+					return normalizeNewControl(nativeButton, registerSectionChildren, ownerPage)
 				end
 
 				folderProxy.Toggle = function()
