@@ -682,7 +682,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Build: 2026-12-22-r7 | Neverlose embedded UI")
+print("[Aero] Build: 2026-12-22-r8 | Main cache verification")
 
 local cfg = {
 	vars = {
@@ -14666,13 +14666,8 @@ return Library
 		end
 
 		local function normalizeNewControl(control)
-			if type(control) == "table" then
-				pcall(function()
-					if type(control.RefreshPosition) == "function" then
-						control:RefreshPosition(true)
-					end
-				end)
-			end
+			-- Controls are placed by the native section layout.
+			-- Keep normalization independent of page state.
 			return control
 		end
 
