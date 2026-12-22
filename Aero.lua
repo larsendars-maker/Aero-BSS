@@ -79435,40 +79435,95 @@ Are you sure you want to enable it?]])
 				local calcGoalOrder = {}
 				local calcDynamicLabels = {}
 				local calcTextService = getService("TextService")
+				local calcPanelContainer = calcFolder.NativeSection and calcFolder.NativeSection.Items["Content"].Instance or nil
 				local calcPanelWidth = math.max(180, (vector22 and vector22.X or 450) - 135)
+
+				local function calcPanelScale(instance)
+					local scale = 1
+					local current = instance
+					while current do
+						local scaleObject = current:FindFirstChildOfClass("UIScale")
+						if scaleObject then
+							scale *= scaleObject.Scale
+						end
+						current = current.Parent
+					end
+					return math.max(0.1, scale)
+				end
+
+				local function calcMeasurePanelLabel(label, minimumHeight)
+					if not label or not label.Parent then
+						return
+					end
+					local row = label.Parent
+					local content = row.Parent
+					local scale = calcPanelScale(row)
+					local actualWidth = content and content.AbsoluteSize.X or 0
+					local measureWidth = actualWidth > 0 and (actualWidth / scale) or calcPanelWidth
+					local measureOk, textBounds = pcall(function()
+						return calcTextService:GetTextSize(
+							tostring(label.Text or ""),
+							label.TextSize,
+							label.Font,
+							Vector2.new(math.max(120, measureWidth - 8), math.huge)
+						)
+					end)
+					if measureOk and textBounds then
+						local measuredHeight = math.max(minimumHeight or 24, math.ceil(textBounds.Y) + 4)
+						if row.Size.Y.Offset ~= measuredHeight or row.AutomaticSize ~= Enum.AutomaticSize.None then
+							row.AutomaticSize = Enum.AutomaticSize.None
+							row.Size = UDim2.new(1, 0, 0, measuredHeight)
+						end
+					end
+				end
 
 				local function calcAddPanelLabel(text, style, height)
 					local label = calcFolder.AddLabel(text)
 					local isHeading = style == "heading"
 					local font = isHeading and Enum.Font.GothamSemibold or Enum.Font.Gotham
 					local textSize = isHeading and 12 or 11
-					local measuredHeight = height or 24
-					local measureOk, textBounds = pcall(function()
-						return calcTextService:GetTextSize(tostring(text or ""), textSize, font, Vector2.new(calcPanelWidth - 8, math.huge))
-					end)
-					if measureOk and textBounds then
-						measuredHeight = math.max(measuredHeight, math.ceil(textBounds.Y) + 4)
-					end
+					local minimumHeight = height or 24
 					label.Size = UDim2.new(1, 0, 1, 0)
 					label.ZIndex = 21
 					label.Visible = true
-					if label.Parent and label.Parent.Name == "AeroTextRow" then
-						label.Parent.AutomaticSize = Enum.AutomaticSize.None
-						label.Parent.Size = UDim2.new(1, 0, 0, measuredHeight)
-						label.Parent.ZIndex = 20
-						label.Parent.Visible = true
-					end
 					label.AutomaticSize = Enum.AutomaticSize.None
 					label.BackgroundTransparency = 1
 					label.BorderSizePixel = 0
 					label.Font = font
 					label.TextSize = textSize
 					label.TextWrapped = true
+					label.TextTruncate = Enum.TextTruncate.None
 					label.TextYAlignment = Enum.TextYAlignment.Top
 					label.TextXAlignment = Enum.TextXAlignment.Left
 					label.TextColor3 = isHeading and (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Accent or Color3.fromRGB(0, 116, 224)) or Color3.fromRGB(245, 245, 245)
-                    label.TextTransparency = 0
-                    return label
+					label.TextTransparency = 0
+					if label.Parent and label.Parent.Name == "AeroTextRow" then
+						label.Parent.AutomaticSize = Enum.AutomaticSize.None
+						label.Parent.Size = UDim2.new(1, 0, 0, minimumHeight)
+						label.Parent.ZIndex = 20
+						label.Parent.Visible = true
+					end
+					calcMeasurePanelLabel(label, minimumHeight)
+					return label
+				end
+
+				if calcPanelContainer then
+					local previousWidth = calcPanelContainer.AbsoluteSize.X
+					Library:Connect(calcPanelContainer:GetPropertyChangedSignal("AbsoluteSize"), function()
+						local currentWidth = calcPanelContainer.AbsoluteSize.X
+						if math.abs(currentWidth - previousWidth) < 1 then
+							return
+						end
+						previousWidth = currentWidth
+						for _, child in ipairs(calcPanelContainer:GetChildren()) do
+							if child.Name == "AeroTextRow" then
+								local label = child:FindFirstChild("AeroTextLabel")
+								if label then
+									calcMeasurePanelLabel(label, label.TextSize == 12 and 22 or 24)
+								end
+							end
+						end
+					end)
 				end
 
 				local function calcClearPanel()
@@ -79694,7 +79749,7 @@ Are you sure you want to enable it?]])
 				end
 
 				local calcIntroLabel = calcAddPanelLabel("Select one target and enter the additional amount. Results update automatically.", "muted", 30)
-				local calcPanelContainer = calcFolder.NativeSection and calcFolder.NativeSection.Items["Content"].Instance or (calcIntroLabel and calcIntroLabel.Parent)
+				calcPanelContainer = calcPanelContainer or (calcIntroLabel and calcIntroLabel.Parent and calcIntroLabel.Parent.Parent)
 				calcFolder.AddDropdown(
 					"Target",
 					calcRecipeNames,
