@@ -94,7 +94,6 @@ do
 		or (Clipboard and Clipboard.set)
 		or resolveFn({ "setclipboard", "toclipboard", "set_clipboard" })
 	local rawIdentify = identifyexecutor or getexecutorname or resolveFn({ "identifyexecutor", "getexecutorname" })
-	local rawLoadstring = loadstring or load or resolveFn({ "loadstring", "load" })
 	local rawHttpReq = http_request or request
 		or (http and http.request)
 		or (syn and syn.request)
@@ -287,13 +286,6 @@ do
 		end
 
 		error("HTTP GET failed for " .. url .. ": " .. tostring(asyncBody or httpBody))
-	end
-
-	compat.loadstring = function(code, chunkName)
-		if type(rawLoadstring) ~= "function" then
-			return nil, "loadstring not supported"
-		end
-		return rawLoadstring(code, chunkName)
 	end
 
 	compat.setClipboard = function(text)
@@ -553,7 +545,6 @@ do
 		return { Success = false, StatusCode = 501, Body = "" }
 	end)
 	ensureGlobal("http_request", genv.request)
-	ensureGlobal("loadstring", compat.loadstring)
 
 	local _fpsCap = 60
 	local fallbackSetFpsCap = function(fps)
@@ -645,15 +636,8 @@ do
 end
 
 local function getUrl(fileName, v5)
-	-- Config reloads must always execute this Aero repository, never the legacy Atlas script.
-	if fileName == "script.lua" then
-		return "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/Aero.lua"
-	end
-
-	if fileName == "hivehub.lua" then
-		return _G.githuburl and _G.githuburl .. "/" .. fileName or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/" .. fileName
-	end
-
+	-- Only static data/assets and HTTP service endpoints use this resolver.
+	-- Executable Lua files are never downloaded or compiled by Aero.
 	if not v5 then
 		return _G.weburl and _G.weburl .. "/" .. fileName or "https://chris12089.github.io/atlas/" .. fileName
 	end
@@ -663,11 +647,7 @@ end
 if game.PlaceId == 15579077077 then
 	_G[_loadKey] = nil
 	_aeroShared[_loadKey] = nil
-	local okHub, body = pcall(compat.httpGet, getUrl("hivehub.lua"))
-	if okHub and type(body) == "string" then
-		local fn = compat.loadstring(body)
-		if fn then return fn() end
-	end
+	warn("[Aero] The separate external Hive Hub loader is disabled. This build runs the integrated Bee Swarm GUI only.")
 	return
 end
 
@@ -685,6 +665,9 @@ end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
 print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
+
+local configControlRegistry = {}
+local configApplying = false
 
 local cfg = {
 	vars = {
@@ -2036,6 +2019,7 @@ mergeTable = function(target, source)
 end
 
 local function saveConfig(cacheOnly)
+	if not cacheOnly and configApplying then return end
 	if not cacheOnly then
 		if not state or not state.config then return end
 		pcall(compat.writeFile, "atlas/" .. tostring(state.config) .. ".json", HttpService:JSONEncode(cfg))
@@ -15054,7 +15038,7 @@ return Library
 					})
 					initializing = false
 					normalizeNewControl(nativeSwitch, registerSectionChildren)
-					return {
+					local switchProxy = {
 						Set = function(value)
 							nativeSwitch:Set(value == true)
 						end,
@@ -15071,6 +15055,15 @@ return Library
 							nativeSwitch:SetVisibility(value == true)
 						end,
 					}
+					local configTable = getConfigTable(configSource)
+					if configTable and configKey ~= nil then
+						table.insert(configControlRegistry, {
+							configTable = configTable,
+							configKey = configKey,
+							apply = function(value) nativeSwitch:Set(value == true) end,
+						})
+					end
+					return switchProxy
 				end
 
 				folderProxy.AddTextBox = function(placeholder, callback, defaultText, skipInitialCallback, options)
@@ -15321,6 +15314,13 @@ return Library
 						end)
 					end
 
+					if configTable and configKey ~= nil then
+						table.insert(configControlRegistry, {
+							configTable = configTable,
+							configKey = configKey,
+							apply = function(value) dropdownProxy.Set(value) end,
+						})
+					end
 					return dropdownProxy
 				end
 
@@ -15344,7 +15344,7 @@ return Library
 					})
 					initializing = false
 					normalizeNewControl(nativeSlider, registerSectionChildren)
-					return {
+					local sliderProxy = {
 						Set = function(value)
 							nativeSlider:Set(tonumber(value) or defaultValue)
 						end,
@@ -15355,6 +15355,15 @@ return Library
 							nativeSlider.Items["Text"].Instance.Text = tostring(value)
 						end,
 					}
+					local configTable = getConfigTable(configSource)
+					if configTable and configKey ~= nil then
+						table.insert(configControlRegistry, {
+							configTable = configTable,
+							configKey = configKey,
+							apply = function(value) nativeSlider:Set(tonumber(value) or defaultValue) end,
+						})
+					end
+					return sliderProxy
 				end
 
 				folderProxy.AddModal = function(name, modalTitle, width, modalData, callback)
@@ -78071,19 +78080,31 @@ more accurate dodging]],
 				end, 96)
 
 				Settings.AddButton("Load Config", function()
-					if not compat.isFile("atlas/" .. config2 .. ".json") then
+					local configPath = "atlas/" .. config2 .. ".json"
+					if not compat.isFile(configPath) then
 						ui.Notify("Config", "Config not found")
-					else
-						compat.writeFile("atlas-" .. localPlayer.Name .. ".json", config2 .. ".json")
-						task.wait(0.1)
-						local okReload, body = pcall(compat.httpGet, getUrl("script.lua"))
-						if okReload and type(body) == "string" then
-							local fn = compat.loadstring(body)
-							if fn then fn() end
-						else
-							ui.Notify("Config", "Saved selection: " .. config2 .. " (re-execute script to apply)")
+						return
+					end
+					local okConfig, loadedConfig = pcall(HttpService.JSONDecode, HttpService, compat.readFile(configPath))
+					if not okConfig or type(loadedConfig) ~= "table" then
+						ui.Notify("Config Error", "Failed to read selected config")
+						return
+					end
+					configApplying = true
+					mergeTable(cfg, loadedConfig)
+					local failedControls = 0
+					for _, binding in ipairs(configControlRegistry) do
+						local value = binding.configTable and binding.configTable[binding.configKey]
+						if value ~= nil then
+							local okApply = pcall(binding.apply, value)
+							if not okApply then failedControls += 1 end
 						end
 					end
+					configApplying = false
+					state.config = config2
+					compat.writeFile("atlas-" .. localPlayer.Name .. ".json", config2 .. ".json")
+					saveConfig()
+					ui.Notify("Config", "Loaded " .. config2 .. (failedControls > 0 and ("; " .. tostring(failedControls) .. " controls could not refresh") or ""))
 				end, 86)
 
 				Settings.AddHorizontalAlignment(10)
