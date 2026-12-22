@@ -289,12 +289,6 @@ do
 		error("HTTP GET failed for " .. url .. ": " .. tostring(asyncBody or httpBody))
 	end
 
-	compat.loadstring = function(code, chunkName)
-		if type(rawLoadstring) ~= "function" then
-			return nil, "loadstring not supported"
-		end
-		return rawLoadstring(code, chunkName)
-	end
 
 	compat.setClipboard = function(text)
 		if type(rawSetClip) == "function" then
@@ -553,7 +547,6 @@ do
 		return { Success = false, StatusCode = 501, Body = "" }
 	end)
 	ensureGlobal("http_request", genv.request)
-	ensureGlobal("loadstring", compat.loadstring)
 
 	local _fpsCap = 60
 	local fallbackSetFpsCap = function(fps)
@@ -663,10 +656,16 @@ end
 if game.PlaceId == 15579077077 then
 	_G[_loadKey] = nil
 	_aeroShared[_loadKey] = nil
-	local okHub, body = pcall(compat.httpGet, getUrl("hivehub.lua"))
-	if okHub and type(body) == "string" then
-		local fn = compat.loadstring(body)
-		if fn then return fn() end
+	-- External Hive Hub scripts are intentionally not executed by the self-contained Aero build.
+	local StarterGui = getService("StarterGui")
+	if StarterGui then
+		pcall(function()
+			StarterGui:SetCore("SendNotification", {
+				Title = "Aero",
+				Text = "This build contains the Bee Swarm Simulator interface only.",
+				Duration = 5
+			})
+		end)
 	end
 	return
 end
@@ -7375,8 +7374,8 @@ local Library do
     -- Custom font
     local CustomFont = { } do
         function CustomFont:New(Name, Weight, Style, Data)
-            if not isfile(Data.Id) then 
-                writefile(Data.Id, game:HttpGet(Data.Url))
+            if not isfile(Data.Id) then
+                error("Custom font asset is not available locally: " .. tostring(Data.Id))
             end
 
             local Data = {
@@ -78076,13 +78075,7 @@ more accurate dodging]],
 					else
 						compat.writeFile("atlas-" .. localPlayer.Name .. ".json", config2 .. ".json")
 						task.wait(0.1)
-						local okReload, body = pcall(compat.httpGet, getUrl("script.lua"))
-						if okReload and type(body) == "string" then
-							local fn = compat.loadstring(body)
-							if fn then fn() end
-						else
-							ui.Notify("Config", "Saved selection: " .. config2 .. " (re-execute script to apply)")
-						end
+						ui.Notify("Config", "Saved selection: " .. config2 .. " (re-execute Aero to apply)")
 					end
 				end, 86)
 
