@@ -10598,23 +10598,15 @@ local Library do
                 Page.Items = Items
             end
 
-            local debounceRevision = 0
-
             function Page:Turn(Bool)
-                -- Do not drop rapid tab input; the revision token prevents stale tweens
-                -- from unlocking a newer transition.
+                -- Do not drop rapid tab input while a previous page tween is active.
                 local shouldActivate = Bool == true
                 if Page.Active == shouldActivate then
                     return
                 end
 
-                debounceRevision += 1
-                local currentRevision = debounceRevision
                 local completedConnection
                 local function finishTransition()
-                    if currentRevision ~= debounceRevision then
-                        return
-                    end
                     if completedConnection then
                         completedConnection:Disconnect()
                         completedConnection = nil
