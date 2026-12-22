@@ -682,6 +682,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
+print("[Aero] Build: 2026-12-22-r7 | Neverlose embedded UI")
 
 local cfg = {
 	vars = {
@@ -14496,6 +14497,32 @@ return Library
 		_G.__aeroNeverloseLibrary = Library
 		_G.__aeroNeverloseWindow = Window
 		_G.__aeroNeverloseHolder = Library.Holder and Library.Holder.Instance or nil
+		local function applyAeroWhiteText(textObject)
+			if not textObject then return end
+			local className = textObject.ClassName
+			if className == "TextLabel" or className == "TextButton" or className == "TextBox" then
+				pcall(function()
+					textObject.TextColor3 = Color3.fromRGB(255, 255, 255)
+					textObject.TextTransparency = 0
+					if className == "TextBox" then
+						textObject.PlaceholderColor3 = Color3.fromRGB(215, 215, 215)
+					end
+				end)
+			end
+		end
+		local whiteTextRoots = {}
+		if Library.Holder and Library.Holder.Instance then
+			table.insert(whiteTextRoots, Library.Holder.Instance)
+		end
+		if Library.UnusedHolder and Library.UnusedHolder.Instance then
+			table.insert(whiteTextRoots, Library.UnusedHolder.Instance)
+		end
+		for rootIndex, root in ipairs(whiteTextRoots) do
+			for _, descendant in ipairs(root:GetDescendants()) do
+				applyAeroWhiteText(descendant)
+			end
+			Library:Connect(root.DescendantAdded, applyAeroWhiteText, "AeroWhiteText_" .. tostring(rootIndex))
+		end
 		_aeroShared.__aeroNeverloseLibrary = Library
 		_aeroShared.__aeroNeverloseWindow = Window
 		_aeroShared.__aeroNeverloseHolder = _G.__aeroNeverloseHolder
@@ -15292,6 +15319,16 @@ return Library
 		calculator = ui.AddTab("Calculator", "rbxassetid://10709783311", false),
 	}
 	controls.debug = controls.config
+	if neverloseAdapterLoaded and aeroNeverloseWindow and type(aeroNeverloseWindow.Pages) == "table" then
+		local registeredPageNames = {}
+		for _, registeredPage in ipairs(aeroNeverloseWindow.Pages) do
+			table.insert(registeredPageNames, tostring(registeredPage.Name or "Unnamed"))
+		end
+		print("[Aero] Neverlose pages:", #registeredPageNames, table.concat(registeredPageNames, ", "))
+		if #registeredPageNames ~= 10 then
+			warn("[Aero] Expected 10 Neverlose pages; only " .. tostring(#registeredPageNames) .. " were registered.")
+		end
+	end
 	if ui.aeroGuiEnabled then
 		controls.calculatorLoading = controls.calculator.AddFolder("Calculator")
 		controls.calculatorLoading.AddLabel("Loading recipes and inventory...")
