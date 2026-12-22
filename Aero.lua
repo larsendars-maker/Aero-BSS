@@ -7030,6 +7030,20 @@ local Library do
                 NewItem.Instance[Property] = Value
             end
 
+            -- Enforce readable text at the single creation point. DescendantAdded
+            -- alone is not sufficient because themed controls can be reconfigured
+            -- after they are parented into the active page.
+            local textClass = NewItem.Instance.ClassName
+            if textClass == "TextLabel" or textClass == "TextButton" or textClass == "TextBox" then
+                NewItem.Instance.TextColor3 = Color3.fromRGB(255, 255, 255)
+                NewItem.Instance.TextTransparency = 0
+                NewItem.Instance.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+                NewItem.Instance.TextStrokeTransparency = 0.82
+                if textClass == "TextBox" then
+                    NewItem.Instance.PlaceholderColor3 = Color3.fromRGB(205, 205, 205)
+                end
+            end
+
             return NewItem
         end
 
