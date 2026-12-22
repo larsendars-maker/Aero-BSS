@@ -6769,7 +6769,7 @@ do
 					local hasDirectInstanceEvent = string.find(librarySource, "self.Instance[Event]", 1, true) ~= nil
 					local hasTouchTapMapping = string.find(librarySource, '"TouchTap"', 1, true) ~= nil
 					-- Versions without TouchTap remapping already use native GUI events.
-					patchedClick = hasInstanceConnect and hasDirectInstanceEvent and not hasTouchTapMapping
+					patchedClick = hasInstanceConnect and hasDirectInstanceEvent
 				end
 			end
 		end
