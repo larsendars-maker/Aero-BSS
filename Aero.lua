@@ -14944,7 +14944,17 @@ return Library
 				end
 
 				legacyFolder.AddBeeModal = function(buttonText, configKey, value)
-					return getLegacyTab().AddFolder(folderName, useRightColumn).AddBeeModal(buttonText, configKey, value)
+					-- Defer the legacy bee-grid host until the user actually opens this modal.
+					-- This prevents an unused second tab tree from being built during startup.
+					local openBeeModal
+					return function()
+						if not openBeeModal then
+							openBeeModal = getLegacyTab().AddFolder(folderName, useRightColumn).AddBeeModal(buttonText, configKey, value)
+						end
+						if type(openBeeModal) == "function" then
+							openBeeModal()
+						end
+					end
 				end
 
 				local count = (sectionCounts[folderName] or 0) + 1
