@@ -94,7 +94,7 @@ do
 		or (Clipboard and Clipboard.set)
 		or resolveFn({ "setclipboard", "toclipboard", "set_clipboard" })
 	local rawIdentify = identifyexecutor or getexecutorname or resolveFn({ "identifyexecutor", "getexecutorname" })
-	local rawLoadstring = loadstring or load or resolveFn({ "loadstring", "load" })
+
 	local rawHttpReq = http_request or request
 		or (http and http.request)
 		or (syn and syn.request)
