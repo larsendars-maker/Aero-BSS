@@ -14755,7 +14755,12 @@ return Library
 						cfg[configKey] = {}
 						beeSelection = cfg[configKey]
 					end
-					local beeModels = ReplicatedStorage.BeeModels
+					local beeModels = ReplicatedStorage:FindFirstChild("BeeModels")
+					local hiveCells = state and state.hive and state.hive.Cells
+					if not beeModels or type(hiveCells) ~= "table" then
+						ui.Notify("Bee Selection", "Hive data is not ready yet")
+						return
+					end
 					local Modal = (_G.__aeroNeverloseHolder or ScreenGui):FindFirstChild("Modal")
 
 					if Modal then
@@ -14848,16 +14853,22 @@ return Library
 
 					for i = 1, 5 do
 						for i2 = 1, 10 do
-							local cell = state.hive.Cells["C" .. i .. "," .. i2]
+							local cell = hiveCells["C" .. i .. "," .. i2]
 
-							if cell:FindFirstChild("Faceplate") then
-								local team = beeTeams[string.gsub(cell.CellType.Value, "Bee", "")]
+							if cell and cell:FindFirstChild("Faceplate") then
+								local beeName = string.gsub(cell.CellType.Value, "Bee", "")
+								local beeModel = beeModels:FindFirstChild(beeName)
+								local faceTexture = beeModel and beeModel:FindFirstChild("FaceTexture")
+								if not faceTexture then
+									continue
+								end
+								local team = beeTeams[beeName]
 								local ImageButton2 = Instance.new("ImageButton")
 								ImageButton2.Name = "Bee"
 								ImageButton2.AutoButtonColor = false
 								ImageButton2.BackgroundColor3 = cell.Backplate.Color
 								ImageButton2.BorderSizePixel = 0
-								ImageButton2.Image = beeModels[string.gsub(cell.CellType.Value, "Bee", "")].FaceTexture.Texture
+								ImageButton2.Image = faceTexture.Texture
 
 								if team ~= "Skip" then
 									ImageButton2.ImageColor3 = teamColors[team and team or "None"]
@@ -14870,11 +14881,14 @@ return Library
 								local textColor3 = nil
 
 								for _, child in ipairs(cell:GetChildren()) do
-									if not (child.Name ~= "LevelPart" or child.SurfaceGui.TextLabel.Text == "☢️") then
-										local textLabel = child.SurfaceGui.TextLabel
-										text2 = textLabel.Text
-										textColor3 = textLabel.TextColor3
-										break
+									if child.Name == "LevelPart" then
+										local surfaceGui = child:FindFirstChild("SurfaceGui")
+										local levelLabel = surfaceGui and surfaceGui:FindFirstChild("TextLabel")
+										if levelLabel and levelLabel.Text ~= "☢️" then
+											text2 = levelLabel.Text
+											textColor3 = levelLabel.TextColor3
+											break
+										end
 									end
 								end
 
