@@ -79500,6 +79500,7 @@ Are you sure you want to enable it?]])
 					if label.Parent and label.Parent.Name == "AeroTextRow" then
 						label.Parent.AutomaticSize = Enum.AutomaticSize.None
 						label.Parent.Size = UDim2.new(1, 0, 0, minimumHeight)
+						label.Parent:SetAttribute("AeroMinimumHeight", minimumHeight)
 						label.Parent.ZIndex = 20
 						label.Parent.Visible = true
 					end
@@ -79519,7 +79520,7 @@ Are you sure you want to enable it?]])
 							if child.Name == "AeroTextRow" then
 								local label = child:FindFirstChild("AeroTextLabel")
 								if label then
-									calcMeasurePanelLabel(label, label.TextSize == 12 and 22 or 24)
+									calcMeasurePanelLabel(label, tonumber(child:GetAttribute("AeroMinimumHeight")) or 24)
 								end
 							end
 						end
