@@ -37,6 +37,9 @@ require('connections:Add(dropdownConnectionKey .. "_Removing"' in source,
 require("local function releaseDebounce()" in source and
         "task.delay(0.35, releaseDebounce)" in source,
         "Page switch debounce has no timeout recovery")
+require("workspace.Decorations:GetDescendants()" not in source and
+        "raycastParams.FilterDescendantsInstances = filterList" in source,
+        "Pathfinding still rescans all decorations or passes a nested raycast filter")
 
 if errors:
     print("VIRTUAL ZONE: FAIL")
