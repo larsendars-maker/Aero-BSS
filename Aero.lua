@@ -589,10 +589,11 @@ end
 
 local function getUrl(fileName, v5)
 	if fileName == "script.lua" then
+		return _G.githuburl and _G.githuburl .. "/Aero.lua" or "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/Aero.lua"
 	end
 
-	if fileName == "script.lua" or fileName == "hivehub.lua" then
-		return _G.githuburl and _G.githuburl .. "/" .. fileName or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/" .. fileName
+	if fileName == "hivehub.lua" then
+		return _G.githuburl and _G.githuburl .. "/hivehub.lua" or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/hivehub.lua"
 	end
 
 	if not v5 then
