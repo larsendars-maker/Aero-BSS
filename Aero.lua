@@ -78039,16 +78039,23 @@ more accurate dodging]],
 						return
 					end
 					configApplying = true
-					mergeTable(cfg, loadedConfig)
 					local failedControls = 0
-					for _, binding in ipairs(configControlRegistry) do
-						local value = binding.configTable and binding.configTable[binding.configKey]
-						if value ~= nil then
-							local okApply = pcall(binding.apply, value)
-							if not okApply then failedControls += 1 end
+					local applyOk, applyError = pcall(function()
+						mergeTable(cfg, loadedConfig)
+						for _, binding in ipairs(configControlRegistry) do
+							local value = binding.configTable and binding.configTable[binding.configKey]
+							if value ~= nil then
+								local okApply = pcall(binding.apply, value)
+								if not okApply then failedControls += 1 end
+							end
 						end
-					end
+					end)
 					configApplying = false
+					if not applyOk then
+						warn("[Aero] Config apply failed:", applyError)
+						ui.Notify("Config Error", "Config could not be fully applied")
+						return
+					end
 					state.config = config2
 					compat.writeFile("atlas-" .. localPlayer.Name .. ".json", config2 .. ".json")
 					saveConfig()
