@@ -27,7 +27,7 @@ require('ReplicatedStorage:FindFirstChild("BeeModels")' in source and
 require('local faceTexture = beeModel and beeModel:FindFirstChild("FaceTexture")' in source,
         "Bee selector does not guard missing bee face assets")
 bee_helper_start = source.find("local function createBeeModalOpener(configKey, selectionKey)")
-bee_helper_end = source.find("\\n\\t\\tlocal nextNativeFlag", bee_helper_start)
+bee_helper_end = source.find("\n\t\tlocal nextNativeFlag", bee_helper_start)
 bee_helper = source[bee_helper_start:bee_helper_end] if bee_helper_start >= 0 and bee_helper_end >= 0 else ""
 require('ReplicatedStorage:FindFirstChild("BeeModels")' in bee_helper and
         'local hiveCells = state and state.hive and state.hive.Cells' in bee_helper,
