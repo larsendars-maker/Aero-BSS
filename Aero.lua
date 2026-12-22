@@ -14780,8 +14780,14 @@ return Library
 		end
 
 		local function normalizeNewControl(control, registerChildren)
-			-- A native control can be absent on an incompatible library build.
-			-- Never index optional members such as Active without validating them.
+			-- Controls created after their page is already active still need their
+			-- native entrance/position state applied immediately. Without this,
+			-- labels and control captions can remain offset outside their rows.
+			if page.Active and type(control) == "table" and type(control.RefreshPosition) == "function" then
+				pcall(function()
+					control:RefreshPosition(true)
+				end)
+			end
 			if type(registerChildren) == "function" then
 				pcall(registerChildren)
 			end
