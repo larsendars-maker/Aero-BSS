@@ -682,7 +682,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Build: 2026-12-22-r11 | Neverlose layout, tabs and slider safety")
+print("[Aero] Build: 2026-12-22-r12 | Nil-safe menu key and full UI guards")
 
 local cfg = {
 	vars = {
