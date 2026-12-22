@@ -682,7 +682,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Build: 2026-12-22-r9 | Section layout and slider contrast")
+print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
 
 local cfg = {
 	vars = {
@@ -12339,11 +12339,11 @@ local Library do
                     AnchorPoint = Vector2New(0, 1),
                     BorderSizePixel = 0,
                     Position = UDim2New(0, 20, 1, -3),
-                    Size = UDim2New(1, -40, 0, 9),
+                    Size = UDim2New(1, -40, 0, 7),
                     ZIndex = 2,
                     TextSize = 14,
-                    BackgroundColor3 = FromRGB(58, 60, 70)
-                })
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["RealSlider"]:AddToTheme({BackgroundColor3 = "Element"})
 
                 Instances:Create("UICorner", {
                     Parent = Items["RealSlider"].Instance,
@@ -12357,7 +12357,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     ZIndex = 2,
                     BorderSizePixel = 0,
-                    BackgroundColor3 = FromRGB(0, 170, 255)
+                    BackgroundColor3 = FromRGB(255, 255, 255)
                 })  --Items["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
 
                 Instances:Create("UICorner", {
@@ -12369,7 +12369,7 @@ local Library do
                     Parent = Items["Accent"].Instance,
                     Name = "\0",
                     BorderColor3 = FromRGB(0, 0, 0),
-                    Size = UDim2New(0, 18, 0, 14),
+                    Size = UDim2New(0, 16, 0, 12),
                     AnchorPoint = Vector2New(0.5, 0.5),
                     Image = "rbxassetid://117786983271442",
                     BackgroundTransparency = 1,
