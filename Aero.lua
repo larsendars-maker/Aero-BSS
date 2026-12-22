@@ -997,7 +997,8 @@ local cfg = {
 		enabled = false,
 		method = "Manual",
 		manual = {
-			farmfield = false,			planter1 = {
+			farmfield = false,
+			planter1 = {
 				harvest = false,
 				plant = false,
 				harvestatpercentage = true,
@@ -1996,6 +1997,7 @@ gameApi.CanBuy = function(api, item, costs, v29)
 			return false
 		end
 	end
+
 	local ipairs_ = ipairs
 	local costList = not costs[1] and { costs } or costs
 
@@ -2995,7 +2997,8 @@ do
 		ScrollingFrame.ScrollBarThickness = ui.aeroGuiEnabled and 2 or 6
 		ScrollingFrame.ScrollBarImageColor3 = ui.aeroGuiEnabled and aeroBlue or Color3.fromRGB(180, 180, 180)
 		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
+		ScrollingFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
+		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
 		ScrollingFrame.Parent = Frame9
 		ScrollingFrame.ZIndex = 2
 		local UIListLayout3 = Instance.new("UIListLayout")
@@ -3994,6 +3997,7 @@ do
 				end
 				clone5.Parent = box
 				uiParts.layoutSwitch(switch)
+
 				if not (not options or not options.Tooltip) then
 					local ImageButton2 = Instance.new("ImageButton")
 					ImageButton2.Name = "Indicator"
@@ -4993,7 +4997,8 @@ do
 					end
 					v79 = measuredHeight
 					TweenService:Create(clone4, TweenInfo.new(0, Enum.EasingStyle.Linear, Enum.EasingDirection.In), { Size = v76 and UDim2.new(1, 0, 0, measuredHeight) or UDim2.new(1, 0, 0, 23) }):Play()
-				end			end
+				end
+			end
 
 			folderApi.SetVisible = function(visible2)
 				clone4.Visible = visible2
@@ -5993,6 +5998,7 @@ do
 				switch2.Position = UDim2.new(0, 0, 0, 25)
 				switch2.Parent = clone2
 				uiParts.layoutSwitch(switch2)
+
 				if not (not itemConfig or not itemConfig[2]) then
 					switch2.Text = utf8.char(10003)
 					lockUpgrade = true
@@ -6991,7 +6997,8 @@ local Library do
                 return
             end
 
-            return self.Tween, self.Info, self.Goal        end
+            return self.Tween, self.Info, self.Goal
+        end
 
         Tween.Pause = function(self)
             if not self.Tween then 
@@ -7990,7 +7997,8 @@ local Library do
                 
                 Items["Palette"] = Instances:Create("TextButton", {
                     Parent = Items["ColorpickerWindow"].Instance,
-                    Name = "\0",                    FontFace = Library.Font,
+                    Name = "\0",
+                    FontFace = Library.Font,
                     TextColor3 = FromRGB(0, 0, 0),
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = "",
@@ -8989,7 +8997,8 @@ local Library do
                         Parent = Items["Icon"].Instance,
                         Name = "\0",
                         Rotation = -115,
-                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}                    }):AddToTheme({Color = function()
+                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                    }):AddToTheme({Color = function()
                         return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
                     end})             
                 else
@@ -9988,7 +9997,8 @@ local Library do
                     Flag = "BackgroundTransparency",
                     Callback = function(Value)
                         Window:SetTransparency(Value)
-                    end                })
+                    end
+                })
 
                 -- Menu keybind is managed by the AERO Settings page.
 
@@ -10987,7 +10997,8 @@ local Library do
                         })
 
                         SubItems["MessageText"] = Instances:Create("TextLabel", {
-                            Parent = SubItems["RealMessage"].Instance,                            Name = "\0",
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
                             FontFace = Library.Font,
                             TextColor3 = FromRGB(240, 240, 240),
                             BorderColor3 = FromRGB(0, 0, 0),
@@ -11986,6 +11997,7 @@ local Library do
             function Toggle:SetVisibility(Bool)
                 Items["Toggle"].Instance.Visible = Bool 
             end
+
             function Toggle:Colorpicker(Data)
                 Data = Data or { }
 
@@ -12985,6 +12997,7 @@ local Library do
                         if OptionData.Selected then 
                             Dropdown.Value = OptionData.Name
                             Library.Flags[Dropdown.Flag] = OptionData.Name
+
                             OptionData.Selected = true
                             OptionData:Toggle("Active")
 
@@ -13984,7 +13997,8 @@ local Library do
                     PaddingLeft = UDimNew(0, 8)
                 })      
                 
-                Items["_"] = Instances:Create("Frame", {                    Parent = Items["Listbox"].Instance,
+                Items["_"] = Instances:Create("Frame", {
+                    Parent = Items["Listbox"].Instance,
                     Name = "\0",
                     Size = UDim2New(1, 0, 0, 10),
                     Position = UDim2New(0, 0, 0, 25),
@@ -14983,7 +14997,8 @@ return Library
 										elseif newValue[itemName] then
 											table.insert(active, itemName)
 											end
-									end								end
+									end
+								end
 							end
 						end
 						return active
@@ -15982,7 +15997,8 @@ return Library
 					}, "Failed to send webhook:")
 				end
 
-				if cfg.webhook.dashboard and cfg.webhook.key ~= "" then					local logEntries = {
+				if cfg.webhook.dashboard and cfg.webhook.key ~= "" then
+					local logEntries = {
 						{ log_level = "error", content = "Kick message: " .. kickMessage },
 					}
 					httprequest({
@@ -16982,6 +16998,7 @@ inventory.Use = function(owner, itemName)
 		owner.time[itemName] = os.clock()
 		return
 	end
+
 	if not ownedItems[itemName] then
 		owner.time[itemName] = os.clock()
 		return
@@ -17980,7 +17997,8 @@ do
 		while true do
 			local heartbeat
 
-			if distanceTo(target, true) > 4 then				heartbeat = RunService.Heartbeat
+			if distanceTo(target, true) > 4 then
+				heartbeat = RunService.Heartbeat
 
 				if heartbeat:Wait() then
 					if os.clock() - now > 2 or getHumanoid().Health == 0 then
@@ -18979,7 +18997,8 @@ do
 			[95] = { bidirectional = true, label = "" },
 			[167] = { bidirectional = true, label = "" },
 			[171] = { bidirectional = true, label = "" },
-		},		[97] = { [91] = { bidirectional = true, label = "" }, [98] = { bidirectional = true, label = "" } },
+		},
+		[97] = { [91] = { bidirectional = true, label = "" }, [98] = { bidirectional = true, label = "" } },
 		[98] = {
 			[92] = { bidirectional = true, label = "" },
 			[97] = { bidirectional = true, label = "" },
@@ -19978,7 +19997,8 @@ do
 			[226] = { bidirectional = true, label = "" },
 			[211] = { bidirectional = true, label = "" },
 			[212] = { bidirectional = true, label = "" },
-			[220] = { bidirectional = true, label = "" },		},
+			[220] = { bidirectional = true, label = "" },
+		},
 		[220] = {
 			[212] = { bidirectional = true, label = "" },
 			[213] = { bidirectional = true, label = "" },
@@ -20977,7 +20997,8 @@ do
 			[327] = { bidirectional = true, label = "" },
 			[333] = { bidirectional = true, label = "" },
 			[336] = { bidirectional = true, label = "" },
-			[338] = { bidirectional = true, label = "" },		},
+			[338] = { bidirectional = true, label = "" },
+		},
 		[333] = {
 			[328] = { bidirectional = true, label = "" },
 			[337] = { bidirectional = true, label = "" },
@@ -21976,7 +21997,8 @@ do
 			[3196] = { bidirectional = true, label = "" },
 			[458] = { bidirectional = true, label = "" },
 			[446] = { bidirectional = true, label = "" },
-		},		[448] = {
+		},
+		[448] = {
 			[1494] = { bidirectional = true, label = "" },
 			[436] = { bidirectional = true, label = "" },
 			[449] = { bidirectional = true, label = "" },
@@ -22975,7 +22997,8 @@ do
 			[566] = { bidirectional = true, label = "" },
 			[540] = { bidirectional = true, label = "" },
 			[552] = { bidirectional = true, label = "" },
-			[554] = { bidirectional = true, label = "" },		},
+			[554] = { bidirectional = true, label = "" },
+		},
 		[554] = {
 			[542] = { bidirectional = true, label = "" },
 			[566] = { bidirectional = true, label = "" },
@@ -23974,7 +23997,8 @@ do
 			[656] = { bidirectional = true, label = "" },
 			[665] = { bidirectional = true, label = "" },
 			[677] = { bidirectional = true, label = "" },
-			[657] = { bidirectional = true, label = "" },			[667] = { bidirectional = true, label = "" },
+			[657] = { bidirectional = true, label = "" },
+			[667] = { bidirectional = true, label = "" },
 			[675] = { bidirectional = true, label = "" },
 		},
 		[667] = {
@@ -24973,7 +24997,8 @@ do
 			[783] = { bidirectional = true, label = "" },
 			[781] = { bidirectional = true, label = "" },
 		},
-		[781] = {			[782] = { bidirectional = true, label = "" },
+		[781] = {
+			[782] = { bidirectional = true, label = "" },
 			[780] = { bidirectional = true, label = "" },
 			[778] = { bidirectional = true, label = "" },
 			[783] = { bidirectional = true, label = "" },
@@ -25972,7 +25997,8 @@ do
 			[2182] = { bidirectional = true, label = "" },
 			[894] = { bidirectional = true, label = "" },
 			[893] = { bidirectional = true, label = "" },
-			[902] = { bidirectional = true, label = "" },			[1322] = { bidirectional = true, label = "" },
+			[902] = { bidirectional = true, label = "" },
+			[1322] = { bidirectional = true, label = "" },
 			[901] = { bidirectional = true, label = "" },
 			[1311] = { bidirectional = true, label = "" },
 		},
@@ -26971,7 +26997,8 @@ do
 			[998] = { bidirectional = true, label = "" },
 			[1022] = { bidirectional = true, label = "" },
 			[1009] = { bidirectional = true, label = "" },
-			[1020] = { bidirectional = true, label = "" },			[999] = { bidirectional = true, label = "" },
+			[1020] = { bidirectional = true, label = "" },
+			[999] = { bidirectional = true, label = "" },
 			[1000] = { bidirectional = true, label = "" },
 		},
 		[1011] = {
@@ -27970,7 +27997,8 @@ do
 			[1167] = { bidirectional = true, label = "" },
 			[1179] = { bidirectional = true, label = "" },
 			[1178] = { bidirectional = true, label = "" },
-			[1157] = { bidirectional = true, label = "" },			[1156] = { bidirectional = true, label = "" },
+			[1157] = { bidirectional = true, label = "" },
+			[1156] = { bidirectional = true, label = "" },
 		},
 		[1169] = {
 			[1159] = { bidirectional = true, label = "" },
@@ -28969,7 +28997,8 @@ do
 			[1295] = { bidirectional = true, label = "" },
 			[1282] = { bidirectional = true, label = "" },
 			[1294] = { bidirectional = true, label = "" },
-			[1273] = { bidirectional = true, label = "" },		},
+			[1273] = { bidirectional = true, label = "" },
+		},
 		[1284] = {
 			[1283] = { bidirectional = true, label = "" },
 			[1294] = { bidirectional = true, label = "" },
@@ -29968,7 +29997,8 @@ do
 			[1392] = { bidirectional = true, label = "" },
 			[3545] = { bidirectional = false, label = "" },
 			[1403] = { bidirectional = true, label = "" },
-			[1381] = { bidirectional = true, label = "" },			[1380] = { bidirectional = true, label = "" },
+			[1381] = { bidirectional = true, label = "" },
+			[1380] = { bidirectional = true, label = "" },
 			[1379] = { bidirectional = true, label = "" },
 		},
 		[1392] = {
@@ -30967,7 +30997,8 @@ do
 			[1501] = { bidirectional = true, label = "" },
 		},
 		[1505] = {
-			[1507] = { bidirectional = true, label = "" },			[1508] = { bidirectional = true, label = "" },
+			[1507] = { bidirectional = true, label = "" },
+			[1508] = { bidirectional = true, label = "" },
 			[1504] = { bidirectional = true, label = "" },
 			[1501] = { bidirectional = true, label = "" },
 			[1509] = { bidirectional = true, label = "" },
@@ -31966,7 +31997,8 @@ do
 			[1636] = { bidirectional = true, label = "" },
 		},
 		[1638] = {
-			[1644] = { bidirectional = true, label = "" },			[1639] = { bidirectional = true, label = "" },
+			[1644] = { bidirectional = true, label = "" },
+			[1639] = { bidirectional = true, label = "" },
 			[1637] = { bidirectional = true, label = "" },
 		},
 		[1639] = {
@@ -32965,7 +32997,8 @@ do
 		},
 		[1773] = {
 			[1778] = { bidirectional = true, label = "" },
-			[1779] = { bidirectional = true, label = "" },			[1768] = { bidirectional = true, label = "" },
+			[1779] = { bidirectional = true, label = "" },
+			[1768] = { bidirectional = true, label = "" },
 			[1777] = { bidirectional = true, label = "" },
 			[1767] = { bidirectional = true, label = "" },
 			[1769] = { bidirectional = true, label = "" },
@@ -33964,7 +33997,8 @@ do
 			[1880] = { bidirectional = true, label = "" },
 			[1881] = { bidirectional = true, label = "" },
 			[1895] = { bidirectional = true, label = "" },
-		},		[1888] = {
+		},
+		[1888] = {
 			[1882] = { bidirectional = true, label = "" },
 			[1889] = { bidirectional = true, label = "" },
 			[1887] = { bidirectional = true, label = "" },
@@ -34963,7 +34997,8 @@ do
 			[2044] = { bidirectional = true, label = "" },
 		},
 		[2037] = {
-			[2031] = { bidirectional = true, label = "" },			[2030] = { bidirectional = true, label = "" },
+			[2031] = { bidirectional = true, label = "" },
+			[2030] = { bidirectional = true, label = "" },
 			[2038] = { bidirectional = true, label = "" },
 			[2036] = { bidirectional = true, label = "" },
 			[2045] = { bidirectional = true, label = "" },
@@ -35962,7 +35997,8 @@ do
 			[2359] = { bidirectional = true, label = "" },
 			[2213] = { bidirectional = true, label = "" },
 			[2212] = { bidirectional = true, label = "" },
-			[2214] = { bidirectional = true, label = "" },			[2207] = { bidirectional = true, label = "" },
+			[2214] = { bidirectional = true, label = "" },
+			[2207] = { bidirectional = true, label = "" },
 			[2358] = { bidirectional = true, label = "" },
 			[2205] = { bidirectional = true, label = "" },
 		},
@@ -36961,7 +36997,8 @@ do
 		[2348] = {
 			[2347] = { bidirectional = true, label = "" },
 			[2350] = { bidirectional = true, label = "" },
-			[2351] = { bidirectional = true, label = "" },			[2344] = { bidirectional = true, label = "" },
+			[2351] = { bidirectional = true, label = "" },
+			[2344] = { bidirectional = true, label = "" },
 		},
 		[2349] = {
 			[2350] = { bidirectional = true, label = "" },
@@ -37960,7 +37997,8 @@ do
 			[2449] = { bidirectional = true, label = "" },
 			[2459] = { bidirectional = true, label = "" },
 			[2450] = { bidirectional = true, label = "" },
-			[2468] = { bidirectional = true, label = "" },			[2466] = { bidirectional = true, label = "" },
+			[2468] = { bidirectional = true, label = "" },
+			[2466] = { bidirectional = true, label = "" },
 			[2467] = { bidirectional = true, label = "" },
 			[2448] = { bidirectional = true, label = "" },
 			[2457] = { bidirectional = true, label = "" },
@@ -38959,7 +38997,8 @@ do
 			[2580] = { bidirectional = true, label = "" },
 			[3085] = { bidirectional = false, label = "" },
 			[3086] = { bidirectional = false, label = "" },
-			[2564] = { bidirectional = true, label = "" },			[2565] = { bidirectional = true, label = "" },
+			[2564] = { bidirectional = true, label = "" },
+			[2565] = { bidirectional = true, label = "" },
 		},
 		[2573] = {
 			[2564] = { bidirectional = true, label = "" },
@@ -39958,7 +39997,8 @@ do
 			[2668] = { bidirectional = true, label = "" },
 			[2683] = { bidirectional = true, label = "" },
 			[2700] = { bidirectional = true, label = "" },
-			[2685] = { bidirectional = true, label = "" },			[2669] = { bidirectional = true, label = "" },
+			[2685] = { bidirectional = true, label = "" },
+			[2669] = { bidirectional = true, label = "" },
 			[2698] = { bidirectional = true, label = "" },
 			[2670] = { bidirectional = true, label = "" },
 		},
@@ -40957,7 +40997,8 @@ do
 			[2818] = { bidirectional = true, label = "" },
 			[2823] = { bidirectional = true, label = "" },
 			[2819] = { bidirectional = true, label = "" },
-		},		[2823] = {
+		},
+		[2823] = {
 			[1307] = { bidirectional = false, label = "" },
 			[2822] = { bidirectional = true, label = "" },
 			[2825] = { bidirectional = true, label = "" },
@@ -41956,7 +41997,8 @@ do
 		[2964] = {
 			[2391] = { bidirectional = false, label = "" },
 			[2970] = { bidirectional = true, label = "" },
-			[2390] = { bidirectional = false, label = "" },			[2392] = { bidirectional = false, label = "" },
+			[2390] = { bidirectional = false, label = "" },
+			[2392] = { bidirectional = false, label = "" },
 			[2971] = { bidirectional = true, label = "" },
 			[2965] = { bidirectional = true, label = "" },
 		},
@@ -42955,7 +42997,8 @@ do
 		},
 		[3115] = {
 			[3087] = { bidirectional = false, label = "" },
-			[3124] = { bidirectional = true, label = "" },			[3086] = { bidirectional = false, label = "" },
+			[3124] = { bidirectional = true, label = "" },
+			[3086] = { bidirectional = false, label = "" },
 			[3118] = { bidirectional = true, label = "" },
 			[3091] = { bidirectional = false, label = "" },
 			[3112] = { bidirectional = true, label = "" },
@@ -43954,7 +43997,8 @@ do
 			[3293] = { bidirectional = true, label = "" },
 			[3292] = { bidirectional = true, label = "" },
 		},
-		[3259] = {			[2668] = { bidirectional = false, label = "" },
+		[3259] = {
+			[2668] = { bidirectional = false, label = "" },
 			[3260] = { bidirectional = false, label = "" },
 			[2683] = { bidirectional = false, label = "" },
 			[3258] = { bidirectional = true, label = "" },
@@ -44953,7 +44997,8 @@ do
 			[1866] = { bidirectional = false, label = "" },
 			[3384] = { bidirectional = true, label = "" },
 			[1853] = { bidirectional = false, label = "" },
-		},		[3387] = {
+		},
+		[3387] = {
 			[3389] = { bidirectional = true, label = "" },
 			[3371] = { bidirectional = true, label = "" },
 			[3355] = { bidirectional = true, label = "" },
@@ -45952,7 +45997,8 @@ do
 			[3523] = { bidirectional = true, label = "" },
 			[3520] = { bidirectional = true, label = "" },
 			[3530] = { bidirectional = true, label = "" },
-			[3519] = { bidirectional = true, label = "" },			[3527] = { bidirectional = true, label = "" },
+			[3519] = { bidirectional = true, label = "" },
+			[3527] = { bidirectional = true, label = "" },
 			[3567] = { bidirectional = false, label = "Jump1" },
 		},
 		[3525] = {
@@ -46951,7 +46997,8 @@ do
 			[3646] = { bidirectional = false, label = "" },
 			[3650] = { bidirectional = true, label = "" },
 		},
-		[3649] = {			[3647] = { bidirectional = true, label = "" },
+		[3649] = {
+			[3647] = { bidirectional = true, label = "" },
 			[3652] = { bidirectional = false, label = "Jump1" },
 			[3648] = { bidirectional = true, label = "" },
 			[3650] = { bidirectional = true, label = "" },
@@ -47950,7 +47997,8 @@ do
 		nodes[937] = Vector3.new(33, 174, -228)
 		nodes[938] = Vector3.new(33, 174, -215)
 		nodes[939] = Vector3.new(33, 174, -202)
-		nodes[940] = Vector3.new(33, 174, -189)		nodes[941] = Vector3.new(33, 174, -176)
+		nodes[940] = Vector3.new(33, 174, -189)
+		nodes[941] = Vector3.new(33, 174, -176)
 		nodes[942] = Vector3.new(33, 174, -163)
 		nodes[943] = Vector3.new(33, 174, -150)
 		nodes[944] = Vector3.new(33, 174, -137)
@@ -48949,7 +48997,8 @@ do
 		nodes[2045] = Vector3.new(-304, 66, 240)
 		nodes[2046] = Vector3.new(-304, 66, 253)
 		nodes[2047] = Vector3.new(-379, 48, 359)
-		nodes[2048] = Vector3.new(-379, 48, 372)		nodes[2049] = Vector3.new(-379, 48, 385)
+		nodes[2048] = Vector3.new(-379, 48, 372)
+		nodes[2049] = Vector3.new(-379, 48, 385)
 		nodes[2050] = Vector3.new(-379, 48, 398)
 		nodes[2051] = Vector3.new(-366, 48, 359)
 		nodes[2052] = Vector3.new(-366, 48, 372)
@@ -49948,7 +49997,8 @@ do
 		nodes[3120] = Vector3.new(494, 138, -345)
 		nodes[3121] = Vector3.new(504, 138, -324)
 		nodes[3122] = Vector3.new(496, 138, -365)
-		nodes[3123] = Vector3.new(523, 138, -316)		nodes[3124] = Vector3.new(554, 142, -363)
+		nodes[3123] = Vector3.new(523, 138, -316)
+		nodes[3124] = Vector3.new(554, 142, -363)
 		nodes[3125] = Vector3.new(535, 138, -384)
 		nodes[3126] = Vector3.new(464, 130, -295)
 		nodes[3127] = Vector3.new(475, 130, -289)
@@ -50947,6 +50997,7 @@ do
 			if not entryA.wind then
 				amount += 10
 			end
+
 			if not entryB.wind then
 				amount2 += 10
 			end
@@ -51946,6 +51997,7 @@ do
 													chosenBooster = "Field Dice"
 												elseif dice1field.field ~= field then
 													ok3 = not dice2field
+
 													if not ok3 then
 														time2 = dice2field.time
 														ok3 = os.time() - time2 > 720 or dice2field.field1 ~= field and dice2field.field2 ~= field
@@ -52945,7 +52997,8 @@ do
 		local beeStats = localPlayer.PlayerGui.ScreenGui.BeeStats
 		local beePopUp = localPlayer.PlayerGui.ScreenGui.BeePopUp
 		local windShrineGui = localPlayer.PlayerGui.ScreenGui.WindShrineGui
-		local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox		local quantityBox = localPlayer.PlayerGui.ScreenGui.QuantityBox
+		local questionBox = localPlayer.PlayerGui.ScreenGui.QuestionBox
+		local quantityBox = localPlayer.PlayerGui.ScreenGui.QuantityBox
 
 		if dialog.Visible then
 			runtimeFns.skipDialog(dialog)
@@ -53944,7 +53997,8 @@ do
 			local ok, result = pcall(function()
 				local itemsText = v121.Items(true)
 
-				if not itemsText or not (#itemsText > 1000) then					if itemsText then
+				if not itemsText or not (#itemsText > 1000) then
+					if itemsText then
 						table.insert(fields2, { name = "Items:", value = "```" .. itemsText .. "```", inline = false })
 					end
 				else
@@ -54943,7 +54997,8 @@ do
 							value *= 100
 						elseif not isPercent then
 							if statDef.Op == "Mul" then
-								modifier = "x"							end
+								modifier = "x"
+							end
 						else
 							if value > 1 then
 								value -= 1
@@ -55942,7 +55997,8 @@ do
 
 				gameApi:Event("PlayerActivesCommand", { Name = "Sprinkler Builder" })
 
-				if #positions > 1 and i < #positions then					task.wait(0.8)
+				if #positions > 1 and i < #positions then
+					task.wait(0.8)
 				end
 			end
 		end
@@ -56942,6 +56998,7 @@ do
 										if flameIsObject then
 											k = flame
 										end
+
 										if (not flameIsObject and not (not k:FindFirstChild("PF") or not (k.PF.Size.Keypoints[1].Value > 1.4)) or not (not flameIsObject or not (k.Size > 1.4))) and (not opts.range or (opts.origin - k.Position).magnitude < opts.range) and not ((not opts.ignorefield or getFieldAt(k.Position)) and not (not opts.ignorefield and getFieldAt(k.Position) == currentField) or not (not opts.avoid or not isPathClear(k.Position, opts.avoid))) then
 											joinedCluster = nil
 
@@ -57940,7 +57997,8 @@ do
 
 											for k2, cluster in pairs(flameClusters) do
 												if (cluster[1].Position - k.Position).magnitude < 15 then
-													table.insert(flameClusters[k2], k)													joinedCluster = true
+													table.insert(flameClusters[k2], k)
+													joinedCluster = true
 													break
 												end
 											end
@@ -58939,7 +58997,8 @@ do
 
 										if (not preciseKind or preciseKind == "Precise") and not isPurpleMark and not (not preciseMarkActive or scorchingStarAura) then
 											if not opts.avoid then
-												opts.avoid = {}											end
+												opts.avoid = {}
+											end
 
 											opts.avoid[k] = 7
 										end
@@ -59938,6 +59997,7 @@ do
 							if fallbackToken then
 								return "Token", fallbackToken.v
 							end
+
 							if not opts.loot and autofarm.farmleaves then
 								for k in pairs(tracked.leaves) do
 									if (not opts.range or (opts.origin - k.Position).magnitude < opts.range) and not ((not opts.ignorefield or getFieldAt(k.Position)) and not (not opts.ignorefield and getFieldAt(k.Position) == currentField) or not (not opts.avoid or not isPathClear(k.Position, opts.avoid))) then
@@ -60937,6 +60997,7 @@ do
 
 								for k, flame in pairs(tracked.flames) do
 									flameIsObject = type(flame) ~= "number"
+
 									if flameIsObject then
 										k = flame
 									end
@@ -61936,7 +61997,8 @@ do
 
 					if i == 0 or not (i ~= countX and not (i2 == 0 or i2 == countZ)) then
 						edgeSet[newNodeId] = 1
-						table.insert(edgeNodes, newNodeId)					end
+						table.insert(edgeNodes, newNodeId)
+					end
 
 					table.insert(column, newNodeId)
 				end
@@ -62935,7 +62997,8 @@ do
 				if not requestOk then
 					logger.warn("Combat Demon Mask request failed:", tostring(requestResult))
 				end
-			end)		end
+			end)
+		end
 
 		runtimeFns.equipCollector = function(label, skipRespawn)
 			local isOwned = nil
@@ -63934,6 +63997,7 @@ do
 							end
 						end
 					end
+
 					for _, questEntry in ipairs(planterInfo.data) do
 						if #tracked.planters > 2 then
 							return
@@ -64933,7 +64997,8 @@ do
 			end
 		end
 
-		toyUse.messages = {			["discover 3 mythic bee types"] = "Auto Meteor Shower",
+		toyUse.messages = {
+			["discover 3 mythic bee types"] = "Auto Meteor Shower",
 			["discover 4 legendary bee types"] = "Auto Honeystorm",
 			["discover 5 bee types"] = "Auto Wealth Clock",
 			["discover 8 legendary bee types"] = "Auto Sprout Summoner",
@@ -65932,6 +65997,7 @@ do
 			if bees >= 10 and not (not cfg.memorymatch.basic and v139 ~= "Match" or not (value > 25000)) then
 				toyUse:Do("Memory Match")
 			end
+
 			if bees >= 10 and cfg.dispensers.treat then
 				toyUse:Do("Treat Dispenser")
 			end
@@ -66931,7 +66997,8 @@ do
 						task.wait()
 						logger.warn(result)
 						task.wait(1)
-					end				end
+					end
+				end
 			end
 		end
 	end
@@ -67930,7 +67997,8 @@ do
 				end
 			end
 
-			if os.clock() - now >= 300 then				tracked.sprouts[sprout] = nil
+			if os.clock() - now >= 300 then
+				tracked.sprouts[sprout] = nil
 				error("return", 0)
 			end
 
@@ -68930,6 +68998,7 @@ do
 								end
 							end
 						end
+
 						if not v131 then
 							toyUse.time.crab = os.clock()
 							v127()
@@ -69928,7 +69997,8 @@ do
 				"Patterns and Probability",
 				"Chemical Analysis",
 				"Mark Mechanics",
-				"Meditating On Phenomenon",				"Beesperanto",
+				"Meditating On Phenomenon",
+				"Beesperanto",
 				"Hive Minded Bias",
 				"Mushroom Measurement Monotony",
 				"The Power Of Information",
@@ -70927,7 +70997,8 @@ do
 																autoquest.oldtool = gameApi:Cache("EquippedCollector")
 																saveConfig()
 															end
-														end													end
+														end
+													end
 												end
 											end
 										else
@@ -71926,7 +71997,8 @@ do
 			end
 			local unit = offset.unit
 
-			for i = 1, math.floor(magnitude / spacing) - 1 do				avoidTable[startPosition + unit * (i * spacing)] = 15
+			for i = 1, math.floor(magnitude / spacing) - 1 do
+				avoidTable[startPosition + unit * (i * spacing)] = 15
 			end
 		end,
 		Priority = function(v131, targetPollen)
@@ -72925,7 +72997,8 @@ do
 			if rbc.disableroundend then
 				controls["Auto RBC"].Set(false)
 				rbc.disableroundend = nil
-				rbc.DefaultMask()				return
+				rbc.DefaultMask()
+				return
 			end
 
 			if not (not cfg.combat.killcrab or state.bees ~= 35) then
@@ -73924,7 +73997,8 @@ do
 								end
 
 								local itemCost = secureCall(gameApi.ItemPackages.GetCost, itemPackage, playerData)
-								local value = localPlayer.CoreStats.Honey.Value								local canAfford = true
+								local value = localPlayer.CoreStats.Honey.Value
+								local canAfford = true
 								local ipairs_3 = ipairs
 								local costList = not itemCost[1] and { itemCost } or itemCost
 
@@ -74923,7 +74997,8 @@ do
 				for _, amuletName in ipairs({ "Moon Amulet", "Star Amulet", "Mutations", "Royal Jelly", "Gifted Basic" }) do
 					if not threads:Get("Auto " .. amuletName) then
 						continue
-					end					ui.Notify("Warning", "Auto " .. amuletName .. " is still running")
+					end
+					ui.Notify("Warning", "Auto " .. amuletName .. " is still running")
 					controls["Stop Everything"].Set(true)
 					return
 				end
@@ -75922,6 +75997,7 @@ which bees and get all 3 targets if
 				local cycleFolders = {}
 				local Nectar = nil
 				controls["Auto Planters"] = Planters.AddSwitch("Auto Planters", nil, "planters", "enabled")
+
 				Planters.AddDropdown("Method", { "Manual", "Nectar", "Cycles" }, nil, function(n)
 					if Nectar then
 						if n == "Manual" then
@@ -76922,6 +76998,7 @@ which bees and get all 3 targets if
 						bitterberrySlider.SetVisible(true)
 					end
 				end, "hive", "feedtype")
+
 				bitterberrySlider = Hive.AddSlider("Bitterberry Feed Amount", nil, 1, 200, "hive", "amount", { Left = true })
 				beeTypesDropdown = Hive.AddDropdown("Bee Types", beeTypes, nil, nil, "hive", "beetypes", { Multiple = true })
 
@@ -77920,7 +77997,8 @@ more accurate dodging]],
 
 				state.restorePerformanceProfile = function()
 					restorePerformanceVisuals()
-					connections:Cancel("aeroPerformanceFx")					state.performanceStepInterval = 0
+					connections:Cancel("aeroPerformanceFx")
+					state.performanceStepInterval = 0
 					if performanceFpsApplied and compat.caps.hasFpsCap then
 						compat.setFpsCap(performanceOriginalFpsCap or 60)
 					end
@@ -78919,7 +78997,8 @@ Are you sure you want to enable it?]])
 						return calcNameCache[itemType]
 					end
 
-					local ok, displayName = pcall(function()						return inventory:GetName(itemType)
+					local ok, displayName = pcall(function()
+						return inventory:GetName(itemType)
 					end)
 
 					if ok and type(displayName) == "string" and displayName ~= "" then
