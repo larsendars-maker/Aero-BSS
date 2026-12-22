@@ -14674,6 +14674,7 @@ return Library
 			label.Font = Enum.Font.Gotham
 			label.Text = tostring(value or "")
 			label.TextColor3 = Color3.fromRGB(255, 255, 255)
+			label.TextTransparency = 0
 			label.TextSize = 13
 			label.TextWrapped = true
 			label.TextXAlignment = Enum.TextXAlignment.Left
@@ -14864,14 +14865,18 @@ return Library
 				local folderProxy = { NativeSection = section }
 				local sectionContent = section.Items["Content"].Instance
 				local nextSectionLayoutOrder = 0
-				local registeredSectionChildren = {}
+				local registeredSectionChildren = setmetatable({}, { __mode = "k" })
+				folderProxy.RegisterChild = function(child)
+					if child and child:IsA("GuiObject") and not registeredSectionChildren[child] then
+						nextSectionLayoutOrder += 1
+						child.LayoutOrder = nextSectionLayoutOrder
+						registeredSectionChildren[child] = true
+					end
+					return child
+				end
 				local function registerSectionChildren()
 					for _, child in ipairs(sectionContent:GetChildren()) do
-						if child:IsA("GuiObject") and not registeredSectionChildren[child] then
-							nextSectionLayoutOrder += 1
-							child.LayoutOrder = nextSectionLayoutOrder
-							registeredSectionChildren[child] = true
-						end
+						folderProxy.RegisterChild(child)
 					end
 				end
 
@@ -79588,6 +79593,9 @@ Are you sure you want to enable it?]])
 					previewFrame.BorderSizePixel = 0
 					previewFrame.Size = UDim2.new(1, 0, 0, 38)
 					previewFrame.Parent = calcPanelContainer
+					if calcFolder.RegisterChild then
+						calcFolder.RegisterChild(previewFrame)
+					end
 
 					calcPreviewImage = Instance.new("ImageLabel")
 					calcPreviewImage.Name = "ItemIcon"
@@ -79607,7 +79615,8 @@ Are you sure you want to enable it?]])
 					calcPreviewText.Size = UDim2.new(1, 0, 1, 0)
 					calcPreviewText.Font = Enum.Font.GothamSemibold
 					calcPreviewText.TextSize = 12
-					calcPreviewText.TextColor3 = aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Text or Color3.fromRGB(235, 235, 235)
+					calcPreviewText.TextColor3 = Color3.fromRGB(245, 245, 245)
+					calcPreviewText.TextTransparency = 0
 					calcPreviewText.TextXAlignment = Enum.TextXAlignment.Left
 					calcPreviewText.Parent = previewFrame
 				end
