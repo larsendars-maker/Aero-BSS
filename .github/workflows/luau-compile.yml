@@ -1,0 +1,40 @@
+name: Luau compile check
+
+on:
+  push:
+    paths:
+      - ".github/workflows/luau-compile.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout pinned Aero source
+        uses: actions/checkout@v4
+        with:
+          ref: ca4d2e9bbe3073ff89c5635133b725eb1bf13e7f
+          path: aero
+
+      - name: Checkout Luau compiler
+        uses: actions/checkout@v4
+        with:
+          repository: luau-lang/luau
+          ref: master
+          path: luau
+
+      - name: Build Luau compiler
+        run: |
+          cmake -S luau -B luau/build -DCMAKE_BUILD_TYPE=Release -DLUAU_BUILD_CLI=ON -DLUAU_BUILD_TESTS=OFF -DLUAU_BUILD_WEB=OFF
+          cmake --build luau/build --target Luau.Compile.CLI --parallel 2
+
+      - name: Compile Aero.lua
+        run: |
+          test -s aero/Aero.lua
+          grep -Fq 'pinned-build-2026-12-22-r3' aero/Aero.lua
+          luau/build/luau-compile aero/Aero.lua > /dev/null
+          echo "SUCCESS: pinned Aero.lua compiled with the Luau compiler."
