@@ -638,15 +638,7 @@ do
 end
 
 local function getUrl(fileName, v5)
-	-- Config reloads must always execute this Aero repository, never the legacy Atlas script.
-	if fileName == "script.lua" then
-		return "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/Aero.lua"
-	end
-
-	if fileName == "hivehub.lua" then
-		return _G.githuburl and _G.githuburl .. "/" .. fileName or "https://raw.githubusercontent.com/Chris12089/atlasbss/main/" .. fileName
-	end
-
+	-- Only service/data endpoints remain here; Aero never downloads or executes Lua source.
 	if not v5 then
 		return _G.weburl and _G.weburl .. "/" .. fileName or "https://chris12089.github.io/atlas/" .. fileName
 	end
