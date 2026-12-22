@@ -682,7 +682,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Build: 2026-12-22-r12 | Nil-safe menu key and full UI guards")
+print("[Aero] Build: 2026-12-22-r13 | Responsive section layout and async calculator")
 
 local cfg = {
 	vars = {
@@ -79335,6 +79335,14 @@ Are you sure you want to enable it?]])
 				local calcRecipeNames = {}
 				local calcNameToType = {}
 				local calcNameCache = {}
+				local calcBuildWork = 0
+				local function calcYieldBuild()
+					calcBuildWork += 1
+					if calcBuildWork >= 10 then
+						calcBuildWork = 0
+						task.wait()
+					end
+				end
 
 				local function calcItemName(itemType)
 					itemType = tostring(itemType or "")
@@ -79357,6 +79365,7 @@ Are you sure you want to enable it?]])
 				end
 
 				for recipeType in pairs(locations.blender) do
+					calcYieldBuild()
 					local ok, recipeInfo = pcall(function()
 						if type(gameApi.Blender) ~= "function" then
 							return nil
@@ -79398,6 +79407,7 @@ Are you sure you want to enable it?]])
 						local itemList = remoteData.items[itemGroup]
 						if type(itemList) == "table" then
 							for _, itemType in ipairs(itemList) do
+							calcYieldBuild()
 								if type(itemType) == "string" and not calcRecipes[itemType] then
 									local itemPackage = { Type = itemType, Category = packageCategory }
 									if packageCategory == "Eggs" then
@@ -79510,6 +79520,7 @@ Are you sure you want to enable it?]])
 				end)
 				if eggTypesOk and type(eggTypes) == "table" then
 					for itemType, itemInfo in pairs(eggTypes) do
+						calcYieldBuild()
 						if type(itemInfo) == "table" and type(itemInfo.DisplayName) == "string" and calcAllowedSet[itemInfo.DisplayName] then
 							calcNameToType[itemInfo.DisplayName] = tostring(itemType)
 						end
