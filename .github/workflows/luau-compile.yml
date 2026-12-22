@@ -37,4 +37,5 @@ jobs:
           test -s aero/Aero.lua
           grep -Fq 'pinned-build-2026-12-22-r3' aero/Aero.lua
           luau/build/luau-compile aero/Aero.lua > /dev/null
-          echo "SUCCESS: pinned Aero.lua compiled with the Luau compiler."
+          luau/build/luau-compile aero/AeroLoader.lua > /dev/null
+          echo "SUCCESS: pinned Aero.lua and AeroLoader.lua compiled with the Luau compiler."
