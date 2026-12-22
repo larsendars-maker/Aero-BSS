@@ -7333,9 +7333,21 @@ local Library do
                     end
                     h = Minimum.Y
                 end
-            
-                self:Tween(TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2FromOffset(x, y)})
-                self:Tween(TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2FromOffset(w, h)})
+                if w > Maximum.X then
+                    if CurrentSide == "L" then
+                        x = x + (w - Maximum.X)
+                    end
+                    w = Maximum.X
+                end
+                if h > Maximum.Y then
+                    if CurrentSide == "T" then
+                        y = y + (h - Maximum.Y)
+                    end
+                    h = Maximum.Y
+                end
+
+                Gui.Position = UDim2FromOffset(x, y)
+                Gui.Size = UDim2FromOffset(w, h)
             end)
         end
 
@@ -9099,7 +9111,7 @@ local Library do
                     })                    
                 end
 
-                Items["MainFrame"]:MakeResizeable(Vector2New(Items["MainFrame"].Instance.AbsoluteSize.X, Items["MainFrame"].Instance.AbsoluteSize.Y), Vector2New(9999, 9999), OriginalSizes)
+                Items["MainFrame"]:MakeResizeable(Vector2New(520, 420), Vector2New(1400, 1000), OriginalSizes)
                 Library:MakeBlurred(Items["MainFrame"], Window)
                 
                 Items["LeftTabs"] = Instances:Create("Frame", {
