@@ -24,10 +24,10 @@ if previousGui or previousHolder or previousShutdown or _aeroShared.__aeroNeverl
     if previousLibrary and type(previousLibrary.Unload) == "function" then
         pcall(function() previousLibrary:Unload() end)
     end
-    if previousHolder then
+    if typeof(previousHolder) == "Instance" then
         pcall(function() previousHolder:Destroy() end)
     end
-    if previousGui then
+    if typeof(previousGui) == "Instance" then
         pcall(function() previousGui:Destroy() end)
         local shutdownDeadline = os.clock() + 3
         while previousGui.Parent and os.clock() < shutdownDeadline do
@@ -2338,11 +2338,11 @@ aeroShutdownFn = function()
 		pcall(function() activeLibrary:Unload() end)
 	end
 	local activeHolder = _aeroShared.__aeroNeverloseHolder or _G.__aeroNeverloseHolder
-	if activeHolder then
+	if typeof(activeHolder) == "Instance" then
 		pcall(function() activeHolder:Destroy() end)
 	end
 	local activeGui = _aeroShared[_guiKey] or _G[_guiKey] or _aeroShared[_legacyGuiKey] or _G[_legacyGuiKey]
-	if activeGui then
+	if typeof(activeGui) == "Instance" then
 		pcall(function() activeGui:Destroy() end)
 	end
 end
@@ -2354,7 +2354,7 @@ local uiParts = {}
 ui.aeroGuiEnabled = true
 
 local registeredGui = _aeroShared[_guiKey] or _G[_guiKey]
-if registeredGui then
+if typeof(registeredGui) == "Instance" then
 	pcall(function() registeredGui:Destroy() end)
 	local now = os.clock()
 
@@ -8437,12 +8437,28 @@ local Library do
                     end
                 end
                 
-                NewTween.Tween.Completed:Connect(function()
-                    Debounce = false 
-                    Items["ColorpickerWindow"].Instance.Visible = Colorpicker.IsOpen
-                    task.wait(0.2)
-                    Items["ColorpickerWindow"].Instance.Parent = not Colorpicker.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
-                end)
+                local ownerLibrary = Library
+                local colorpickerWindow = Items["ColorpickerWindow"].Instance
+                if NewTween and NewTween.Tween then
+                    NewTween.Tween.Completed:Connect(function()
+                        if ownerLibrary.Unloading then return end
+                        Debounce = false
+                        pcall(function()
+                            colorpickerWindow.Visible = Colorpicker.IsOpen
+                        end)
+                        task.delay(0.2, function()
+                            if ownerLibrary.Unloading then return end
+                            local holder = Colorpicker.IsOpen and ownerLibrary.Holder or ownerLibrary.UnusedHolder
+                            local targetParent = holder and holder.Instance
+                            if not targetParent then return end
+                            pcall(function()
+                                colorpickerWindow.Parent = targetParent
+                            end)
+                        end)
+                    end)
+                else
+                    Debounce = false
+                end
             end
 
             function Colorpicker:Set(Color, Alpha)
@@ -9932,12 +9948,28 @@ local Library do
                             end
                         end
                         
-                        NewTween.Tween.Completed:Connect(function()
-                            Debounce = false 
-                            SettingsItems["Settings"].Instance.Visible = Settings.IsOpen
-                            task.wait(0.2)
-                            SettingsItems["Settings"].Instance.Parent = not Settings.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
-                        end)
+                        local ownerLibrary = Library
+                        local settingsWindow = SettingsItems["Settings"].Instance
+                        if NewTween and NewTween.Tween then
+                            NewTween.Tween.Completed:Connect(function()
+                                if ownerLibrary.Unloading then return end
+                                Debounce = false
+                                pcall(function()
+                                    settingsWindow.Visible = Settings.IsOpen
+                                end)
+                                task.delay(0.2, function()
+                                    if ownerLibrary.Unloading then return end
+                                    local holder = Settings.IsOpen and ownerLibrary.Holder or ownerLibrary.UnusedHolder
+                                    local targetParent = holder and holder.Instance
+                                    if not targetParent then return end
+                                    pcall(function()
+                                        settingsWindow.Parent = targetParent
+                                    end)
+                                end)
+                            end)
+                        else
+                            Debounce = false
+                        end
                     end
     
                     SettingsItems["CloseButton"]:Connect("MouseButton1Down", function()
@@ -11960,12 +11992,28 @@ local Library do
                         end
                     end
                     
-                    NewTween.Tween.Completed:Connect(function()
-                        Debounce = false 
-                        SettingsItem["Settings"].Instance.Visible = Settings.IsOpen
-                        task.wait(0.2)
-                        SettingsItem["Settings"].Instance.Parent = not Settings.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
-                    end)
+                    local ownerLibrary = Library
+                    local settingsWindow = SettingsItem["Settings"].Instance
+                    if NewTween and NewTween.Tween then
+                        NewTween.Tween.Completed:Connect(function()
+                            if ownerLibrary.Unloading then return end
+                            Debounce = false
+                            pcall(function()
+                                settingsWindow.Visible = Settings.IsOpen
+                            end)
+                            task.delay(0.2, function()
+                                if ownerLibrary.Unloading then return end
+                                local holder = Settings.IsOpen and ownerLibrary.Holder or ownerLibrary.UnusedHolder
+                                local targetParent = holder and holder.Instance
+                                if not targetParent then return end
+                                pcall(function()
+                                    settingsWindow.Parent = targetParent
+                                end)
+                            end)
+                        end)
+                    else
+                        Debounce = false
+                    end
                 end
 
                 SettingsItem["Button"]:Connect("MouseButton1Down", function()
@@ -14590,14 +14638,13 @@ return Library
 			return label
 		end
 
-		local function normalizeNewControl(control, ownerPage)
-			if ownerPage and ownerPage.Active and type(control) == "table" then
-				local refreshPosition = control.RefreshPosition
-				if type(refreshPosition) == "function" then
-					pcall(function()
+		local function normalizeNewControl(control)
+			if type(control) == "table" then
+				pcall(function()
+					if type(control.RefreshPosition) == "function" then
 						control:RefreshPosition(true)
-					end)
-				end
+					end
+				end)
 			end
 			return control
 		end
@@ -14796,7 +14843,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton, page)
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.AddSwitch = function(name, callback, configSource, configKey, options)
@@ -14823,7 +14870,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSwitch, page)
+					normalizeNewControl(nativeSwitch)
 					return {
 						Set = function(value)
 							nativeSwitch:Set(value == true)
@@ -14871,7 +14918,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeTextBox, page)
+					normalizeNewControl(nativeTextBox)
 					if options.Live ~= true and nativeTextBox.Items and nativeTextBox.Items["Input"] then
 						nativeTextBox.Items["Input"].Instance.FocusLost:Connect(function()
 							local currentValue = nativeTextBox.Items["Input"].Instance.Text
@@ -14978,7 +15025,7 @@ return Library
 					})
 					table.insert(nativeDropdowns, nativeDropdown)
 					initializing = false
-					normalizeNewControl(nativeDropdown, page)
+					normalizeNewControl(nativeDropdown)
 
 					local function convertToActiveList(newValue)
 						local active = {}
@@ -15113,7 +15160,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSlider, page)
+					normalizeNewControl(nativeSlider)
 					return {
 						Set = function(value)
 							nativeSlider:Set(tonumber(value) or defaultValue)
@@ -15134,7 +15181,7 @@ return Library
 							ui.Modal(modalData, modalTitle, callback)
 						end,
 					})
-					return normalizeNewControl(nativeButton, page)
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.AddAmuletModal = function(name, amuletKey, options)
@@ -15144,7 +15191,7 @@ return Library
 							ui.AmuletModal(name, amuletKey, options)
 						end,
 					})
-					return normalizeNewControl(nativeButton, page)
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.AddBeeModal = function(buttonText, configKey, value)
@@ -15157,7 +15204,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton, page)
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.Toggle = function()
@@ -74872,7 +74919,7 @@ ScreenGui.Destroying:Connect(function()
 		pcall(function() activeLibrary:Unload() end)
 	end
 	local activeHolder = _G.__aeroNeverloseHolder
-	if activeHolder and activeHolder.Parent then
+	if typeof(activeHolder) == "Instance" and activeHolder.Parent then
 		pcall(function() activeHolder:Destroy() end)
 	end
 	_G.__aeroNeverloseLibrary = nil
@@ -74897,11 +74944,13 @@ ScreenGui.Destroying:Connect(function()
 	end
 
 	for _, uiPart in pairs(uiParts) do
-		uiPart:Destroy()
+		if typeof(uiPart) == "Instance" then
+			pcall(function() uiPart:Destroy() end)
+		end
 	end
 
-	if state.platform then
-		state.platform:Destroy()
+	if state.platform and typeof(state.platform) == "Instance" then
+		pcall(function() state.platform:Destroy() end)
 	end
 
 	monsterSpawners = nil
