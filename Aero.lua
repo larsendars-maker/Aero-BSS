@@ -203,33 +203,23 @@ do
 	compat.httpRequest = rawHttpReq
 
 	compat.httpGet = function(url)
-		local lastError = nil
 		local ok1, res1 = pcall(function()
-			return game:HttpGet(url)
+			return compat.httpGet(url)
 		end)
-		if ok1 and type(res1) == "string" and res1 ~= "" then return res1 end
-		if not ok1 then lastError = tostring(res1) end
+		if ok1 and type(res1) == "string" then return res1 end
 
 		local ok2, res2 = pcall(function()
 			return game:HttpGetAsync(url)
 		end)
-		if ok2 and type(res2) == "string" and res2 ~= "" then return res2 end
-		if not ok2 then lastError = tostring(res2) end
+		if ok2 and type(res2) == "string" then return res2 end
 
 		if type(rawHttpReq) == "function" then
 			local ok3, res3 = pcall(rawHttpReq, { Url = url, Method = "GET" })
-			if ok3 then
-				if type(res3) == "string" and res3 ~= "" then return res3 end
-				if type(res3) == "table" and type(res3.Body) == "string" and res3.Body ~= "" then
-					local status = tonumber(res3.StatusCode or res3.Status)
-					if res3.Success ~= false and (not status or status < 400) then return res3.Body end
-					lastError = "HTTP " .. tostring(status or "request failed")
-				end
-			else
-				lastError = tostring(res3)
+			if ok3 and type(res3) == "table" and type(res3.Body) == "string" then
+				return res3.Body
 			end
 		end
-		error("HTTP GET failed for " .. tostring(url) .. (lastError and (": " .. lastError) or ""))
+		error("HTTP GET failed for " .. tostring(url))
 	end
 
 	compat.loadstring = function(code, chunkName)
@@ -1822,9 +1812,7 @@ end
 gameApi.Setup = function(api)
 	api.Events = ReplicatedStorage:WaitForChild("Events", 10)
 	api.Badges = safeRequire(ReplicatedStorage:FindFirstChild("Badges"))
-	local itemPackagesModule = ReplicatedStorage:FindFirstChild("ItemPackages")
-	api.ItemPackages = safeRequire(itemPackagesModule)
-	api.AccessoryPackage = safeRequire(itemPackagesModule and itemPackagesModule:FindFirstChild("Accessory"))
+	api.ItemPackages = safeRequire(ReplicatedStorage:FindFirstChild("ItemPackages"))
 	api.ClientStatCache = safeRequire(ReplicatedStorage:FindFirstChild("ClientStatCache"))
 	local shopTools = ReplicatedStorage:FindFirstChild("ShopTools")
 	api.CyclingShopTools = safeRequire(shopTools and shopTools:FindFirstChild("CyclingShopTools"))
@@ -2274,8 +2262,6 @@ if _G[_guiKey] then
 end
 
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "Aero_LegacyBackend"
-ScreenGui.Enabled = false
 local mobileToggleButton, controls, currentField, position, currentFieldName, vector, availableFields, setField, getFieldAt, isPathClear
 local randomFieldPosition, updateAvailableFields, tracked, watchBalloons, watchClouds, watchDupedTokens, watchStations, watchAlerts, watchFlames, watchFlowers
 local watchBlooms, watchNpcBees, watchRbcMobs, findMeteor
@@ -2286,7 +2272,6 @@ do
 	if not pcall(function() ScreenGui.Parent = guiParent end) then
 		ScreenGui.Parent = localPlayer:WaitForChild("PlayerGui")
 	end
-	ScreenGui.Enabled = false
 	_G[_guiKey] = ScreenGui
 	local visible = true
 	local fieldClones = {}
@@ -3237,12 +3222,6 @@ do
 				TextLabel3.Size = UDim2.new(0, textSize.X, 0, 15)
 				TextLabel3.Parent = ScrollingFrame
 				table.insert(consoleLabels, TextLabel3)
-				logger.nativeBuffer = logger.nativeBuffer or {}
-				table.insert(logger.nativeBuffer, { Text = text, Level = level, Color = textColor3 })
-				while #logger.nativeBuffer > 100 do table.remove(logger.nativeBuffer, 1) end
-				if logger.nativeLogSink then
-					pcall(logger.nativeLogSink, text, level, textColor3)
-				end
 
 				if not state.disconnect and not (not cfg.webhook.dashboard or cfg.webhook.key == "") then
 					local insert = table.insert
@@ -4712,7 +4691,6 @@ do
 						modalConstraint.Parent = Frame12
 					end
 					Frame12.Parent = _G.__aeroNeverloseHolder or ScreenGui
-					if _G.__aeroStyleNeverloseOverlay then _G.__aeroStyleNeverloseOverlay(Frame12) end
 					if _G.__aeroRaiseOverlay then _G.__aeroRaiseOverlay(Frame12) end
 					local UICorner8 = Instance.new("UICorner")
 					UICorner8.Name = "UICorner"
@@ -5141,7 +5119,6 @@ do
 		search.Title.Text = text
 		local textBox = search.TextBox
 		clone.Parent = _G.__aeroNeverloseHolder or ScreenGui
-		if _G.__aeroStyleNeverloseOverlay then _G.__aeroStyleNeverloseOverlay(clone) end
 		if _G.__aeroRaiseOverlay then _G.__aeroRaiseOverlay(clone) end
 
 		close.MouseButton1Click:Connect(function()
@@ -6085,7 +6062,6 @@ do
 		local clone = uiParts.modal:Clone()
 		clone.ZIndex = 10
 		clone.Parent = _G.__aeroNeverloseHolder or ScreenGui
-		if _G.__aeroStyleNeverloseOverlay then _G.__aeroStyleNeverloseOverlay(clone) end
 		if _G.__aeroRaiseOverlay then _G.__aeroRaiseOverlay(clone) end
 		local box = clone.Box
 		local close = clone.Close
@@ -6536,8 +6512,8 @@ do
 			body.BackgroundTransparency = 1
 			body.Font = Enum.Font.GothamMedium
 			body.Text = text2
-			body.TextColor3 = Color3.fromRGB(184, 195, 211)
-			body.TextSize = 10
+			body.TextColor3 = Color3.fromRGB(205, 213, 225)
+			body.TextSize = 11
 			body.TextXAlignment = Enum.TextXAlignment.Left
 			body.TextYAlignment = Enum.TextYAlignment.Top
 			body.TextWrapped = true
@@ -6644,26 +6620,7712 @@ do
 	local aeroMenuKeyLabel = nil
 
 	local function initializeNeverloseAdapter()
-		local libraryUrl = "https://raw.githubusercontent.com/ImInsane-1337/neverlose-ui/refs/heads/main/source/library.lua"
-		local httpOk, librarySource = pcall(compat.httpGet, libraryUrl)
-		if not httpOk or type(librarySource) ~= "string" or librarySource == "" then
-			warn("[Aero] Neverlose UI library download failed: " .. tostring(librarySource))
-			return false
-		end
-		librarySource = string.gsub(librarySource, "\r\n", "\n")
-		if not string.find(librarySource, "Library.Window = function(self, Data)", 1, true)
-			or not string.find(librarySource, 'Items["CloseButton"]', 1, true) then
-			warn("[Aero] Downloaded UI source is not the expected Neverlose library.")
+		local librarySource = [====[
+local Library do 
+    local Workspace = game:GetService("Workspace")
+    local UserInputService = game:GetService("UserInputService")
+    local Players = game:GetService("Players")
+    local HttpService = game:GetService("HttpService")
+    local RunService = game:GetService("RunService")
+    local CoreGui = cloneref and cloneref(game:GetService("CoreGui")) or game:GetService("CoreGui")
+    local TweenService = game:GetService("TweenService")
+    local Lighting = game:GetService("Lighting")
+
+    gethui = gethui or function()
+        return CoreGui
+    end
+
+    local LocalPlayer = Players.LocalPlayer
+    local Camera = Workspace.CurrentCamera
+    local Mouse = LocalPlayer:GetMouse()
+
+    local FromRGB = Color3.fromRGB
+    local FromHSV = Color3.fromHSV
+    local FromHex = Color3.fromHex
+
+    local RGBSequence = ColorSequence.new
+    local RGBSequenceKeypoint = ColorSequenceKeypoint.new
+    local NumSequence = NumberSequence.new
+    local NumSequenceKeypoint = NumberSequenceKeypoint.new
+
+    local UDim2New = UDim2.new
+    local UDimNew = UDim.new
+    local UDim2FromOffset = UDim2.fromOffset
+    local Vector2New = Vector2.new
+    local Vector3New = Vector3.new
+
+    local MathClamp = math.clamp
+    local MathFloor = math.floor
+    local MathAbs = math.abs
+    local MathSin = math.sin
+
+    local TableInsert = table.insert
+    local TableFind = table.find
+    local TableRemove = table.remove
+    local TableConcat = table.concat
+    local TableClone = table.clone
+    local TableUnpack = table.unpack
+
+    local StringFormat = string.format
+    local StringFind = string.find
+    local StringGSub = string.gsub
+    local StringLower = string.lower
+    local StringLen = string.len
+
+    local InstanceNew = Instance.new
+
+    local RectNew = Rect.new
+
+    local IsMobile = UserInputService.TouchEnabled or false
+
+    Library = {
+        Theme =  { },
+        ToClean = { },
+
+        MenuKeybind = tostring(Enum.KeyCode.Insert), 
+
+        Flags = { },
+
+        Tween = {
+            Time = 0.3,
+            Style = Enum.EasingStyle.Quad,
+            Direction = Enum.EasingDirection.Out
+        },
+
+        FadeSpeed = 0.2,
+
+        Folders = {
+            Directory = "lyapossss",
+            Configs = "lyapossss/Configs",
+            Assets = "lyapossss/Assets",
+        },
+
+        -- Ignore below
+        Pages = { },
+        Sections = { },
+
+        Connections = { },
+        Threads = { },
+
+        ThemeMap = { },
+        ThemeItems = { },
+
+        OpenFrames = { },
+
+        SetFlags = { },
+
+        UnnamedConnections = 0,
+        UnnamedFlags = 0,
+
+        Holder = nil,
+        NotifHolder = nil,
+        UnusedHolder = nil,
+
+        Font = nil
+    }
+
+    Library.__index = Library
+    Library.Sections.__index = Library.Sections
+    Library.Pages.__index = Library.Pages
+
+    local Keys = {
+        ["Unknown"]           = "Unknown",
+        ["Backspace"]         = "Back",
+        ["Tab"]               = "Tab",
+        ["Clear"]             = "Clear",
+        ["Return"]            = "Return",
+        ["Pause"]             = "Pause",
+        ["Escape"]            = "Escape",
+        ["Space"]             = "Space",
+        ["QuotedDouble"]      = '"',
+        ["Hash"]              = "#",
+        ["Dollar"]            = "$",
+        ["Percent"]           = "%",
+        ["Ampersand"]         = "&",
+        ["Quote"]             = "'",
+        ["LeftParenthesis"]   = "(",
+        ["RightParenthesis"]  = " )",
+        ["Asterisk"]          = "*",
+        ["Plus"]              = "+",
+        ["Comma"]             = ",",
+        ["Minus"]             = "-",
+        ["Period"]            = ".",
+        ["Slash"]             = "`",
+        ["Three"]             = "3",
+        ["Seven"]             = "7",
+        ["Eight"]             = "8",
+        ["Colon"]             = ":",
+        ["Semicolon"]         = ";",
+        ["LessThan"]          = "<",
+        ["GreaterThan"]       = ">",
+        ["Question"]          = "?",
+        ["Equals"]            = "=",
+        ["At"]                = "@",
+        ["LeftBracket"]       = "LeftBracket",
+        ["RightBracket"]      = "RightBracked",
+        ["BackSlash"]         = "BackSlash",
+        ["Caret"]             = "^",
+        ["Underscore"]        = "_",
+        ["Backquote"]         = "`",
+        ["LeftCurly"]         = "{",
+        ["Pipe"]              = "|",
+        ["RightCurly"]        = "}",
+        ["Tilde"]             = "~",
+        ["Delete"]            = "Delete",
+        ["End"]               = "End",
+        ["KeypadZero"]        = "Keypad0",
+        ["KeypadOne"]         = "Keypad1",
+        ["KeypadTwo"]         = "Keypad2",
+        ["KeypadThree"]       = "Keypad3",
+        ["KeypadFour"]        = "Keypad4",
+        ["KeypadFive"]        = "Keypad5",
+        ["KeypadSix"]         = "Keypad6",
+        ["KeypadSeven"]       = "Keypad7",
+        ["KeypadEight"]       = "Keypad8",
+        ["KeypadNine"]        = "Keypad9",
+        ["KeypadPeriod"]      = "KeypadP",
+        ["KeypadDivide"]      = "KeypadD",
+        ["KeypadMultiply"]    = "KeypadM",
+        ["KeypadMinus"]       = "KeypadM",
+        ["KeypadPlus"]        = "KeypadP",
+        ["KeypadEnter"]       = "KeypadE",
+        ["KeypadEquals"]      = "KeypadE",
+        ["Insert"]            = "Insert",
+        ["Home"]              = "Home",
+        ["PageUp"]            = "PageUp",
+        ["PageDown"]          = "PageDown",
+        ["RightShift"]        = "RightShift",
+        ["LeftShift"]         = "LeftShift",
+        ["RightControl"]      = "RightControl",
+        ["LeftControl"]       = "LeftControl",
+        ["LeftAlt"]           = "LeftAlt",
+        ["RightAlt"]          = "RightAlt"
+    }
+
+    local Themes = {
+        ["Preset"] = {
+            ["AccentGradient"] = FromRGB(0, 195, 255),   -- Slightly deeper blue accent
+            ["Background 2"] = FromRGB(10, 10, 12),      -- Very dark gray
+            ["Background"] = FromRGB(12, 12, 14),        -- Main near-black background
+            ["Text"] = FromRGB(235, 235, 235),           -- Slightly dimmed light text
+            ["Outline"] = FromRGB(25, 25, 28),           -- Subtle outline, almost invisible
+            ["Section Top"] = FromRGB(28, 27, 31),       -- Dark section header
+            ["Section Background"] = FromRGB(10, 10, 12),-- Deep black section background
+            ["Section Background 2"] = FromRGB(14, 14, 16),-- Alternate section, minimal difference
+            ["Accent"] = FromRGB(0, 116, 224),           -- Darker blue accent for consistency
+            ["Element"] = FromRGB(16, 16, 18)            -- Deep gray for UI elements
+        }
+    }
+
+    Library.Theme = TableClone(Themes["Preset"])
+
+    -- Folders
+    for Index, Value in Library.Folders do 
+        if not isfolder(Value) then
+            makefolder(Value)
+        end
+    end
+
+    -- Tweening
+    local Tween = { } do
+        Tween.__index = Tween
+
+        Tween.Create = function(self, Item, Info, Goal, IsRawItem)
+            Item = IsRawItem and Item or Item.Instance
+            Info = Info or TweenInfo.new(Library.Tween.Time, Library.Tween.Style, Library.Tween.Direction)
+
+            local NewTween = {
+                Tween = TweenService:Create(Item, Info, Goal),
+                Info = Info,
+                Goal = Goal,
+                Item = Item
+            }
+
+            NewTween.Tween:Play()
+
+            setmetatable(NewTween, Tween)
+
+            return NewTween
+        end
+
+        Tween.GetProperty = function(self, Item)
+            Item = Item or self.Item 
+
+            if Item:IsA("Frame") then
+                return { "BackgroundTransparency" }
+            elseif Item:IsA("TextLabel") or Item:IsA("TextButton") then
+                return { "TextTransparency", "BackgroundTransparency" }
+            elseif Item:IsA("ImageLabel") or Item:IsA("ImageButton") then
+                return { "BackgroundTransparency", "ImageTransparency" }
+            elseif Item:IsA("ScrollingFrame") then
+                return { "BackgroundTransparency", "ScrollBarImageTransparency" }
+            elseif Item:IsA("TextBox") then
+                return { "TextTransparency", "BackgroundTransparency" }
+            elseif Item:IsA("UIStroke") then 
+                return { "Transparency" }
+            end
+        end
+
+        Tween.FadeItem = function(self, Item, Property, Visibility, Speed)
+            local Item = Item or self.Item 
+
+            local OldTransparency = Item[Property]
+            Item[Property] = Visibility and 1 or OldTransparency
+
+            local NewTween = Tween:Create(Item, TweenInfo.new(Speed or Library.Tween.Time, Library.Tween.Style, Library.Tween.Direction), {
+                [Property] = Visibility and OldTransparency or 1
+            }, true)
+
+            Library:Connect(NewTween.Tween.Completed, function()
+                if not Visibility then 
+                    task.wait()
+                    Item[Property] = OldTransparency
+                end
+            end)
+
+            return NewTween
+        end
+
+        Tween.Get = function(self)
+            if not self.Tween then 
+                return
+            end
+
+            return self.Tween, self.Info, self.Goal
+        end
+
+        Tween.Pause = function(self)
+            if not self.Tween then 
+                return
+            end
+
+            self.Tween:Pause()
+        end
+
+        Tween.Play = function(self)
+            if not self.Tween then 
+                return
+            end
+
+            self.Tween:Play()
+        end
+
+        Tween.Clean = function(self)
+            if not self.Tween then 
+                return
+            end
+
+            Tween:Pause()
+            self = nil
+        end
+    end
+
+    -- Instances
+    local Instances = { } do
+        Instances.__index = Instances
+
+        Instances.Create = function(self, Class, Properties)
+            local NewItem = {
+                Instance = InstanceNew(Class),
+                Properties = Properties,
+                Class = Class
+            }
+
+            setmetatable(NewItem, Instances)
+
+            for Property, Value in NewItem.Properties do
+                NewItem.Instance[Property] = Value
+            end
+
+            return NewItem
+        end
+
+        Instances.FadeItem = function(self, Visibility, Speed)
+            local Item = self.Instance
+
+            if Visibility == true then 
+                Item.Visible = true
+            end
+
+            local Descendants = Item:GetDescendants()
+            TableInsert(Descendants, Item)
+
+            local NewTween
+
+            for Index, Value in Descendants do 
+                local TransparencyProperty = Tween:GetProperty(Value)
+
+                if not TransparencyProperty then 
+                    continue
+                end
+
+                if type(TransparencyProperty) == "table" then 
+                    for _, Property in TransparencyProperty do 
+                        NewTween = Tween:FadeItem(Value, Property, not Visibility, Speed)
+                    end
+                else
+                    NewTween = Tween:FadeItem(Value, TransparencyProperty, not Visibility, Speed)
+                end
+            end
+        end
+
+        Instances.AddToTheme = function(self, Properties)
+            if not self.Instance then 
+                return
+            end
+
+            Library:AddToTheme(self, Properties)
+        end
+
+        Instances.ChangeItemTheme = function(self, Properties)
+            if not self.Instance then 
+                return
+            end
+
+            Library:ChangeItemTheme(self, Properties)
+        end
+
+        Instances.Connect = function(self, Event, Callback, Name)
+            if not self.Instance then 
+                return
+            end
+
+            if not self.Instance[Event] then 
+                return
+            end
+
+            if IsMobile then
+                if Event == "MouseButton1Down" or Event == "MouseButton1Click" then 
+                    Event = "TouchTap"
+                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then 
+                    Event = "TouchLongPress"
+                end
+            end
+
+            return Library:Connect(self.Instance[Event], Callback, Name)
+        end
+
+        Instances.Tween = function(self, Info, Goal)
+            if not self.Instance then 
+                return
+            end
+
+            return Tween:Create(self, Info, Goal)
+        end
+
+        Instances.Disconnect = function(self, Name)
+            if not self.Instance then 
+                return
+            end
+
+            return Library:Disconnect(Name)
+        end
+
+        Instances.Clean = function(self)
+            if not self.Instance then 
+                return
+            end
+
+            self.Instance:Destroy()
+            self = nil
+        end
+
+        Instances.MakeDraggable = function(self)
+            if not self.Instance then 
+                return
+            end
+        
+            local Gui = self.Instance
+            local Dragging = false 
+            local DragStart
+            local StartPosition 
+        
+            local Set = function(Input)
+                local DragDelta = Input.Position - DragStart
+                local NewX = StartPosition.X.Offset + DragDelta.X
+                local NewY = StartPosition.Y.Offset + DragDelta.Y
+                self:Tween(TweenInfo.new(0.05, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2New(StartPosition.X.Scale, NewX, StartPosition.Y.Scale, NewY)
+                })
+            end
+        
+            local InputChanged
+        
+            self:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    Dragging = true
+                    DragStart = Input.Position
+                    StartPosition = Gui.Position
+        
+                    if InputChanged then 
+                        return
+                    end
+        
+                    InputChanged = Input.Changed:Connect(function()
+                        if Input.UserInputState == Enum.UserInputState.End then
+                            Dragging = false
+                            if InputChanged then
+                                InputChanged:Disconnect()
+                                InputChanged = nil
+                            end
+                        end
+                    end)
+                end
+            end)
+        
+            Library:Connect(UserInputService.InputChanged, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+                    if Dragging then
+                        Set(Input)
+                    end
+                end
+            end)
+        
+            return Dragging
+        end
+
+        Instances.MakeResizeable = function(self, Minimum, Maximum, Window)
+            if not self.Instance then 
+                return
+            end
+
+            local Gui = self.Instance
+
+            local Resizing = false 
+            local CurrentSide = nil
+
+            local StartMouse = nil 
+            local StartPosition = nil 
+            local StartSize = nil
+            
+            local EdgeThickness = 2
+
+            local MakeEdge = function(Name, Position, Size)
+                local Button = Instances:Create("TextButton", {
+                    Name = "\0",
+                    Size = Size,
+                    Position = Position,
+                    BackgroundColor3 = FromRGB(166, 147, 243),
+                    BackgroundTransparency = 1,
+                    Text = "",
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Parent = Gui,
+                    ZIndex = 99999,
+                })  Button:AddToTheme({BackgroundColor3 = "Accent"})
+
+                return Button
+            end
+
+            local Edges = {
+                {Button = MakeEdge(
+                    "Left", 
+                    UDim2New(0, 0, 0, 0), 
+                    UDim2New(0, EdgeThickness, 1, 0)), 
+                    Side = "L"
+                },
+
+                {Button = MakeEdge(
+                    "Right", 
+                    UDim2New(1, -EdgeThickness, 0, 0), 
+                    UDim2New(0, EdgeThickness, 1, 0)), 
+                    Side = "R"
+                },
+
+                {Button = MakeEdge(
+                    "Top", UDim2New(0, 0, 0, 0), 
+                    UDim2New(1, 0, 0, EdgeThickness)), 
+                    Side = "T"
+                },
+
+                {Button = MakeEdge(
+                    "Bottom", 
+                    UDim2New(0, 0, 1, -EdgeThickness), 
+                    UDim2New(1, 0, 0, EdgeThickness)), 
+                    Side = "B"
+                },
+            }
+
+            local BeginResizing = function(Side)
+                Resizing = true 
+                CurrentSide = Side 
+
+                StartMouse = UserInputService:GetMouseLocation()
+
+                -- store offsets, not absolute screen pos
+                StartPosition = Vector2New(Gui.Position.X.Offset, Gui.Position.Y.Offset)
+                StartSize = Vector2New(Gui.Size.X.Offset, Gui.Size.Y.Offset)
+                
+                for Index, Value in Edges do 
+                    Value.Button:Tween(nil, {BackgroundTransparency = (Value.Side == Side) and 0 or 1})
+                end
+            end
+
+            local EndResizing = function()
+                Resizing = false 
+                CurrentSide = nil
+
+                for Index, Value in Edges do 
+                    Value.Button.Instance.BackgroundTransparency = 1
+                end
+            end
+
+            for Index, Value in Edges do 
+                Value.Button:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        BeginResizing(Value.Side)
+                    end
+                end)
+            end
+
+            Library:Connect(UserInputService.InputEnded, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    if Resizing then
+                        EndResizing()
+                    end
+                end
+            end)
+
+            Library:Connect(RunService.RenderStepped, function()
+                if not Resizing or not CurrentSide then 
+                    return 
+                end
+
+                local MouseLocation = UserInputService:GetMouseLocation()
+                local dx = MouseLocation.X - StartMouse.X
+                local dy = MouseLocation.Y - StartMouse.Y
+            
+                local x, y = StartPosition.X, StartPosition.Y
+                local w, h = StartSize.X, StartSize.Y
+
+                if CurrentSide == "L" then
+                    x = StartPosition.X + dx
+                    w = StartSize.X - dx
+
+                    if Window then
+                        Window.Left.Y = h
+                    end
+                elseif CurrentSide == "R" then
+                    w = StartSize.X + dx
+
+                    if Window then
+                        Window.Right.Y = h
+                    end
+                elseif CurrentSide == "T" then
+                    y = StartPosition.Y + dy
+                    h = StartSize.Y - dy
+
+                    if Window then
+                        Window.Top.X = w
+                    end
+                elseif CurrentSide == "B" then
+                    h = StartSize.Y + dy
+
+                    if Window then
+                        Window.Bottom.X = w
+                    end
+                end
+            
+                if w < Minimum.X then
+                    if CurrentSide == "L" then
+                        x = x - (Minimum.X - w)
+                    end
+                    w = Minimum.X
+                end
+                if h < Minimum.Y then
+                    if CurrentSide == "T" then
+                        y = y - (Minimum.Y - h)
+                    end
+                    h = Minimum.Y
+                end
+            
+                self:Tween(TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2FromOffset(x, y)})
+                self:Tween(TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2FromOffset(w, h)})
+            end)
+        end
+
+        Instances.OnHover = function(self, Function)
+            if not self.Instance then 
+                return
+            end
+            
+            return Library:Connect(self.Instance.MouseEnter, Function)
+        end
+
+        Instances.OnHoverLeave = function(self, Function)
+            if not self.Instance then 
+                return
+            end
+            
+            return Library:Connect(self.Instance.MouseLeave, Function)
+        end
+    end
+
+    -- Custom font
+    local CustomFont = { } do
+        function CustomFont:New(Name, Weight, Style, Data)
+            if not isfile(Data.Id) then 
+                writefile(Data.Id, game:HttpGet(Data.Url))
+            end
+
+            local Data = {
+                name = Name,
+                faces = {
+                    {
+                        name = Name,
+                        weight = Weight,
+                        style = Style,
+                        assetId = getcustomasset(Data.Id)
+                    }
+                }
+            }
+
+            writefile(`{Library.Folders.Assets}/{Name}.font`, HttpService:JSONEncode(Data))
+            return getcustomasset(`{Library.Folders.Assets}/{Name}.font`)
+        end
+
+        local SemiBold = Font.new("rbxassetid://12187365364", Enum.FontWeight.SemiBold, Enum.FontStyle.Normal)
+
+        local Regular = Font.new("rbxassetid://12187365364", Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+
+        local Light = Font.new("rbxassetid://12187365364", Enum.FontWeight.Light, Enum.FontStyle.Normal)
+
+        Library.Fonts = {
+            ["SemiBold"] = SemiBold,
+            ["Regular"] = Regular,
+            ["Light"] = Light
+        }
+
+        Library.Font = SemiBold
+    end
+
+    Library.Holder = Instances:Create("ScreenGui", {
+        Parent = gethui(),
+        Name = "\0",
+        ZIndexBehavior = Enum.ZIndexBehavior.Global,
+        DisplayOrder = 2,
+        ResetOnSpawn = false
+    })
+
+    Library.UnusedHolder = Instances:Create("ScreenGui", {
+        Parent = gethui(),
+        Name = "\0",
+        ZIndexBehavior = Enum.ZIndexBehavior.Global,
+        Enabled = false,
+        ResetOnSpawn = false
+    })
+
+    Library.NotifHolder  = Instances:Create("Frame", {
+        Parent = Library.Holder.Instance,
+        Name = "\0",
+        BackgroundTransparency = 1,
+        Size = UDim2New(0, 0, 1, 0),
+        BorderColor3 = FromRGB(0, 0, 0),
+        BorderSizePixel = 0,
+        AutomaticSize = Enum.AutomaticSize.X,
+        BackgroundColor3 = FromRGB(255, 255, 255)
+    })
+    
+    Instances:Create("UIListLayout", {
+        Parent = Library.NotifHolder.Instance,
+        Name = "\0",
+        Padding = UDimNew(0, 12),
+        SortOrder = Enum.SortOrder.LayoutOrder
+    })
+    
+    Instances:Create("UIPadding", {
+        Parent = Library.NotifHolder.Instance,
+        Name = "\0",
+        PaddingTop = UDimNew(0, 12),
+        PaddingBottom = UDimNew(0, 12),
+        PaddingRight = UDimNew(0, 12),
+        PaddingLeft = UDimNew(0, 12)
+    })    
+
+    Library.Unload = function(self)
+        for Index, Value in self.Connections do 
+            Value.Connection:Disconnect()
+        end
+
+        for Index, Value in self.Threads do 
+            coroutine.close(Value)
+        end
+
+        if self.Holder then 
+            self.Holder:Clean()
+        end
+
+        if self.UnusedHolder then 
+            self.UnusedHolder:Clean()
+        end
+
+        if self.WatermarkFrame then
+            self.WatermarkFrame.Instance:Destroy()
+            self.WatermarkFrame = nil
+        end
+
+        for _, Object in pairs(self.ToClean) do
+            if Object and Object.Parent then
+                Object:Destroy()
+            end
+        end
+
+        Library = nil 
+        getgenv().Library = nil
+    end
+
+    Library.GetImage = function(self, Image)
+        local ImageData = self.Images[Image]
+
+        if not ImageData then 
+            return
+        end
+
+        return getcustomasset(self.Folders.Assets .. "/" .. ImageData[1])
+    end
+
+    Library.Round = function(self, Number, Float)
+        local Multiplier = 1 / (Float or 1)
+        return MathFloor(Number * Multiplier) / Multiplier
+    end
+
+    Library.Thread = function(self, Function)
+        local NewThread = coroutine.create(Function)
+        
+        coroutine.wrap(function()
+            coroutine.resume(NewThread)
+        end)()
+
+        TableInsert(self.Threads, NewThread)
+        return NewThread
+    end
+    
+    Library.SafeCall = function(self, Function, ...)
+        local Arguements = { ... }
+        local Success, Result = pcall(Function, TableUnpack(Arguements))
+
+        if not Success then
+            warn(Result)
+            return false
+        end
+
+        return Success
+    end
+
+    Library.Connect = function(self, Event, Callback, Name)
+        Name = Name or StringFormat("connection_number_%s_%s", self.UnnamedConnections + 1, HttpService:GenerateGUID(false))
+
+        local NewConnection = {
+            Event = Event,
+            Callback = Callback,
+            Name = Name,
+            Connection = nil
+        }
+
+        Library:Thread(function()
+            NewConnection.Connection = Event:Connect(Callback)
+        end)
+
+        TableInsert(self.Connections, NewConnection)
+        return NewConnection
+    end
+
+    Library.Disconnect = function(self, Name)
+        for _, Connection in self.Connections do 
+            if Connection.Name == Name then
+                Connection.Connection:Disconnect()
+                break
+            end
+        end
+    end
+
+    Library.NextFlag = function(self)
+        local FlagNumber = self.UnnamedFlags + 1
+        return StringFormat("flag_number_%s_%s", FlagNumber, HttpService:GenerateGUID(false))
+    end
+
+    Library.AddToTheme = function(self, Item, Properties)
+        Item = Item.Instance or Item 
+
+        local ThemeData = {
+            Item = Item,
+            Properties = Properties,
+        }
+
+        for Property, Value in ThemeData.Properties do
+            if type(Value) == "string" then
+                Item[Property] = self.Theme[Value]
+            else
+                Item[Property] = Value()
+            end
+        end
+
+        TableInsert(self.ThemeItems, ThemeData)
+        self.ThemeMap[Item] = ThemeData
+    end
+
+    Library.ToRich = function(self, Text, Color)
+        return `<font color="rgb({MathFloor(Color.R * 255)}, {MathFloor(Color.G * 255)}, {MathFloor(Color.B * 255)})">{Text}</font>`
+    end
+
+    Library.GetConfig = function(self)
+        local Config = { } 
+
+        local Success, Result = Library:SafeCall(function()
+            for Index, Value in Library.Flags do 
+                if type(Value) == "table" and Value.Key then
+                    Config[Index] = {Key = tostring(Value.Key), Mode = Value.Mode}
+                elseif type(Value) == "table" and Value.Color then
+                    Config[Index] = {Color = "#" .. Value.HexValue, Alpha = Value.Alpha}
+                else
+                    Config[Index] = Value
+                end
+            end
+        end)
+
+        return HttpService:JSONEncode(Config)
+    end
+
+    Library.LoadConfig = function(self, Config)
+        local Decoded = HttpService:JSONDecode(Config)
+
+        local Success, Result = Library:SafeCall(function()
+            for Index, Value in Decoded do 
+                local SetFunction = Library.SetFlags[Index]
+
+                if not SetFunction then
+                    continue
+                end
+
+                if type(Value) == "table" and Value.Key then 
+                    SetFunction(Value)
+                elseif type(Value) == "table" and Value.Color then
+                    SetFunction(Value.Color, Value.Alpha)
+                else
+                    SetFunction(Value)
+                end
+            end
+        end)
+
+        return Success, Result
+    end
+
+    Library.DeleteConfig = function(self, Config)
+        if isfile(Library.Folders.Configs .. "/" .. Config) then 
+            delfile(Library.Folders.Configs .. "/" .. Config)
+        end
+    end
+
+    Library.RefreshConfigsList = function(self, Element)
+        if not Element or not Element.Refresh then 
+            return 
+        end
+
+        local List = { }
+
+        if isfolder(Library.Folders.Configs) then
+            for Index, FilePath in listfiles(Library.Folders.Configs) do
+                local FileName = FilePath:match("[^/^\\]+$")
+                if FileName then
+                    TableInsert(List, FileName)
+                end
+            end
+        end
+
+        Element:Refresh(List)
+    end
+
+    Library.ChangeItemTheme = function(self, Item, Properties)
+        Item = Item.Instance or Item
+
+        if not self.ThemeMap[Item] then 
+            return
+        end
+
+        self.ThemeMap[Item].Properties = Properties
+        self.ThemeMap[Item] = self.ThemeMap[Item]
+    end
+
+    Library.ChangeTheme = function(self, Theme, Color)
+        self.Theme[Theme] = Color
+
+        for _, Item in self.ThemeItems do
+            for Property, Value in Item.Properties do
+                if type(Value) == "string" and Value == Theme then
+                    Item.Item[Property] = Color
+                elseif type(Value) == "function" then
+                    Item.Item[Property] = Value()
+                end
+            end
+        end
+    end
+
+    Library.IsMouseOverFrame = function(self, Frame)
+        Frame = Frame.Instance
+
+        local MousePosition = Vector2New(Mouse.X, Mouse.Y)
+
+        return MousePosition.X >= Frame.AbsolutePosition.X and MousePosition.X <= Frame.AbsolutePosition.X + Frame.AbsoluteSize.X 
+        and MousePosition.Y >= Frame.AbsolutePosition.Y and MousePosition.Y <= Frame.AbsolutePosition.Y + Frame.AbsoluteSize.Y
+    end
+
+    Library.Lerp = function(self, Start, Finish, Time)
+        return Start + (Finish - Start) * Time
+    end
+
+    Library.CompareVectors = function(self, PointA, PointB)
+        return (PointA.X < PointB.X) or (PointA.Y < PointB.Y)
+    end
+
+    Library.IsClipped = function(self, Object, Column)
+        local Parent = Column
+        
+        local BoundryTop = Parent.AbsolutePosition
+        local BoundryBottom = BoundryTop + Parent.AbsoluteSize
+
+        local Top = Object.AbsolutePosition
+        local Bottom = Top + Object.AbsoluteSize 
+
+        return Library:CompareVectors(Top, BoundryTop) or Library:CompareVectors(BoundryBottom, Bottom)
+    end
+
+    Library.GetCalculatedRayPosition = function(self, Position, Normal, Origin, Direction)
+        local N = Normal
+        local D = Direction
+        local V = Origin - Position
+
+        local Number = (N.x * V.x) + (N.y * V.y) + (N.z * V.z)
+        local Den = (N.x * D.x) + (N.y * D.y) + (N.z * D.z)
+        local A = -Number / Den
+
+        return Origin + (A * Direction)
+    end
+
+    Library.UpdateText = function(self)
+        for Index, Value in self.UnusedHolder.Instance:GetDescendants() do 
+            if Value:IsA("TextLabel") or Value:IsA("TextButton") or Value:IsA("TextBox") then
+                Value.FontFace = Library.Font
+            end
+        end
+
+        for Index, Value in self.Holder.Instance:GetDescendants() do 
+            if Value:IsA("TextLabel") or Value:IsA("TextButton") or Value:IsA("TextBox") then
+                Value.FontFace = Library.Font
+            end
+        end
+    end
+
+    Library.MakeBlurred = function(self, Item, Window)
+        Item = Item.Instance
+        local BlurItem = Item
+
+        local Part = Instances:Create("Part", {
+            Material = Enum.Material.Glass,
+            Transparency = 1,
+            Reflectance = 1,
+            CastShadow = false,
+            Anchored = true,
+            CanCollide = false,
+            CanQuery = false,
+            CollisionGroup = " ",
+            Size = Vector3New(1, 1, 1) * 0.01,
+            Color = FromRGB(0,0,0),
+            Parent = Camera
+        })
+        -- Добавляем в список на удаление
+        table.insert(self.ToClean, Part.Instance)
+            
+        local BlockMesh = Instances:Create("BlockMesh", {Parent = Part.Instance})
+
+        local DepthOfField = Instances:Create("DepthOfFieldEffect", {
+            Parent = Lighting,
+            Enabled = true,
+            FarIntensity = 0,
+            FocusDistance = 0,
+            InFocusRadius = 1000,
+            NearIntensity = 1,
+            Name = ""
+        })
+        -- Добавляем в список на удаление
+        table.insert(self.ToClean, DepthOfField.Instance)
+
+        Library:Connect(RunService.RenderStepped, function()
+            if Window.IsOpen then
+                if Item.Visible then
+                    DepthOfField:Tween(nil, {NearIntensity = 1})
+
+                    Part:Tween(nil, {Transparency = 0.97})
+                    Part:Tween(nil, {Size = Vector3New(1, 1, 1) * 0.01})
+
+                    local Corner0 = BlurItem.AbsolutePosition;
+                    local Corner1 = Corner0 + BlurItem.AbsoluteSize;
+                        
+                    local Ray0 = Camera.ScreenPointToRay(Camera, Corner0.X, Corner0.Y, 1);
+                    local Ray1 = Camera.ScreenPointToRay(Camera, Corner1.X, Corner1.Y, 1);
+
+                    local Origin = Camera.CFrame.Position + Camera.CFrame.LookVector * (0.05 - Camera.NearPlaneZ);
+
+                    local Normal = Camera.CFrame.LookVector;
+
+                    local Position0 = Library:GetCalculatedRayPosition(Origin, Normal, Ray0.Origin, Ray0.Direction)
+                    local Position1 = Library:GetCalculatedRayPosition(Origin, Normal, Ray1.Origin, Ray1.Direction)
+
+                    Position0 = Camera.CFrame:PointToObjectSpace(Position0)
+                    Position1 = Camera.CFrame:PointToObjectSpace(Position1)
+
+                    local Size = Position1 - Position0
+                    local Center = (Position0 + Position1) / 2
+
+                    BlockMesh.Instance.Offset = Center
+                    BlockMesh.Instance.Scale  = Size / 0.0101
+
+                    Part.Instance.CFrame = Camera.CFrame
+                else
+                    DepthOfField:Tween(nil, {NearIntensity = 0})
+                    BlockMesh.Instance.Offset = Vector3New(0, 0, 0)
+                    BlockMesh.Instance.Scale  = Vector3New(0, 0, 0)
+                end
+            else
+                DepthOfField:Tween(nil, {NearIntensity = 0})
+                BlockMesh.Instance.Offset = Vector3New(0, 0, 0)
+                BlockMesh.Instance.Scale  = Vector3New(0, 0, 0)
+            end
+        end)
+    end
+
+    Library.EscapePattern = function(self, String)
+        local ShouldEscape = false 
+
+        if string.match(String, "[%(%)%.%%%+%-%*%?%[%]%^%$]") then
+            ShouldEscape = true
+        end
+
+        if ShouldEscape then
+            return StringGSub(String, "[%(%)%.%%%+%-%*%?%[%]%^%$]", "%%%1")
+        end
+
+        return String
+    end
+
+    do 
+        Library.CreateColorpicker = function(self, Data)
+            local Colorpicker = {
+                Flag = Data.Flag,
+
+                Hue = 0,
+                Saturation = 0,
+                Value = 0,
+
+                Alpha = 0,
+
+                Color = FromRGB(0, 0, 0),
+                HexValue = "#000000",
+
+                SavedColors = { },
+
+                IsOpen = false 
+            }
+
+            local Items = { } do
+                Items["ColorpickerButton"] = Instances:Create("TextButton", {
+                    Parent = Data.Parent.Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(0, 100, 0, 20),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                if not Data.Parent2.Instance:FindFirstChild("nig") then
+                    Items["PaletteIcon"] = Instances:Create("ImageLabel", {
+                        Parent = Data.Parent2.Instance,
+                        ImageColor3 = FromRGB(141, 141, 150),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Size = UDim2New(0, 16, 0, 16),
+                        AnchorPoint = Vector2New(0.5, 1),
+                        Image = "rbxassetid://92464809279921",
+                        Name = "nig",
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(1, -16, 1, -6),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })                
+
+                    Items["PaletteIcon"]:OnHover(function()
+                        Items["PaletteIcon"]:Tween(nil, {ImageColor3 = Library.Theme.Accent})
+                    end)
+                    
+                    Items["PaletteIcon"]:OnHoverLeave(function()
+                        Items["PaletteIcon"]:Tween(nil, {ImageColor3 = FromRGB(141, 141, 150)})
+                    end)
+                end
+                
+                Items["Color"] = Instances:Create("Frame", {
+                    Parent = Items["ColorpickerButton"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0, 15, 0, 15),
+                    Position = UDim2New(0, 0, 0, 2),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(124, 163, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Color"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["ColorpickerButton"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "#7842ff",
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 25, 0, 2),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["ColorpickerWindow"] = Instances:Create("TextButton", {
+                    Parent = Library.UnusedHolder.Instance,
+                    AutoButtonColor = false,
+                    Text = "",
+                    Name = "\0",
+                    Visible = false,
+                    Position = UDim2New(0.01075268816202879, 0, 0.0336427167057991, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 235, 0, 270),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 25)
+                })  Items["ColorpickerWindow"]:AddToTheme({BackgroundColor3 = "Background"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 6)
+                })
+                
+                Items["Palette"] = Instances:Create("TextButton", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    Position = UDim2New(0, 15, 0, 10),
+                    Size = UDim2New(1, -31, 1, -159),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(124, 163, 255)
+                })
+                
+                Items["Saturation"] = Instances:Create("Frame", {
+                    Parent = Items["Palette"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 1, 1, 0),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Saturation"].Instance,
+                    Name = "\0",
+                    Transparency = NumSequence{NumSequenceKeypoint(0, 1), NumSequenceKeypoint(1, 0)}
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Saturation"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Value"] = Instances:Create("Frame", {
+                    Parent = Items["Palette"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 1, 1, 1),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(0, 0, 0)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Value"].Instance,
+                    Name = "\0",
+                    Rotation = 90,
+                    Transparency = NumSequence{NumSequenceKeypoint(0, 1), NumSequenceKeypoint(1, 0)}
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Value"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Palette"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["PaletteDragger"] = Instances:Create("Frame", {
+                    Parent = Items["Palette"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 15, 0, 15),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 10, 0, 10),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIStroke", {
+                    Parent = Items["PaletteDragger"].Instance,
+                    Name = "\0",
+                    Color = FromRGB(255, 255, 255),
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["PaletteDragger"].Instance,
+                    Name = "\0"
+                })
+                
+                Items["Hue"] = Instances:Create("TextButton", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 1),
+                    Position = UDim2New(0, 15, 1, -131),
+                    Size = UDim2New(1, -31, 0, 6),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Hue"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Items["HueInline"] = Instances:Create("TextButton", {
+                    Parent = Items["Hue"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    Size = UDim2New(1, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["HueInline"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["HueInline"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 0, 0)), RGBSequenceKeypoint(0.17, FromRGB(255, 255, 0)), RGBSequenceKeypoint(0.33, FromRGB(0, 255, 0)), RGBSequenceKeypoint(0.5, FromRGB(0, 255, 255)), RGBSequenceKeypoint(0.67, FromRGB(0, 0, 255)), RGBSequenceKeypoint(0.83, FromRGB(255, 0, 255)), RGBSequenceKeypoint(1, FromRGB(255, 0, 0))}
+                })
+                
+                Items["HueDragger"] = Instances:Create("Frame", {
+                    Parent = Items["HueInline"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Position = UDim2New(0, 15, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 12, 0, 12),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["HueDragger"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Items["Alpha"] = Instances:Create("TextButton", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 1),
+                    Position = UDim2New(0, 15, 1, -107),
+                    Size = UDim2New(1, -31, 0, 6),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(124, 163, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Alpha"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Alpha"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(0, 0, 0)), RGBSequenceKeypoint(1, FromRGB(255, 255, 255))}
+                })
+                
+                Items["AlphaDragger"] = Instances:Create("Frame", {
+                    Parent = Items["Alpha"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Position = UDim2New(0, 15, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 12, 0, 12),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["AlphaDragger"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Items["SavedColors"] = Instances:Create("ScrollingFrame", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    AnchorPoint = Vector2New(0, 1),
+                    BorderSizePixel = 0,
+                    CanvasSize = UDim2New(0, 0, 0, 0),
+                    ScrollBarImageColor3 = FromRGB(124, 163, 255),
+                    MidImage = "rbxassetid://86870199131153",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ScrollBarThickness = 0,
+                    Size = UDim2New(1, -20, 0, 69),
+                    Selectable = false,
+                    TopImage = "rbxassetid://86870199131153",
+                    Position = UDim2New(0, 10, 1, -30),
+                    BottomImage = "rbxassetid://86870199131153",
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                }) 
+                
+                Instances:Create("UIGridLayout", {
+                    Parent = Items["SavedColors"].Instance,
+                    Name = "\0",
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    CellPadding = UDim2New(0, 10, 0, 10),
+                    CellSize = UDim2New(0, 25, 0, 25)
+                })
+
+                Instances:Create("UIPadding", {
+                    Parent = Items["SavedColors"].Instance,
+                    Name = "\0",
+                    PaddingLeft = UDimNew(0, 5),
+                    PaddingTop = UDimNew(0, 5),
+                    PaddingRight = UDimNew(0, -125),
+                    PaddingBottom = UDimNew(0, 5)
+                })
+
+                Items["HEXInput"] = Instances:Create("TextBox", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ClearTextOnFocus = false,
+                    Text = "#7ca3ff",
+                    AnchorPoint = Vector2New(1, 1),
+                    Size = UDim2New(0, 140, 0, 20),
+                    TextTransparency = 0.5,
+                    PlaceholderColor3 = FromRGB(185, 185, 185),
+                    Position = UDim2New(1, -8, 1, -8),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(30, 29, 31)
+                })  Items["HEXInput"]:AddToTheme({BackgroundColor3 = "Outline"})
+
+                Instances:Create("UIPadding", {
+                    Parent = Items["HEXInput"].Instance,
+                    Name = "\0",
+                    PaddingLeft = UDimNew(0, 5),
+                })
+                
+                Items["HexLabel"] = Instances:Create("TextLabel", {
+                    Parent = Items["ColorpickerWindow"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "Custom:",
+                    TextTransparency = 0.5,
+                    AnchorPoint = Vector2New(0, 1),
+                    Size = UDim2New(0, 40, 0, 20),
+                    Position = UDim2New(0, 10, 1, -8),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = FromRGB(30, 29, 31)
+                })  Items["HexLabel"]:AddToTheme({TextColor3 = "Text"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["HEXInput"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })                
+            end
+
+            function Colorpicker:Get()
+                return Colorpicker.Color, Colorpicker.Alpha
+            end
+
+            function Colorpicker:Update(IsFromAlpha)
+                local Hue, Saturation, Value = Colorpicker.Hue, Colorpicker.Saturation, Colorpicker.Value
+                Colorpicker.Color = FromHSV(Hue, Saturation, Value)
+                Colorpicker.HexValue = Colorpicker.Color:ToHex()
+
+                Library.Flags[Colorpicker.Flag] = {
+                    Alpha = Colorpicker.Alpha,
+                    Color = Colorpicker.Color,
+                    HexValue = Colorpicker.HexValue,
+                    Transparency = 1 - Colorpicker.Alpha
+                }
+
+                Items["Color"]:Tween(nil, {BackgroundColor3 = Colorpicker.Color})
+                Items["Palette"]:Tween(nil, {BackgroundColor3 = FromHSV(Hue, 1, 1)})
+                Items["Text"].Instance.Text = ("#"..Colorpicker.HexValue):upper()
+                Items["HEXInput"].Instance.Text = "#"..Colorpicker.HexValue
+
+                if not IsFromAlpha then 
+                    Items["Alpha"]:Tween(nil, {BackgroundColor3 = Colorpicker.Color})
+                end
+
+                if Data.Callback then 
+                    Library:SafeCall(Data.Callback, Colorpicker.Color, Colorpicker.Alpha)
+                end
+            end
+
+            local SlidingPalette = false
+            local PaletteChanged
+            
+            function Colorpicker:SlidePalette(Input)
+                if not Input or not SlidingPalette then
+                    return
+                end
+
+                local ValueX = MathClamp(1 - (Input.Position.X - Items["Palette"].Instance.AbsolutePosition.X) / Items["Palette"].Instance.AbsoluteSize.X, 0, 1)
+                local ValueY = MathClamp(1 - (Input.Position.Y - Items["Palette"].Instance.AbsolutePosition.Y) / Items["Palette"].Instance.AbsoluteSize.Y, 0, 1)
+
+                Colorpicker.Saturation = ValueX
+                Colorpicker.Value = ValueY
+
+                local SlideX = MathClamp((Input.Position.X - Items["Palette"].Instance.AbsolutePosition.X) / Items["Palette"].Instance.AbsoluteSize.X, 0, 0.955)
+                local SlideY = MathClamp((Input.Position.Y - Items["Palette"].Instance.AbsolutePosition.Y) / Items["Palette"].Instance.AbsoluteSize.Y, 0, 0.955)
+
+                Items["PaletteDragger"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(SlideX, 0, SlideY, 0)})
+                Colorpicker:Update()
+            end
+            
+            local SlidingHue = false
+            local HueChanged
+
+            function Colorpicker:SlideHue(Input)
+                if not Input or not SlidingHue then
+                    return
+                end
+                
+                local ValueX = MathClamp((Input.Position.X - Items["Hue"].Instance.AbsolutePosition.X) / Items["Hue"].Instance.AbsoluteSize.X, 0, 1)
+
+                Colorpicker.Hue = ValueX
+
+                local SlideX = MathClamp((Input.Position.X - Items["Hue"].Instance.AbsolutePosition.X) / Items["Hue"].Instance.AbsoluteSize.X, 0, 0.955)
+
+                Items["HueDragger"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(SlideX, 0, 0.5, 0)})
+                Colorpicker:Update()
+            end
+
+            local SlidingAlpha = false 
+            local AlphaChanged
+
+            function Colorpicker:SlideAlpha(Input)
+                if not Input or not SlidingAlpha then
+                    return
+                end
+
+                local ValueX = MathClamp((Input.Position.X - Items["Alpha"].Instance.AbsolutePosition.X) / Items["Alpha"].Instance.AbsoluteSize.X, 0, 1)
+
+                Colorpicker.Alpha = ValueX
+
+                local SlideX = MathClamp((Input.Position.X - Items["Alpha"].Instance.AbsolutePosition.X) / Items["Alpha"].Instance.AbsoluteSize.X, 0, 0.955)
+
+                Items["AlphaDragger"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(SlideX, 0, 0.5, 0)})
+                Colorpicker:Update(true)
+            end
+
+            local Debounce = false
+            local RenderStepped  
+
+            function Colorpicker:SetOpen(Bool)
+                if Debounce then 
+                    return
+                end
+
+                Colorpicker.IsOpen = Bool
+
+                Debounce = true 
+
+                if Colorpicker.IsOpen then 
+                    Items["ColorpickerWindow"].Instance.Visible = true
+                    Items["ColorpickerWindow"].Instance.Parent = Library.Holder.Instance
+                    
+                    RenderStepped = RunService.RenderStepped:Connect(function()
+                        Items["ColorpickerWindow"].Instance.Position = UDim2New(
+                            0, 
+                            Items["ColorpickerButton"].Instance.AbsolutePosition.X, 
+                            0, 
+                            Items["ColorpickerButton"].Instance.AbsolutePosition.Y + Items["ColorpickerButton"].Instance.AbsoluteSize.Y + 5
+                        )
+                    end)
+
+                    if Data.Section.IsSettings ~= true then
+                        for Index, Value in Library.OpenFrames do 
+                            if Value ~= Colorpicker then
+                                Value:SetOpen(false)
+                            end
+                        end
+                    end
+
+                    Library.OpenFrames[Colorpicker] = Colorpicker 
+                else
+                    if not Data.Section.IsSettings then
+                        if Library.OpenFrames[Colorpicker] then 
+                            Library.OpenFrames[Colorpicker] = nil
+                        end
+                    end
+
+                    if RenderStepped then 
+                        RenderStepped:Disconnect()
+                        RenderStepped = nil
+                    end
+                end
+
+                local Descendants = Items["ColorpickerWindow"].Instance:GetDescendants()
+                TableInsert(Descendants, Items["ColorpickerWindow"].Instance)
+
+                local NewTween
+
+                for Index, Value in Descendants do 
+                    local TransparencyProperty = Tween:GetProperty(Value)
+
+                    if not TransparencyProperty then
+                        continue 
+                    end
+
+                    if not Value.ClassName:find("UI") then 
+                        Value.ZIndex = (Colorpicker.IsOpen and Data.Section.IsSettings and 9) or (Colorpicker.IsOpen and not Data.Section.IsSettings and 3) or 1
+                    end
+
+                    if type(TransparencyProperty) == "table" then 
+                        for _, Property in TransparencyProperty do 
+                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                        end
+                    else
+                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                    end
+                end
+                
+                NewTween.Tween.Completed:Connect(function()
+                    Debounce = false 
+                    Items["ColorpickerWindow"].Instance.Visible = Colorpicker.IsOpen
+                    task.wait(0.2)
+                    Items["ColorpickerWindow"].Instance.Parent = not Colorpicker.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
+                end)
+            end
+
+            function Colorpicker:Set(Color, Alpha)
+                if type(Color) == "table" then
+                    Color = FromRGB(Color[1], Color[2], Color[3])
+                    Alpha = Color[4]
+                elseif type(Color) == "string" then
+                    Color = FromHex(Color)
+                end 
+
+                Colorpicker.Hue, Colorpicker.Saturation, Colorpicker.Value = Color:ToHSV()
+                Colorpicker.Alpha = Alpha or 0  
+
+                local PaletteValueX = MathClamp(1 - Colorpicker.Saturation, 0, 0.955)
+                local PaletteValueY = MathClamp(1 - Colorpicker.Value, 0, 0.955)
+
+                local AlphaPositionX = MathClamp(Colorpicker.Alpha, 0, 0.955)
+                    
+                local HuePositionX = MathClamp(Colorpicker.Hue, 0, 0.955)
+
+                Items["PaletteDragger"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(PaletteValueX, 0, PaletteValueY, 0)})
+                Items["HueDragger"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(HuePositionX, 0, 0.5, 0)})
+                Items["AlphaDragger"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(AlphaPositionX, 0, 0.5, 0)})
+                Colorpicker:Update()
+            end
+
+            Items["ColorpickerButton"]:Connect("MouseButton1Down", function()
+                Colorpicker:SetOpen(not Colorpicker.IsOpen)
+            end)
+
+            Items["Palette"]:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    SlidingPalette = true 
+
+                    Colorpicker:SlidePalette(Input)
+
+                    if PaletteChanged then
+                        return
+                    end
+
+                    PaletteChanged = Input.Changed:Connect(function()
+                        if Input.UserInputState == Enum.UserInputState.End then
+                            SlidingPalette = false
+
+                            PaletteChanged:Disconnect()
+                            PaletteChanged = nil
+                        end
+                    end)
+                end
+            end)
+
+            Items["HueInline"]:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    SlidingHue = true 
+
+                    Colorpicker:SlideHue(Input)
+
+                    if HueChanged then
+                        return
+                    end
+
+                    HueChanged = Input.Changed:Connect(function()
+                        if Input.UserInputState == Enum.UserInputState.End then
+                            SlidingHue = false
+
+                            HueChanged:Disconnect()
+                            HueChanged = nil
+                        end
+                    end)
+                end
+            end)
+
+            Items["Alpha"]:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    SlidingAlpha = true 
+
+                    Colorpicker:SlideAlpha(Input)
+
+                    if AlphaChanged then
+                        return
+                    end
+
+                    AlphaChanged = Input.Changed:Connect(function()
+                        if Input.UserInputState == Enum.UserInputState.End then
+                            SlidingAlpha = false
+
+                            AlphaChanged:Disconnect()
+                            AlphaChanged = nil
+                        end
+                    end)
+                end
+            end)
+
+            function AddColor(Color)
+                --if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    local SaveIndex = #Colorpicker.SavedColors + 1
+
+                    local SavedColor = Instances:Create("TextButton", {
+                        Parent = Items["SavedColors"].Instance,
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextColor3 = FromRGB(0, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Text = "",
+                        AutoButtonColor = false,
+                        Size = UDim2New(0, 200, 0, 50),
+                        BorderSizePixel = 0,
+                        TextSize = 14,
+                        BackgroundTransparency = 1,
+                        ZIndex = 4,
+                        BackgroundColor3 = Color
+                    })
+                    
+                    Instances:Create("UICorner", {
+                        Parent = SavedColor.Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 6),
+                    })                
+
+                    local UIStroke = Instances:Create("UIStroke", {
+                        Parent = SavedColor.Instance,
+                        Name = "\0",
+                        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                        Color = FromRGB(255, 255, 255),
+                        Thickness = 1.5,
+                        Transparency = 1
+                    })
+
+                    SavedColor:OnHover(function()
+                        UIStroke:Tween(nil, {Transparency = 0})
+                    end)
+
+                    SavedColor:OnHoverLeave(function()
+                        UIStroke:Tween(nil, {Transparency = 1})
+                    end)
+    
+                    Colorpicker.SavedColors[SaveIndex] = {
+                        Color = Color,
+                        Alpha = Colorpicker.Alpha,
+                    }
+    
+                    SavedColor:Connect("MouseButton1Down", function()
+                        local NewColorData = Colorpicker.SavedColors[SaveIndex]
+                        Colorpicker:Set(NewColorData.Color, NewColorData.Alpha)
+                    end)
+
+                    SavedColor:Tween(nil, {BackgroundTransparency = 0})
+                --end
+            end
+
+            local Colors = {
+                ["Orange"] = FromRGB(245, 114, 66),
+                ["Pink"] = FromRGB(245, 66, 191),
+                ["Purple"] = FromRGB(124, 54, 245),
+                ["Pink 2"] = FromRGB(202, 110, 255),
+                ["Pink 3"] = FromRGB(250, 142, 239),
+                ["Yellow"] = FromRGB(214, 206, 92),
+                ["Orange 2"] = FromRGB(255, 93, 48),
+                ["Orange 3"] = FromRGB(255, 169, 56),   
+                ["Green"] = FromRGB(0, 171, 0),
+                ["Blue"] = FromRGB(0, 116, 224),
+                ["Maroon"] = FromRGB(120, 0, 76),
+                ["Whiteish Pink"] = FromRGB(255, 194, 245),         
+                ["White"] = FromRGB(255, 255, 255),
+                ["Red"] = FromRGB(255, 0, 0),
+                ["Sky Blue"] = FromRGB(171, 209, 255),
+            }
+
+            AddColor(Colors["Orange"])
+            AddColor(Colors["Pink"])
+            AddColor(Colors["Purple"])
+            AddColor(Colors["Pink 2"])
+            AddColor(Colors["Pink 3"])
+            AddColor(Colors["Yellow"])
+            AddColor(Colors["Orange 2"])
+            AddColor(Colors["Orange 3"])
+            AddColor(Colors["Green"])
+            AddColor(Colors["Blue"])
+            AddColor(Colors["Maroon"])
+            AddColor(Colors["Whiteish Pink"]) -- had to do it in order
+            AddColor(Colors["White"])
+            AddColor(Colors["Red"])
+            AddColor(Colors["Sky Blue"])
+
+            Items["HEXInput"]:Connect("FocusLost", function()
+                Colorpicker:Set(tostring(Items["HEXInput"].Instance.Text), Colorpicker.Alpha)
+            end)
+
+            Library:Connect(UserInputService.InputChanged, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+                    if SlidingPalette then 
+                        Colorpicker:SlidePalette(Input)
+                    end
+
+                    if SlidingHue then
+                        Colorpicker:SlideHue(Input)
+                    end
+
+                    if SlidingAlpha then
+                        Colorpicker:SlideAlpha(Input)
+                    end
+                end
+            end)
+
+            Library:Connect(UserInputService.InputBegan, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    if not Colorpicker.IsOpen then
+                        return
+                    end
+
+                    if Library:IsMouseOverFrame(Items["ColorpickerWindow"]) or Library:IsMouseOverFrame(Items["PaletteIcon"]) and not Data.Section.IsSettings then
+                        return
+                    end
+
+                    Colorpicker:SetOpen(false)
+                end
+            end)
+
+            if Data.Default then
+                Colorpicker:Set(Data.Default, Data.Alpha)
+            end
+
+            Library.SetFlags[Colorpicker.Flag] = function(Value, Alpha)
+                Colorpicker:Set(Value, Alpha)
+            end
+
+            return Colorpicker, Items 
+        end
+
+        Library.KeybindList = function(self, Title)
+            local KeybindList = { }
+            Library.KeyList = KeybindList
+
+            local Items = { } do 
+                Items["KeybindsList"] = Instances:Create("Frame", {
+                    Parent = Library.Holder.Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BackgroundTransparency = 0.30000001192092896,
+                    Position = UDim2New(0, 20, 0.5, 20),
+                    Size = UDim2New(0, 100, 0, 30),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.XY,
+                    BackgroundColor3 = FromRGB(27, 25, 29),
+                    Visible = false,
+                })  Items["KeybindsList"]:AddToTheme({BackgroundColor3 = "Section Background"})
+
+                Items["KeybindsList"]:MakeDraggable()
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["KeybindsList"].Instance,
+                    Name = "\0"
+                })
+                
+                Items["Top"] = Instances:Create("Frame", {
+                    Parent = Items["KeybindsList"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 12, 0, 40),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(31, 31, 36)
+                })  Items["Top"]:AddToTheme({BackgroundColor3 = "Section Background 2"})
+                
+                Items["Icon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 21, 0, 20),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Image = "rbxassetid://81598136527047",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 15, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Icon"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(131, 131, 131)), RGBSequenceKeypoint(1, FromRGB(255, 255, 255))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Items["Title"] = Instances:Create("TextLabel", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(248, 248, 248),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = Title,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 45, 0.5, -1),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 15,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Title"]:AddToTheme({TextColor3 = "Text"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0"
+                })
+                
+                Instances:Create("Frame", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(0, 1),
+                    Position = UDim2New(0, 0, 1, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 10, 0, 5),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(31, 31, 36)
+                }):AddToTheme({BackgroundColor3 = "Section Background 2"})
+                
+                Instances:Create("Frame", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(1, 1),
+                    Position = UDim2New(1, 0, 1, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 10, 0, 5),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(31, 31, 36)
+                }):AddToTheme({BackgroundColor3 = "Section Background 2"})
+                
+                Items["Content"] = Instances:Create("Frame", {
+                    Parent = Items["KeybindsList"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0, 40),
+                    Size = UDim2New(1, 12, 0, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 4),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 8),
+                    PaddingBottom = UDimNew(0, 8),
+                    PaddingRight = UDimNew(0, 8),
+                    PaddingLeft = UDimNew(0, 8)
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["KeybindsList"].Instance,
+                    Name = "\0",
+                    PaddingRight = UDimNew(0, 12)
+                })                
+            end
+
+            function KeybindList:SetVisibility(Bool)
+                Items["KeybindsList"].Instance.Visible = Bool
+            end
+
+            function KeybindList:Add(Name, Key)
+                local NewKey = Instances:Create("TextButton", {
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 20),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                local NewKeyAccent = Instances:Create("Frame", {
+                    Parent = NewKey.Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0.5, 0),
+                    Size = UDim2New(0, 6, 0, 6),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Instances:Create("UIGradient",{
+                    Parent = NewKeyAccent.Instance,
+                    Name = "\0",
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Instances:Create("UICorner", {
+                    Parent = NewKeyAccent.Instance,
+                    Name = "\0"
+                })
+                
+                local NewKeyText = Instances:Create("TextLabel", {
+                    Parent = NewKey.Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(255, 255, 255),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Name .. " ["..Key.."]",
+                    Size = UDim2New(0, 0, 0, 15),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  NewKeyText:AddToTheme({TextColor3 = "Text"})
+
+                function NewKey:Set(Name, Key)
+                    NewKeyText.Instance.Text = Name .. " ["..Key.."]"
+                end
+
+                function NewKey:SetStatus(Bool)
+                    if Bool then 
+                        NewKeyText:Tween(nil, {Position = UDim2New(0, 15, 0.5, 0), TextTransparency = 0})
+                        NewKeyAccent:Tween(nil, {BackgroundTransparency = 0})
+                    else
+                        NewKeyText:Tween(nil, {Position = UDim2New(0, 0, 0.5, 0), TextTransparency = 0.3})
+                        NewKeyAccent:Tween(nil, {BackgroundTransparency = 1})
+                    end
+                end
+
+                return NewKey
+            end
+
+            return KeybindList
+        end
+
+        Library.Notification = function(self, Data)
+            local Items = { } do 
+                Items["Notification"] = Instances:Create("Frame", {
+                    Parent = Library.NotifHolder.Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 0.3499999940395355,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.XY,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })
+                
+                Items["Title"] = Instances:Create("TextLabel", {
+                    Parent = Items["Notification"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = Data.Title,
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.XY,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Title"]:AddToTheme({TextColor3 = "Text"})
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["Notification"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 8),
+                    PaddingBottom = UDimNew(0, 8),
+                    PaddingRight = UDimNew(0, 8),
+                    PaddingLeft = UDimNew(0, 8)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Notification"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 5)
+                })
+                
+                Items["Description"] = Instances:Create("TextLabel", {
+                    Parent = Items["Notification"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(255, 255, 255),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Data.Description,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0, 20),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.XY,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Description"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["Accent"] = Instances:Create("Frame", {
+                    Parent = Items["Notification"].Instance,
+                    Name = "\0",
+                    Position = UDim2New(0, 0, 0, Items["Description"].Instance.AbsoluteSize.Y + Items["Title"].Instance.AbsoluteSize.Y + 12),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 0, 0, 6),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Items["Icon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["Notification"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    Image = "rbxassetid://"..Data.Icon,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, 0, 0, 0),
+                    Size = UDim2New(0, 16, 0, 16),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                if not Data.IconColor then
+                    Instances:Create("UIGradient", {
+                        Parent = Items["Icon"].Instance,
+                        Name = "\0",
+                        Rotation = -115,
+                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                    }):AddToTheme({Color = function()
+                        return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                    end})             
+                else
+                    Instances:Create("UIGradient", {
+                        Parent = Items["Icon"].Instance,
+                        Name = "\0",
+                        Rotation = -115,
+                        Color = RGBSequence{RGBSequenceKeypoint(0, Data.IconColor.Start), RGBSequenceKeypoint(1, Data.IconColor.End)}
+                    })         
+                end   
+            end
+
+            local Size = Items["Notification"].Instance.AbsoluteSize
+            Items["Notification"].Instance.Size = UDim2New(0, 0, 0, 0)
+
+            for Index, Value in Items do 
+                if Value.Instance:IsA("Frame") then
+                    Value.Instance.BackgroundTransparency = 1
+                elseif Value.Instance:IsA("TextLabel") then 
+                    Value.Instance.TextTransparency = 1
+                elseif Value.Instance:IsA("ImageLabel") then 
+                    Value.Instance.ImageTransparency = 1
+                end
+            end 
+            
+            task.wait(0.2)
+
+            Items["Notification"].Instance.AutomaticSize = Enum.AutomaticSize.Y
+
+            Library:Thread(function()
+                for Index, Value in Items do 
+                    if Value.Instance:IsA("Frame") then
+                        Value:Tween(TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0), {BackgroundTransparency = 0})
+                    elseif Value.Instance:IsA("TextLabel") then 
+                        Value:Tween(TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0), {TextTransparency = 0})
+                    elseif Value.Instance:IsA("ImageLabel") then 
+                        Value:Tween(TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0), {ImageTransparency = 0})
+                    end
+                end
+
+                Items["Notification"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0), {Size = UDim2New(0, Size.X, 0, Size.Y)})
+                Items["Accent"]:Tween(TweenInfo.new(Data.Duration, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {Size = UDim2New(1, 0, 0, 6)})
+
+                task.delay(Data.Duration + 0.15, function()
+                    for Index, Value in Items do 
+                        if Value.Instance:IsA("Frame") then
+                            Value:Tween(nil, {BackgroundTransparency = 1})
+                        elseif Value.Instance:IsA("TextLabel") then 
+                            Value:Tween(nil, {TextTransparency = 1})
+                        elseif Value.Instance:IsA("ImageLabel") then 
+                            Value:Tween(nil, {ImageTransparency = 1})
+                        end
+                    end
+
+                    Items["Notification"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out, 0, false, 0), {Size = UDim2New(0, 0, 0, 0)})
+                    task.wait(0.5)
+                    Items["Notification"]:Clean()
+                end)
+            end)
+        end
+
+        Library.Window = function(self, Data)
+            Data = Data or { }
+
+            local Window = {
+                Name = Data.Name or Data.name or "Window",
+                SubName = Data.SubName or Data.subname or "Fine-tuning for sure wins",
+                Logo = Data.Logo or Data.logo or "1l20959262762131",
+                
+                Pages = { },
+                Items = { },
+                IsOpen = false,
+                CurrentAlignment = "LeftTabs"
+            }
+
+            local Items = { } do
+                Items["MainFrame"] = Instances:Create("Frame", {
+                    Parent = Library.Holder.Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    BackgroundTransparency = 0.12,
+                    Position = UDim2New(0.5519999861717224, 0, 0.5, 0),
+                    Size = UDim2New(0, 677, 0, 644),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["MainFrame"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                if IsMobile then 
+                    Instances:Create("UIScale", {
+                        Parent = Items["MainFrame"].Instance,
+                        Name = "\0",
+                        Scale = 0.699999988079071
+                    })                    
+                end
+
+                Items["MainFrame"]:MakeResizeable(Vector2New(Items["MainFrame"].Instance.AbsoluteSize.X, Items["MainFrame"].Instance.AbsoluteSize.Y), Vector2New(9999, 9999), OriginalSizes)
+                Library:MakeBlurred(Items["MainFrame"], Window)
+                
+                Items["LeftTabs"] = Instances:Create("Frame", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    Visible = true,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.15,
+                    Size = UDim2New(0, 225, 1, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["LeftTabs"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                Library:MakeBlurred(Items["LeftTabs"], Window)
+
+                local Gui = Items["MainFrame"].Instance
+
+                local Dragging = false 
+                local DragStart
+                local StartPosition 
+    
+                local Set = function(Input)
+                    local DragDelta = Input.Position - DragStart
+                    Items["MainFrame"]:Tween(TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(StartPosition.X.Scale, StartPosition.X.Offset + DragDelta.X, StartPosition.Y.Scale, StartPosition.Y.Offset + DragDelta.Y)})
+                end
+    
+                Items["MainFrame"]:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                        Dragging = true
+    
+                        DragStart = Input.Position
+                        StartPosition = Gui.Position
+    
+                        Input.Changed:Connect(function()
+                            if Input.UserInputState == Enum.UserInputState.End then
+                                Dragging = false
+                            end
+                        end)
+                    end
+                end)
+
+                Items["LeftTabs"]:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                        Dragging = true
+    
+                        DragStart = Input.Position
+                        StartPosition = Gui.Position
+    
+                        Input.Changed:Connect(function()
+                            if Input.UserInputState == Enum.UserInputState.End then
+                                Dragging = false
+                            end
+                        end)
+                    end
+                end)
+    
+                Library:Connect(UserInputService.InputChanged, function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+                        if Dragging then
+                            Set(Input)
+                        end
+                    end
+                end)
+
+                if IsMobile then
+                    Items["FloatingButton"] = Instances:Create("TextButton", {
+                        Parent = Library.Holder.Instance,
+                        Text = "",
+                        AutoButtonColor = false,
+                        Name = "\0",
+                        Position = UDim2New(0.5, 0, 0, 20),
+                        AnchorPoint = Vector2New(0.5, 0),
+                        Visible = true,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Size = UDim2New(0, 50, 0, 50),
+                        BorderSizePixel = 0,
+                        BackgroundTransparency = 0.5,
+                        ZIndex = 127,
+                        BackgroundColor3 = Library.Theme.Background
+                    })  Items["FloatingButton"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                    local Gui = Items["FloatingButton"].Instance
+
+                    local Dragging = false 
+                    local DragStart
+                    local StartPosition 
+        
+                    local Set = function(Input)
+                        local DragDelta = Input.Position - DragStart
+                        Items["FloatingButton"]:Tween(TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(StartPosition.X.Scale, StartPosition.X.Offset + DragDelta.X, StartPosition.Y.Scale, StartPosition.Y.Offset + DragDelta.Y)})
+                    end
+        
+                    Items["FloatingButton"]:Connect("InputBegan", function(Input)
+                        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                            Dragging = true
+        
+                            DragStart = Input.Position
+                            StartPosition = Gui.Position
+        
+                            Input.Changed:Connect(function()
+                                if Input.UserInputState == Enum.UserInputState.End then
+                                    Dragging = false
+                                end
+                            end)
+                        end
+                    end)
+        
+                    Library:Connect(UserInputService.InputChanged, function(Input)
+                        if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+                            if Dragging then
+                                Set(Input)
+                            end
+                        end
+                    end)
+
+                    Items["FloatingLogo"] = Instances:Create("ImageLabel", {
+                        Parent = Items["FloatingButton"].Instance,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Name = "\0",
+                        Image = "rbxassetid://" .. Window.Logo,
+                        BackgroundTransparency = 1,
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        Position = UDim2New(0.5, 0, 0.5, 0),
+                        ZIndex = 127,
+                        Size = UDim2New(1, -25, 1, -25),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })
+        
+                    Instances:Create("UICorner", {
+                        Parent = Items["FloatingButton"].Instance,
+                        CornerRadius = UDimNew(1, 0)
+                    }) 
+
+                    Instances:Create("UIGradient", {
+                        Parent = Items["FloatingLogo"].Instance,
+                        Name = "\0",
+                        Enabled = true,
+                        Rotation = -115,
+                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                    }):AddToTheme({Color = function()
+                        return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                    end})
+                end
+
+                Items["PagePlaceholder"] = Instances:Create("Frame", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    Visible = true,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 0),
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(0, 0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["LeftTabs"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 12),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["LeftTabs"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 15),
+                    PaddingBottom = UDimNew(0, 15),
+                    PaddingRight = UDimNew(0, 12),
+                    PaddingLeft = UDimNew(0, 12)
+                })
+
+                Items["Logo"] = Instances:Create("ImageLabel", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 255, 255),
+                    ScaleType = Enum.ScaleType.Fit,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 35, 0, 35),
+                    Image = "rbxassetid://"..Window.Logo,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 12, 0, 12),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                }) 
+
+                Instances:Create("UIGradient", {
+                    Parent = Items["Logo"].Instance,
+                    Name = "\0",
+                    Enabled = true,
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Items["Title"] = Instances:Create("TextLabel", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = Window.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 52, 0, 13),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 16,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Title"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["SubTitle"] = Instances:Create("TextLabel", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.4000000059604645,
+                    Text = Window.SubName,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 52, 0, 30),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["SubTitle"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["Content"] = Instances:Create("Frame", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 0.75,
+                    Position = UDim2New(0, 0, 0, 55),
+                    Size = UDim2New(1, 0, 1, -55),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["Content"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                Items["CloseButton"] = Instances:Create("TextButton", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(1, 0),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 0.20000000298023224,
+                    Position = UDim2New(1, -14, 0, 11),
+                    Size = UDim2New(0, 32, 0, 32),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["CloseButton"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["CloseButton"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 7)
+                })
+                
+                Items["CloseIcon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["CloseButton"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(240, 240, 240),
+                    ImageTransparency = 0.30000001192092896,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 11, 0, 11),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "rbxassetid://130510492706892",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    ZIndex = 3,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["CloseIcon"]:AddToTheme({ImageColor3 = "Text"})        
+                
+                Items["CloseButton"]:Connect("MouseButton1Down", function()
+                    Library:Unload()
+                end)
+
+                Items["CloseIconAccent"] = Instances:Create("Frame", {
+                    Parent = Items["CloseButton"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    BorderSizePixel = 0,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    Size = UDim2New(0, 0, 0, 0),
+                    ZIndex = 2,
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Instances:Create("UICorner", {
+                    Parent = Items["CloseIconAccent"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 7)
+                })
+
+                Instances:Create("UICorner", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })      
+
+                Instances:Create("UICorner", {
+                    Parent = Items["LeftTabs"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })      
+                
+                do
+                    Items["LeftBottomPixels"] = Instances:Create("Frame", {
+                        Parent = Items["MainFrame"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(1, 1),
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0, 1, 1, 0),
+                        Size = UDim2New(0, 5, 0, 5),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })
+                    
+                    Items["___1"] = Instances:Create("Frame", {
+                        Parent = Items["LeftBottomPixels"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0, 1),
+                        BackgroundTransparency = 0.11999999731779099,
+                        Position = UDim2New(0, 2, 1, 0),
+                        Size = UDim2New(0, 1, 0, 1),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___1"]:AddToTheme({BackgroundColor3 = "Background"})
+                    
+                    Items["___2"] = Instances:Create("Frame", {
+                        Parent = Items["LeftBottomPixels"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0, 1),
+                        BackgroundTransparency = 0.11999999731779099,
+                        Position = UDim2New(0, 4, 1, 0),
+                        Size = UDim2New(0, 1, 0, 1),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___2"]:AddToTheme({BackgroundColor3 = "Background"})
+                    
+                    Items["___3"] = Instances:Create("Frame", {
+                        Parent = Items["LeftBottomPixels"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0, 1),
+                        BackgroundTransparency = 0.11999999731779099,
+                        Position = UDim2New(0, 3, 1, 0),
+                        Size = UDim2New(0, 1, 0, 1),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___3"]:AddToTheme({BackgroundColor3 = "Background"})
+                    
+                    Items["___4"] = Instances:Create("Frame", {
+                        Parent = Items["LeftBottomPixels"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0, 1),
+                        BackgroundTransparency = 0.11999999731779099,
+                        Position = UDim2New(0, 3, 1, -1),
+                        Size = UDim2New(0, 1, 0, 1),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___4"]:AddToTheme({BackgroundColor3 = "Background"})
+                    
+                    Items["___5"] = Instances:Create("Frame", {
+                        Parent = Items["LeftBottomPixels"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0, 1),
+                        BackgroundTransparency = 0.11999999731779099,
+                        Position = UDim2New(0, 4, 1, -1),
+                        Size = UDim2New(0, 1, 0, 1),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___5"]:AddToTheme({BackgroundColor3 = "Background"})
+                    
+                    Items["___6"] = Instances:Create("Frame", {
+                        Parent = Items["LeftBottomPixels"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0, 1),
+                        BackgroundTransparency = 0.11999999731779099,
+                        Position = UDim2New(0, 5, 1, 0),
+                        Size = UDim2New(0, 1, 0, 1),
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___6"]:AddToTheme({BackgroundColor3 = "Background"})
+                    
+                    
+                    
+                    Items["LeftTopPixels"] = Instances:Create("Frame", {
+                        Parent = Items["MainFrame"].Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(1, 0),
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0, 1, 0, 0),
+                        Size = UDim2New(0, 5, 0, 5),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })
+                    
+                    Items["___7"] = Instances:Create("Frame", {
+                        Parent = Items["LeftTopPixels"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 1, 0, 1),
+                        Position = UDim2New(0, 2, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BackgroundTransparency = 0.12,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___7"]:AddToTheme({BackgroundColor3 = "Background"})   
+                    
+                    Items["___8"]= Instances:Create("Frame", {
+                        Parent = Items["LeftTopPixels"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 1, 0, 1),
+                        BackgroundTransparency = 0.12,
+                        Position = UDim2New(0, 3, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___8"]:AddToTheme({BackgroundColor3 = "Background"})   
+                    
+                    Items["___9"]= Instances:Create("Frame", {
+                        Parent = Items["LeftTopPixels"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 1, 0, 1),
+                        Position = UDim2New(0, 4, 0, 0),
+                        BackgroundTransparency = 0.12,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___9"]:AddToTheme({BackgroundColor3 = "Background"})   
+                    
+                    Items["___10"] = Instances:Create("Frame", {
+                        Parent = Items["LeftTopPixels"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 1, 0, 1),
+                        Position = UDim2New(0, 5, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        BackgroundTransparency = 0.12,
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___10"]:AddToTheme({BackgroundColor3 = "Background"})   
+                    
+                    Items["___11"]=Instances:Create("Frame", {
+                        Parent = Items["LeftTopPixels"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 1, 0, 1),
+                        Position = UDim2New(0, 3, 0, 1),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BackgroundTransparency = 0.12,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___11"]:AddToTheme({BackgroundColor3 = "Background"})   
+                    
+                    Items["___12"] = Instances:Create("Frame", {
+                        Parent = Items["LeftTopPixels"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 1, 0, 1),
+                        Position = UDim2New(0, 4, 0, 1),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BackgroundTransparency = 0.12,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["___12"]:AddToTheme({BackgroundColor3 = "Background"})                                      
+                end
+
+                function Window:SetTransparency()
+                    Items["MainFrame"].Instance.BackgroundTransparency = Library.Flags["BackgroundTransparency"] 
+                    Items["LeftTabs"].Instance.BackgroundTransparency = Library.Flags["BackgroundTransparency"]  
+                    if IsMobile then
+                        Items["FloatingButton"].Instance.BackgroundTransparency = Library.Flags["BackgroundTransparency"]  
+                    end
+
+                    for _, Value in Items do 
+                        if _:find("___") then
+                            Value.Instance.BackgroundTransparency = tonumber(Library.Flags["BackgroundTransparency"])
+                        end
+                    end
+                end
+
+                Instances:Create("UIGradient", {
+                    Parent = Items["CloseIconAccent"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))},
+                    Rotation = -115
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Items["SettingsButton"] = Instances:Create("TextButton", {
+                    Parent = Items["MainFrame"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(1, 0),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 0.20000000298023224,
+                    Position = UDim2New(1, -56, 0, 11),
+                    Size = UDim2New(0, 32, 0, 32),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["SettingsButton"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["SettingsButton"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 7)
+                })
+                
+                Items["SettingsIcon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["SettingsButton"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(240, 240, 240),
+                    ImageTransparency = 0.30000001192092896,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 15, 0, 14),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "rbxassetid://122669828593160",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    ZIndex = 3,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["SettingsIcon"]:AddToTheme({ImageColor3 = "Text"})
+
+                Items["SettingsIconAccent"] = Instances:Create("Frame", {
+                    Parent = Items["SettingsButton"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    BorderSizePixel = 0,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    Size = UDim2New(0, 0, 0, 0),
+                    ZIndex = 2,
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Instances:Create("UICorner", {
+                    Parent = Items["SettingsIconAccent"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 7)
+                })
+
+                Instances:Create("UIGradient", {
+                    Parent = Items["SettingsIconAccent"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))},
+                    Rotation = -115
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Items["SettingsButton"]:OnHover(function()
+                    Items["SettingsIconAccent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2New(1, 0, 1, 0),
+                        BackgroundTransparency = 0
+                    })
+                end)
+
+                Items["SettingsButton"]:OnHoverLeave(function()
+                    Items["SettingsIconAccent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2New(0, 0, 0, 0),
+                        BackgroundTransparency = 1
+                    })
+                end)
+
+                Items["CloseButton"]:OnHover(function()
+                    Items["CloseIconAccent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2New(1, 0, 1, 0),
+                        BackgroundTransparency = 0
+                    })
+                end)
+
+                Items["CloseButton"]:OnHoverLeave(function()
+                    Items["CloseIconAccent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2New(0, 0, 0, 0),
+                        BackgroundTransparency = 1
+                    })
+                end)
+                
+                local Settings = {
+                    IsOpen = false,
+                    Name = ""..#Library.Sections,
+                    Items = { },
+                    IsSettings = true,
+                    Elements = { }
+                }
+
+                local SettingsItems = { }
+                do
+                    SettingsItems["Settings"] = Instances:Create("Frame", {
+                        Parent = Library.UnusedHolder.Instance,
+                        Name = "\0",
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        BorderSizePixel = 0,
+                        Position = UDim2New(0.8949604630470276, 0, 0.2945185601711273, 0),
+                        Size = UDim2New(0, 245, 0, 159),
+                        ZIndex = 2,
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundColor3 = FromRGB(21, 21, 24)
+                    }) SettingsItems["Settings"]:AddToTheme({BackgroundColor3 = "Section Background 2"})
+                    
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItems["Settings"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 6)
+                    })
+                    
+                    SettingsItems["CloseButton"] = Instances:Create("TextButton", {
+                        Parent = SettingsItems["Settings"].Instance,
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextColor3 = FromRGB(0, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Text = "",
+                        AutoButtonColor = false,
+                        AnchorPoint = Vector2New(0, 1),
+                        BorderSizePixel = 0,
+                        Position = UDim2New(0, 8, 1, -8),
+                        Size = UDim2New(1, -16, 0, 32),
+                        ZIndex = 2,
+                        TextSize = 14,
+                        BackgroundColor3 = FromRGB(27, 26, 29)
+                    }) SettingsItems["CloseButton"]:AddToTheme({BackgroundColor3 = "Element"})
+                    
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItems["CloseButton"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 4)
+                    })
+                    
+                    SettingsItems["Text"] = Instances:Create("TextLabel", {
+                        Parent = SettingsItems["CloseButton"].Instance,
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextColor3 = FromRGB(240, 240, 240),
+                        TextTransparency = 0.30000001192092896,
+                        Text = "Close",
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        Size = UDim2New(0, 0, 0, 15),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        BorderSizePixel = 0,
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0.5, 0, 0.5, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        TextSize = 14,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })
+                    
+                    SettingsItems["Content"] = Instances:Create("ScrollingFrame", {
+                        Parent = SettingsItems["Settings"].Instance,
+                        Name = "\0",
+                        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                        Selectable = false,
+                        Size = UDim2New(1, -8, 1, -46),
+                        Position = UDim2New(0, 4, 0, 4),
+                        ScrollBarThickness = 2,
+                        BackgroundColor3 = FromRGB(255, 255, 255),
+                        BackgroundTransparency = 1,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        BorderSizePixel = 0,
+                        CanvasSize = UDim2New(0, 0, 0, 0)
+                    })  SettingsItems["Content"]:AddToTheme({ScrollBarImageColor3 = "Accent"})
+                    
+                    Instances:Create("UIListLayout", {
+                        Parent = SettingsItems["Content"].Instance,
+                        Name = "\0",
+                        Padding = UDimNew(0, 4),
+                        SortOrder = Enum.SortOrder.LayoutOrder
+                    })                    
+                    
+                    Instances:Create("UIPadding", {
+                        Parent = SettingsItems["Content"].Instance,
+                        Name = "\0",
+                        PaddingTop = UDimNew(0, 4),
+                        PaddingBottom = UDimNew(0, 4),
+                        PaddingRight = UDimNew(0, 4),
+                        PaddingLeft = UDimNew(0, 4)
+                    })
+
+                    SettingsItems["Accent"] = Instances:Create("Frame", {
+                        Parent = SettingsItems["CloseButton"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 0, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundTransparency = 1,
+                        BackgroundColor3 = FromRGB(255, 255, 255),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        Position = UDim2New(0.5, 0, 0.5, 0)
+                    })  --SettingsItems["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
+    
+                    SettingsItems["Gradient"] = Instances:Create("UIGradient", {
+                        Parent = SettingsItems["Accent"].Instance,
+                        Name = "\0",
+                        Enabled = true,
+                        Rotation = -115,
+                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                    })  SettingsItems["Gradient"]:AddToTheme({Color = function()
+                        return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                    end})
+
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItems["Accent"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 4)
+                    })
+    
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItems["CloseButton"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 4)
+                    })
+
+                    SettingsItems["CloseButton"]:OnHover(function()
+                        SettingsItems["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(1, 0, 1, 0), BackgroundTransparency = 0})
+                    end)
+    
+                    SettingsItems["CloseButton"]:OnHoverLeave(function()
+                        SettingsItems["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 0, 0, 0), BackgroundTransparency = 1})
+                    end)
+
+                    local RenderStepped 
+                    local Debounce = false
+    
+                    function Settings:SetOpen(Bool)
+                        if Debounce then 
+                            return
+                        end
+        
+                        Settings.IsOpen = Bool
+        
+                        Debounce = true 
+        
+                        if Settings.IsOpen then 
+                            for Index, Value in Settings.Elements do
+                                Value:RefreshPosition(true)
+                                task.wait(0.03)
+                            end
+    
+                            SettingsItems["Settings"].Instance.Visible = true
+                            SettingsItems["Settings"].Instance.Parent = Library.Holder.Instance
+                            
+                            RenderStepped = RunService.RenderStepped:Connect(function()
+                                SettingsItems["Settings"].Instance.Position = UDim2New(0, Items["SettingsIcon"].Instance.AbsolutePosition.X, 0, Items["SettingsIcon"].Instance.AbsolutePosition.Y + Items["SettingsButton"].Instance.AbsoluteSize.Y + 108)
+                                SettingsItems["Settings"].Instance.Size = UDim2New(0, 325, 0, 230)
+                            end)
+        
+                            for Index, Value in Library.OpenFrames do 
+                                if Value ~= Settings then 
+                                    Value:SetOpen(false)
+                                end
+                            end
+        
+                            Library.OpenFrames[Settings] = Settings 
+                        else
+                            for Index, Value in Settings.Elements do
+                                Value:RefreshPosition(false)
+                            end
+    
+                            if Library.OpenFrames[Settings] then 
+                                Library.OpenFrames[Settings] = nil
+                            end
+        
+                            if RenderStepped then 
+                                RenderStepped:Disconnect()
+                                RenderStepped = nil
+                            end
+                        end
+        
+                        local Descendants = SettingsItems["Settings"].Instance:GetDescendants()
+                        TableInsert(Descendants, SettingsItems["Settings"].Instance)
+        
+                        local NewTween
+        
+                        for Index, Value in Descendants do 
+                            local TransparencyProperty = Tween:GetProperty(Value)
+        
+                            if not TransparencyProperty then
+                                continue 
+                            end
+        
+                            if not Value.ClassName:find("UI") then 
+                                Value.ZIndex = Settings.IsOpen and 7 or 1
+                                SettingsItems["Text"].Instance.ZIndex = 8
+                            end
+        
+                            if type(TransparencyProperty) == "table" then 
+                                for _, Property in TransparencyProperty do 
+                                    NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                                end
+                            else
+                                NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                            end
+                        end
+                        
+                        NewTween.Tween.Completed:Connect(function()
+                            Debounce = false 
+                            SettingsItems["Settings"].Instance.Visible = Settings.IsOpen
+                            task.wait(0.2)
+                            SettingsItems["Settings"].Instance.Parent = not Settings.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
+                        end)
+                    end
+    
+                    SettingsItems["CloseButton"]:Connect("MouseButton1Down", function()
+                        Settings:SetOpen(false)
+                    end)
+    
+                    Items["SettingsButton"]:Connect("InputBegan", function(Input)
+                        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then 
+                            Settings:SetOpen(not Settings.IsOpen)
+                        end
+                    end)
+    
+                    Settings.Items = SettingsItems
+                    setmetatable(Settings, Library.Sections)
+                end
+
+                Settings:Label("First gradient color"):Colorpicker({
+                    Flag = "AccentColor",
+                    Default = Library.Theme.Accent,
+                    Callback = function(Color)
+                        Library.Theme.Accent = Color
+                        Library:ChangeTheme("Accent", Color)
+                    end
+                })
+
+                Settings:Label("Second gradient color"):Colorpicker({
+                    Flag = "AccentGradientColor",
+                    Default = Library.Theme.AccentGradient,
+                    Callback = function(Color)
+                        Library.Theme.AccentGradient = Color
+                        Library:ChangeTheme("AccentGradient", Color)
+                    end
+                })
+
+                Settings:Dropdown({
+                    Name = "Font weight",
+                    Flag = "FontStyle",
+                    Default = "SemiBold",
+                    Items = {"Light", "Regular", "SemiBold"},
+                    Callback = function(Value)
+                        local FontData = Library.Fonts[Value]
+
+                        if FontData then
+                            Library.Font = FontData
+                            Library:UpdateText()
+                        end
+                    end
+                })
+
+                Settings:Slider({
+                    Name = "Background Transparency",
+                    Default = 0.12,
+                    Decimals = 0.01,
+                    Max = 1,
+                    Min = 0,
+                    Suffix = "%",
+                    Flag = "BackgroundTransparency",
+                    Callback = function(Value)
+                        Window:SetTransparency(Value)
+                    end
+                })
+
+                Settings:Keybind({
+                    Name = "Menu Keybind",
+                    Flag = "MenuBind",
+                    Default = Enum.KeyCode.Z,
+                    Callback = function(Value)
+                        Window:SetOpen(Value)
+                    end
+                })
+
+                Window.Items = Items
+            end
+            
+            local Debounce = false
+
+            function Window:SetCenter()
+                local CenterPosition = Items["MainFrame"].Instance.AbsolutePosition
+                task.wait()
+                Items["MainFrame"].Instance.AnchorPoint = Vector2New(0, 0)
+
+                Items["MainFrame"].Instance.Position = UDim2New(0, CenterPosition.X, 0, CenterPosition.Y)
+            end
+
+            function Window:SetOpen(Bool)
+                if Debounce then 
+                    return
+                end
+
+                Window.IsOpen = Bool
+
+                Debounce = true 
+
+                if Window.IsOpen then 
+                    Items["MainFrame"].Instance.Visible = true 
+                end
+
+                local Descendants = Items["MainFrame"].Instance:GetDescendants()
+                TableInsert(Descendants, Items["MainFrame"].Instance)
+
+                local NewTween
+
+                for Index, Value in Descendants do 
+                    local TransparencyProperty = Tween:GetProperty(Value)
+
+                    if not TransparencyProperty then
+                        continue 
+                    end
+
+                    if type(TransparencyProperty) == "table" then 
+                        for _, Property in TransparencyProperty do 
+                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                        end
+                    else
+                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                    end
+                end
+                
+                NewTween.Tween.Completed:Connect(function()
+                    Debounce = false 
+                    Items["MainFrame"].Instance.Visible = Window.IsOpen
+                end)
+            end
+
+            if IsMobile then 
+                Items["FloatingButton"]:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then 
+                        Window:SetOpen(not Window.IsOpen)
+                    end
+                end)
+            end
+
+            --[[
+            function Window:GetClosestFrame(Position, Instances)
+                local ClosestRadius = math.huge
+                local ClosestFrame
+
+                local String = {"Items.LeftTabs", "Items.RightTabs", "Items.BottomTabs", "Items.TopTabs"}
+
+                for Index, Value in (Instances or {Items.LeftTabs.Instance, Items.RightTabs.Instance, Items.BottomTabs.Instance, Items.TopTabs.Instance}) do
+                    local Magnitude = (Vector2New(Value.AbsolutePosition.X, Value.AbsolutePosition.Y) - Position).Magnitude
+                    if Magnitude < ClosestRadius then
+                        ClosestFrame = String[Index]:gsub("Items.", "")
+                        ClosestRadius = Magnitude
+                    end
+                end 
+
+                return ClosestFrame
+            end 
+
+            function Window:UpdateTabs(CurrentAlignment)
+                if CurrentAlignment == "TopTabs" or CurrentAlignment == "BottomTabs" then
+                    for Index, Value in Window.Pages do 
+                        Value.Items.Inactive.Instance.Parent = Items[CurrentAlignment].Instance
+                        Value.Items.Inactive.Instance.Size = UDim2New(0, 70, 0, 60)
+                        Value.Items.Text.Instance.Position = UDim2New(0.5, 0, 1, -2)
+                        Value.Items.Text.Instance.AnchorPoint = Vector2New(0.5, 1)
+                        Value.Items.Icon.Instance.AnchorPoint = Vector2New(0.5, 0.5)
+                        Value.Items.Gradient.Instance.Rotation = -90
+                        
+                        if Value.Active then 
+                            Value.Items.Icon.Instance.Size = UDim2New(0, 32, 0, 32)
+                            Value.Items.Icon.Instance.Position = UDim2New(0.5, 0, 0.5, 0)
+                            Value.Items.Text.Instance.TextTransparency = 1
+                        else
+                            Value.Items.Icon.Instance.Size = UDim2New(0, 24, 0, 24)
+                            Value.Items.Icon.Instance.Position = UDim2New(0.5, 0, 0.5, -8)
+                            Value.Items.Text.Instance.TextTransparency = 0
+                        end
+                    end
+                elseif CurrentAlignment == "LeftTabs" or CurrentAlignment == "RightTabs" then
+                    for Index, Value in Window.Pages do
+                        Value.Items.Inactive.Instance.Parent = Items[CurrentAlignment].Instance
+                        Value.Items.Inactive.Instance.Size = UDim2New(0, 200, 0, 40)
+
+                        Value.Items.Text.Instance.Position = UDim2New(45, 0, 0.5, 0)
+                        Value.Items.Text.Instance.AnchorPoint = Vector2New(0, 0.5)
+
+                        Value.Items.Icon.Instance.AnchorPoint = Vector2New(0, 0.5)
+                        Value.Items.Icon.Instance.Position = UDim2New(16, 0, 0.5, 0)
+                        Value.Items.Icon.Instance.Size = UDim2New(0, 18, 0, 18)
+
+                        Value.Items.Gradient.Instance.Rotation = 0
+                    end
+                        
+                end
+            end
+
+            function Window:UpdateFrameSide(OldFrame, NewFrame)
+                OldFrame.Instance.Visible = false 
+                NewFrame.Instance.Visible = true
+                Window:UpdateTabs(Window.CurrentAlignment)
+            end
+
+            function Window:UpdateHighlight(CurrentFrame, Bool)
+                if Bool then
+                    CurrentFrame.Instance.Visible = false 
+                    Items["PagePlaceholder"].Instance.Visible = true
+                else
+                    CurrentFrame.Instance.Visible = true 
+                    Items["PagePlaceholder"].Instance.Visible = false
+                end
+            end
+
+            for Index, Value in {"Left", "Top", "Bottom", "Right"} do 
+                local TabDragging = false
+                local TabItem = Items[Value.."Tabs"]
+                local SelectedParent
+
+                TabItem:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 then 
+                        TabItem.Instance.Parent = Library.Holder.Instance
+                        Window:UpdateHighlight(TabItem, true)
+                        Items["PagePlaceholder"]:Tween(nil, {BackgroundTransparency = 0.3})
+                        TabDragging = true 
+                    end
+                end)
+
+                TabItem:Connect("InputEnded", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        TabDragging = false
+
+                        if SelectedParent then
+                            Items["PagePlaceholder"]:Tween(nil, {BackgroundTransparency = 1})
+                            Window:UpdateHighlight(TabItem, false)
+                            Window:UpdateFrameSide(TabItem, Items[SelectedParent])
+                            Window.CurrentAlignment = SelectedParent
+                        end
+                    end                    
+                end)
+
+                Library:Connect(UserInputService.InputChanged, function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseMovement and TabDragging then 
+                        SelectedParent = Window:GetClosestFrame(Vector2New(Input.Position.X, Input.Position.Y - 36))
+                        local TargetSize
+                        local TargetPosition
+                        local TargetAnchorPoint
+
+                        if SelectedParent == "LeftTabs" then
+                            TargetSize = UDim2New(0, 225, 1, 0)
+                            TargetPosition = UDim2New(0, 0, 0, 0)
+                            TargetAnchorPoint = Vector2New(1, 0)
+                        elseif SelectedParent == "RightTabs" then
+                            TargetSize = UDim2New(0, 225, 1, 0)
+                            TargetPosition = UDim2New(1, 0, 0, 0)
+                            TargetAnchorPoint = Vector2New(0, 0)
+                        elseif SelectedParent == "TopTabs" then
+                            TargetSize = UDim2New(1, 0, 0, 80)
+                            TargetPosition = UDim2New(0, 0, 0, 0)
+                            TargetAnchorPoint = Vector2New(0, 1)
+                        elseif SelectedParent == "BottomTabs" then
+                            TargetSize = UDim2New(1, 0, 0, 90)
+                            TargetPosition = UDim2New(0, 0, 1, 0)
+                            TargetAnchorPoint = Vector2New(0, 0)
+                        end
+                        
+                        Items["PagePlaceholder"].Instance.AnchorPoint = TargetAnchorPoint
+                        Items["PagePlaceholder"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = TargetSize})
+                        Items["PagePlaceholder"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = TargetPosition})
+                    end
+                end)
+            end
+            --]]
+
+            function Window:Init()
+                for __, Value in Window.Pages do 
+                    if Value.Active then 
+                        for _, Value2 in Value.Sections do 
+                            task.spawn(function()
+                                Value2:TweenElements(true)
+                                Library:RefreshConfigsList(ConfigsDropdown)
+                            end)
+                        end
+                    end
+                end
+            end
+
+            Library:Connect(UserInputService.InputBegan, function(Input)
+                if tostring(Input.KeyCode) == Library.MenuKeybind or tostring(Input.UserInputType) == Library.MenuKeybind then
+                    Window:SetOpen(not Window.IsOpen)
+                end
+            end)
+
+            Window:SetCenter()
+            task.wait()
+            Window:SetOpen(true)
+            return setmetatable(Window, Library)
+        end
+
+        Library.Watermark = function(self, Data)
+            if not Library.WatermarkFrame then
+                Library.WatermarkFrame = Instances:Create("Frame", {
+                    Parent = Library.Holder.Instance,
+                    Name = "Watermark",
+                    AnchorPoint = Vector2New(0, 0),
+                    Position = UDim2New(0, 15, 0, 15),
+                    Size = UDim2New(0, 0, 0, 28), 
+                    AutomaticSize = Enum.AutomaticSize.X, 
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 25, 29),
+                    ZIndex = 10,
+                    Visible = false
+                })
+                Library.WatermarkFrame:MakeDraggable()
+
+                Instances:Create("UICorner", {
+                    Parent = Library.WatermarkFrame.Instance,
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Instances:Create("UIStroke", {
+                    Parent = Library.WatermarkFrame.Instance,
+                    Color = FromRGB(0, 0, 0),
+                    Thickness = 1,
+                    Transparency = 0
+                })
+                local AccentLine = Instances:Create("Frame", {
+                    Parent = Library.WatermarkFrame.Instance,
+                    Name = "Accent",
+                    Size = UDim2New(1, 0, 0, 2),
+                    Position = UDim2New(0, 0, 0, 0), 
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    ZIndex = 12
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = AccentLine.Instance,
+                    CornerRadius = UDimNew(0, 4)
+                })
+
+                local Gradient = Instances:Create("UIGradient", {
+                    Parent = AccentLine.Instance,
+                    Color = RGBSequence{
+                        RGBSequenceKeypoint(0, Library.Theme.Accent), 
+                        RGBSequenceKeypoint(1, Library.Theme.AccentGradient)
+                    }
+                })
+                
+                Gradient:AddToTheme({
+                    Color = function()
+                        return RGBSequence{
+                            RGBSequenceKeypoint(0, Library.Theme.Accent), 
+                            RGBSequenceKeypoint(1, Library.Theme.AccentGradient)
+                        }
+                    end
+                })
+
+                local Content = Instances:Create("Frame", {
+                    Parent = Library.WatermarkFrame.Instance,
+                    Name = "Content",
+                    Size = UDim2New(1, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    ZIndex = 11
+                })
+
+                Instances:Create("UIListLayout", {
+                    Parent = Content.Instance,
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    Padding = UDimNew(0, 6)
+                })
+
+                Instances:Create("UIPadding", {
+                    Parent = Content.Instance,
+                    PaddingLeft = UDimNew(0, 10),
+                    PaddingRight = UDimNew(0, 10),
+                    PaddingTop = UDimNew(0, 4) 
+                })
+
+                if Library.ToClean then
+                    table.insert(Library.ToClean, Library.WatermarkFrame.Instance)
+                end
+            end
+
+            local ContentFrame = Library.WatermarkFrame.Instance:FindFirstChild("Content")
+            for Index, Value in ipairs(Data) do
+                if Index > 1 then
+                    local SepName = "Sep_" .. Index
+                    local Sep = ContentFrame:FindFirstChild(SepName)
+                    if not Sep then
+                        Sep = Instances:Create("TextLabel", {
+                            Parent = ContentFrame,
+                            Name = SepName,
+                            Text = "|",
+                            TextColor3 = FromRGB(80, 80, 80),
+                            FontFace = Library.Font,
+                            TextSize = 14,
+                            BackgroundTransparency = 1,
+                            AutomaticSize = Enum.AutomaticSize.XY,
+                            LayoutOrder = (Index * 2) - 1,
+                            ZIndex = 11
+                        }).Instance
+                    end
+                end
+
+                local ItemName = "Item_" .. Index
+                local ExistingItem = ContentFrame:FindFirstChild(ItemName)
+                
+                local Type = type(Value)
+                local IsImage = (Type == "number" or (Type == "string" and string.find(Value, "rbxassetid")))
+
+                if ExistingItem then
+                    if IsImage and not ExistingItem:IsA("ImageLabel") then
+                        ExistingItem:Destroy()
+                        ExistingItem = nil
+                    elseif not IsImage and not ExistingItem:IsA("TextLabel") then
+                        ExistingItem:Destroy()
+                        ExistingItem = nil
+                    end
+                end
+
+                if not ExistingItem then
+                    if IsImage then
+                        ExistingItem = Instances:Create("ImageLabel", {
+                            Parent = ContentFrame,
+                            Name = ItemName,
+                            BackgroundTransparency = 1,
+                            Size = UDim2New(0, 14, 0, 14),
+                            ImageColor3 = FromRGB(255, 255, 255),
+                            LayoutOrder = Index * 2,
+                            ZIndex = 11
+                        }).Instance
+                    else
+                        ExistingItem = Instances:Create("TextLabel", {
+                            Parent = ContentFrame,
+                            Name = ItemName,
+                            TextColor3 = FromRGB(240, 240, 240),
+                            FontFace = Library.Font,
+                            TextSize = 13,
+                            BackgroundTransparency = 1,
+                            AutomaticSize = Enum.AutomaticSize.XY,
+                            LayoutOrder = Index * 2,
+                            ZIndex = 11
+                        }).Instance
+                    end
+                end
+
+                if IsImage then
+                    local ImageId = (Type == "number") and "rbxassetid://"..Value or Value
+                    if ExistingItem.Image ~= ImageId then
+                        ExistingItem.Image = ImageId
+                    end
+                else
+                    local TextVal = tostring(Value)
+                    if ExistingItem.Text ~= TextVal then
+                        ExistingItem.Text = TextVal
+                    end
+                end
+            end
+
+            for _, Child in pairs(ContentFrame:GetChildren()) do
+                if Child.Name:find("Item_") or Child.Name:find("Sep_") then
+                    local _, IndexStr = Child.Name:match("(%a+)_(%d+)")
+                    local Index = tonumber(IndexStr)
+                    if Index and Index > #Data then
+                        Child:Destroy()
+                    end
+                end
+            end
+        end
+
+        Library.Category = function(self, Name)
+            local Items = { } do 
+                Items["Category"] = Instances:Create("TextLabel", {
+                    Parent = self.Items["LeftTabs"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.4000000059604645,
+                    Text = Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(1, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Category"]:AddToTheme({TextColor3 = "Text"})
+            end                
+        end
+
+        Library.Page = function(self, Data)
+            Data = Data or { }
+
+            local Page = {
+                Window = self,
+
+                Name = Data.Name or Data.name or "Page",
+                Icon = Data.Icon or Data.icon or "100050851789190",
+                Columns = Data.Columns or Data.columns or 2,
+
+                Items = { },
+                ColumnsData = { },
+                Sections = { },
+                Active = false
+            }
+
+            local Items = { } do
+                Items["Inactive"] = Instances:Create("TextButton", {
+                    Parent = Page.Window.Items["LeftTabs"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(0, 200, 0, 40),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(124, 163, 255)
+                })  Items["Inactive"]:AddToTheme({BackgroundColor3 = "Accent"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Inactive"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 5)
+                })
+                
+                Items.Gradient = Instances:Create("UIGradient", {
+                    Parent = Items["Inactive"].Instance,
+                    Name = "\0",
+                    Transparency = NumSequence{NumSequenceKeypoint(0, 0.41874998807907104), NumSequenceKeypoint(0.445, 0.78125), NumSequenceKeypoint(0.751, 0.9375), NumSequenceKeypoint(1, 1)}
+                })
+                
+                Items["Icon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["Inactive"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 18, 0, 18),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Image = "rbxassetid://"..Page.Icon,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 16, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  --Items["Icon"]:AddToTheme({ImageColor3 = "Accent"})
+
+                Instances:Create("UIGradient", {
+                    Parent = Items["Icon"].Instance,
+                    Name = "\0",
+                    Rotation = -115
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Inactive"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = Page.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 45, 0.5, 0),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})      
+                
+                Items["Page"] = Instances:Create("Frame", {
+                    Parent = Library.UnusedHolder.Instance,
+                    Name = "\0",
+                    Visible = false,
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 1, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    Position = UDim2New(0, 0, 0, 60),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Page"].Instance,
+                    Name = "\0",
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    HorizontalFlex = Enum.UIFlexAlignment.Fill,
+                    Padding = UDimNew(0, 10),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    VerticalFlex = Enum.UIFlexAlignment.Fill
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["Page"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 10),
+                    PaddingBottom = UDimNew(0, 10),
+                    PaddingRight = UDimNew(0, 10),
+                    PaddingLeft = UDimNew(0, 10)
+                })                
+
+                for Index = 1, Page.Columns do 
+                    local NewColumn = Instances:Create("ScrollingFrame", {
+                        Parent = Items["Page"].Instance,
+                        Name = "\0",
+                        ScrollBarImageColor3 = FromRGB(0, 0, 0),
+                        Active = true,
+                        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                        ScrollBarThickness = 0,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        BackgroundTransparency = 1,
+                        Size = UDim2New(0, 100, 0, 100),
+                        BackgroundColor3 = FromRGB(255, 255, 255),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        CanvasSize = UDim2New(0, 0, 0, 0)
+                    })
+                    
+                    Instances:Create("UIListLayout", {
+                        Parent = NewColumn.Instance,
+                        Name = "\0",
+                        Padding = UDimNew(0, 5),
+                        SortOrder = Enum.SortOrder.LayoutOrder
+                    })
+
+                    Page.ColumnsData[Index] = NewColumn
+                end
+
+                Page.Items = Items
+            end
+
+            local Debounce = false
+
+            function Page:Turn(Bool)
+                if Debounce then 
+                    return 
+                end
+
+                Page.Active = Bool 
+                
+                Debounce = true
+                Items["Page"].Instance.Visible = Bool 
+                Items["Page"].Instance.Parent = Bool and Page.Window.Items["Content"].Instance or Library.UnusedHolder.Instance
+
+                if Page.Active then
+                    Items["Inactive"]:Tween(nil, {BackgroundTransparency = 0.25})
+                    Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+
+                    for Index, Value in Page.Sections do 
+                        task.spawn(function()
+                            Value:TweenElements(true)
+                        end)
+                    end
+                else
+                    Items["Inactive"]:Tween(nil, {BackgroundTransparency = 1})
+                    Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 60)})
+                end
+
+                local AllInstances = Items["Page"].Instance:GetDescendants()
+                TableInsert(AllInstances, Items["Page"].Instance)
+                
+                local NewTween 
+
+                for Index, Value in AllInstances do 
+                    local TransparencyProperty = Tween:GetProperty(Value)
+
+                    if not TransparencyProperty then 
+                        continue
+                    end
+
+                    if type(TransparencyProperty) == "table" then 
+                        for _, Property in TransparencyProperty do 
+                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                        end
+                    else
+                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                    end
+                end
+
+                Library:Connect(NewTween.Tween.Completed, function()
+                    Debounce = false
+
+                    if not Page.Active then 
+                        for Index, Value in Page.Sections do 
+                            task.spawn(function()
+                                Value:TweenElements(false, true)
+                            end)   
+                        end
+                    end
+                end)
+            end
+
+            Items["Inactive"]:Connect("MouseButton1Down", function()
+                for Index, Value in Page.Window.Pages do 
+                    if Value == Page and Page.Active then
+                        return
+                    end
+
+                    Value:Turn(Value == Page)
+                end
+            end)
+
+            if #Page.Window.Pages == 0 then 
+                Page:Turn(true)
+            end
+            
+            TableInsert(Page.Window.Pages, Page)
+            return setmetatable(Page, Library.Pages)
+        end
+
+        Library.Pages.GlobalChat = function(self, Side)
+            local GlobalChat = { }
+            Library.GlobalChatt = GlobalChat
+
+            local Items = { } do 
+                Items["GlobalChat"] = Instances:Create("Frame", {
+                    Parent = self.ColumnsData[Side].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 0.30000001192092896,
+                    Position = UDim2New(0,0,0,0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 1, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["GlobalChat"]:AddToTheme({BackgroundColor3 = "Section Background 2"})
+
+                Items["GlobalChat"]:MakeDraggable()
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 6)
+                })
+                
+                Items["Title"] = Instances:Create("TextLabel", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "GLOBAL CHAT",
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 12, 0, 13),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 16,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Title"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["SubTitle"] = Instances:Create("TextLabel", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.4000000059604645,
+                    Text = "Chat with other users here.",
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 14, 0, 30),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["SubTitle"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["Message"] = Instances:Create("Frame", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    Active = true,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 1),
+                    Selectable = true,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 12, 1, -12),
+                    Size = UDim2New(1, -66, 0, 32),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["Message"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Message"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Background"] = Instances:Create("Frame", {
+                    Parent = Items["Message"].Instance,
+                    Name = "\0",
+                    Active = true,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 1, 0),
+                    Selectable = true,
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["Background"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Input"] = Instances:Create("TextBox", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    ZIndex = 2,
+                    Size = UDim2New(1, -20, 0, 15),
+                    Position = UDim2New(0, 10, 0, 8),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    PlaceholderColor3 = FromRGB(185, 185, 185),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    PlaceholderText = "Message...",
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Input"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["SendButton"] = Instances:Create("TextButton", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(1, 1),
+                    Position = UDim2New(1, -12, 1, -12),
+                    Size = UDim2New(0, 32, 0, 32),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["SendButton"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["SendButton"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["SendIcon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["SendButton"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ImageTransparency = 0.2,
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "rbxassetid://101636617799068",
+                    BackgroundTransparency = 1,
+                    ZIndex = 3,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    Size = UDim2New(0, 22, 0, 22),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Items["Accent"] = Instances:Create("Frame", {
+                    Parent = Items["SendButton"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0, 0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Position = UDim2New(0.5, 0, 0.5, 0)
+                })  --Items["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
+
+                Instances:Create("UICorner", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+
+                Instances:Create("UIGradient", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    Enabled = true,
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Items["SendButton"]:OnHover(function()
+                    Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time+0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(1, 0, 1, 0), BackgroundTransparency = 0})
+                end)
+
+                Items["SendButton"]:OnHoverLeave(function()
+                    Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time+0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 0, 0, 0), BackgroundTransparency = 1})
+                end)
+                
+                Items["Messages"] = Instances:Create("ScrollingFrame", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    ScrollBarImageColor3 = FromRGB(124, 163, 255),
+                    Active = true,
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ScrollBarThickness = 2,
+                    Size = UDim2New(1, -24, 1, -115),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 12, 0, 60),
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BorderSizePixel = 0,
+                    CanvasSize = UDim2New(0, 0, 0, 0)
+                })  Items["Messages"]:AddToTheme({ScrollBarImageColor3 = "Accent"})
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Messages"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 5),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
+
+                Instances:Create("UIPadding", {
+                    Parent = Items["Messages"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 0),
+                    PaddingBottom = UDimNew(0, 0),
+                    PaddingRight = UDimNew(0, 10),
+                    PaddingLeft = UDimNew(0, 0)
+                })
+
+                Items["Status"] = Instances:Create("Frame", {
+                    Parent = Items["GlobalChat"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, -12, 0, 10),
+                    Size = UDim2New(0, 100, 0, 20),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["StatusCircle"] = Instances:Create("Frame", {
+                    Parent = Items["Status"].Instance,
+                    Name = "\0",
+                    AnchorPoint = Vector2New(1, 0.5),
+                    Position = UDim2New(1, 0, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 12, 0, 12),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 210, 62)
+                })
+
+                Items["Glow"] = Instances:Create("ImageLabel", {
+                    Parent = Items["StatusCircle"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 210, 62),
+                    ScaleType = Enum.ScaleType.Slice,
+                    ImageTransparency = 0.30000001192092896,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    Size = UDim2New(1, 8, 1, 8),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "http://www.roblox.com/asset/?id=18245826428",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    SliceCenter = RectNew(Vector2New(21, 21), Vector2New(79, 79))
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["StatusCircle"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(1, 0)
+                })
+                
+                Items["StatusText"] = Instances:Create("TextLabel", {
+                    Parent = Items["Status"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(255, 210, 62),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "67 Active | Connected",
+                    AnchorPoint = Vector2New(1, 0.5),
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, -20, 0.5, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })                
+            end
+
+            function GlobalChat:SetVisibility(Bool)
+                Items["GlobalChat"].Instance.Visible = Bool
+                Items["GlobalChat"].Instance.Parent = Bool and Data.MainFrame.Instance or Library.UnusedHolder
+            end
+
+            function GlobalChat:SetStatus(Text, Color)
+                Items["StatusText"].Instance.Text = Text
+                Items["StatusText"].Instance.TextColor3 = Color
+                Items["StatusCircle"].Instance.BackgroundColor3 = Color
+            end
+
+            function GlobalChat:SetStatusText(Text)
+                if not Done then
+                    Items["StatusText"].Instance.TextColor3 = FromRGB(62, 255, 91)
+                    Items["Glow"].Instance.ImageColor3 = FromRGB(62, 255, 91)
+                    Items["StatusCircle"].Instance.BackgroundColor3 = FromRGB(62, 255, 91)
+                    Done = true
+                end
+                Items["StatusText"].Instance.Text = Text
+            end
+
+            local OnMessagePressed            
+
+            function GlobalChat:OnMessageSendPressed(Func)
+                OnMessagePressed = Func
+            end
+
+            function GlobalChat:GetTypedMessage()
+                return Items["Input"].Instance.Text
+            end
+
+            function GlobalChat:ClearText()
+                Items["Input"].Instance.Text = ""
+            end
+
+            function GlobalChat:SendMessage(Avatar, Username, Message, IsLocalPlayer)
+                local SubItems = { } do
+                    if not IsLocalPlayer then
+                        SubItems["Message1"] = Instances:Create("Frame", {
+                            Parent = Items["Messages"].Instance,
+                            Name = "\0",
+                            BackgroundTransparency = 1,
+                            Size = UDim2New(1, 0, 0, 45),
+                            ZIndex = 2,
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            BorderSizePixel = 0,
+                            AutomaticSize = Enum.AutomaticSize.Y,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })
+
+                        SubItems["PlayerName"] = Instances:Create("TextLabel", {
+                            Parent = SubItems["Message1"].Instance,
+                            Name = "\0",
+                            FontFace = Library.Font,
+                            TextColor3 = FromRGB(240, 240, 240),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            Text = Username,
+                            Size = UDim2New(0, 0, 0, 15),
+                            BackgroundTransparency = 1,
+                            RichText = true,
+                            Position = UDim2New(0, 38, 0, 0),
+                            TextTransparency = 0.3,
+                            BorderSizePixel = 0,
+                            ZIndex = 2,
+                            AutomaticSize = Enum.AutomaticSize.X,
+                            TextSize = 14,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })  SubItems["PlayerName"]:AddToTheme({TextColor3 = "Text"})
+
+                        SubItems["RealMessage"] = Instances:Create("Frame", {
+                            Parent = SubItems["Message1"].Instance,
+                            Name = "\0",
+                            Position = UDim2New(0, 38, 0, 20),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            BorderSizePixel = 0,
+                            ZIndex = 2,
+                            AutomaticSize = Enum.AutomaticSize.XY,
+                            BackgroundColor3 = FromRGB(27, 25, 29)
+                        })  SubItems["RealMessage"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                        Instances:Create("UISizeConstraint", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            MaxSize = Vector2New(370, 70)
+                        })
+
+                        Instances:Create("UICorner", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            CornerRadius = UDimNew(0, 4)
+                        })
+
+                        SubItems["MessageText"] = Instances:Create("TextLabel", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            FontFace = Library.Font,
+                            TextColor3 = FromRGB(240, 240, 240),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            Text = Message,
+                            BackgroundTransparency = 1,
+                            TextWrapped = true,
+                            TextXAlignment = Enum.TextXAlignment.Left,
+                            BorderSizePixel = 0,
+                            AutomaticSize = Enum.AutomaticSize.XY,
+                            TextSize = 14,
+                            ZIndex = 2,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })  SubItems["MessageText"]:AddToTheme({TextColor3 = "Text"})
+
+                        Instances:Create("UIPadding", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            PaddingTop = UDimNew(0, 10),
+                            PaddingBottom = UDimNew(0, 10),
+                            PaddingRight = UDimNew(0, 10),
+                            PaddingLeft = UDimNew(0, 10)
+                        })
+
+                        SubItems["Avatar"] = Instances:Create("ImageLabel", {
+                            Parent = SubItems["Message1"].Instance,
+                            Name = "\0",
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            AnchorPoint = Vector2New(0, 0.5),
+                            Image = Avatar,
+                            BackgroundTransparency = 1,
+                            Position = UDim2New(0, 0, 0.5, 0),
+                            Size = UDim2New(0, 30, 0, 30),
+                            ZIndex = 2,
+                            BorderSizePixel = 0,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })
+
+                        Instances:Create("UICorner", {
+                            Parent = SubItems["Avatar"].Instance,
+                            Name = "\0",
+                            CornerRadius = UDimNew(0, 4)
+                        })
+                    else
+                        SubItems["Message1"] = Instances:Create("Frame", {
+                            Parent = Items["Messages"].Instance,
+                            Name = "\0",
+                            BackgroundTransparency = 1,
+                            Size = UDim2New(1, 0, 0, 45),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            BorderSizePixel = 0,
+                            ZIndex = 2,
+                            AutomaticSize = Enum.AutomaticSize.Y,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })
+
+                        SubItems["PlayerName"] = Instances:Create("TextLabel", {
+                            Parent = SubItems["Message1"].Instance,
+                            Name = "\0",
+                            FontFace = Library.Font,
+                            TextColor3 = FromRGB(240, 240, 240),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            Text = Username,
+                            RichText = true,
+                            AnchorPoint = Vector2New(1, 0),
+                            Size = UDim2New(0, 0, 0, 15),
+                            ZIndex = 2,
+                            TextTransparency = 0.3,
+                            BackgroundTransparency = 1,
+                            Position = UDim2New(1, -38, 0, 0),
+                            BorderSizePixel = 0,
+                            AutomaticSize = Enum.AutomaticSize.X,
+                            TextSize = 14,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })  SubItems["PlayerName"]:AddToTheme({TextColor3 = "Text"})
+
+                        SubItems["RealMessage"] = Instances:Create("Frame", {
+                            Parent = SubItems["Message1"].Instance,
+                            Name = "\0",
+                            AnchorPoint = Vector2New(1, 0),
+                            Position = UDim2New(1, -38, 0, 20),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            BorderSizePixel = 0,
+                            ZIndex = 2,
+                            AutomaticSize = Enum.AutomaticSize.XY,
+                            BackgroundColor3 = FromRGB(27, 25, 29)
+                        })  SubItems["RealMessage"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                        Instances:Create("UISizeConstraint", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            MaxSize = Vector2New(370, 75)
+                        })
+
+                        Instances:Create("UICorner", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            CornerRadius = UDimNew(0, 4)
+                        })
+
+                        SubItems["MessageText"] = Instances:Create("TextLabel", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            FontFace = Library.Font,
+                            TextColor3 = FromRGB(240, 240, 240),
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            Text = Message,
+                            BackgroundTransparency = 1,
+                            TextXAlignment = Enum.TextXAlignment.Left,
+                            BorderSizePixel = 0,
+                            AutomaticSize = Enum.AutomaticSize.XY,
+                            ZIndex = 2,
+                            TextWrapped = true,
+                            TextSize = 14,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })  SubItems["MessageText"]:AddToTheme({TextColor3 = "Text"})
+
+                        Instances:Create("UIPadding", {
+                            Parent = SubItems["RealMessage"].Instance,
+                            Name = "\0",
+                            PaddingTop = UDimNew(0, 10),
+                            PaddingBottom = UDimNew(0, 10),
+                            PaddingRight = UDimNew(0, 10),
+                            PaddingLeft = UDimNew(0, 10)
+                        })
+
+                        SubItems["Avatar"] = Instances:Create("ImageLabel", {
+                            Parent = SubItems["Message1"].Instance,
+                            Name = "\0",
+                            BorderColor3 = FromRGB(0, 0, 0),
+                            AnchorPoint = Vector2New(1, 0.5),
+                            Image = Avatar,
+                            ZIndex = 2,
+                            BackgroundTransparency = 1,
+                            Position = UDim2New(1, 0, 0.5, 0),
+                            Size = UDim2New(0, 30, 0, 30),
+                            BorderSizePixel = 0,
+                            BackgroundColor3 = FromRGB(255, 255, 255)
+                        })
+
+                        Instances:Create("UICorner", {
+                            Parent = SubItems["Avatar"].Instance,
+                            Name = "\0",
+                            CornerRadius = UDimNew(0, 4)
+                        })
+                    end
+                end
+            end
+
+            Items["SendButton"]:Connect("MouseButton1Down", function()
+                if GlobalChat:GetTypedMessage() == "" then
+                    return
+                end
+                
+                OnMessagePressed()
+            end)
+
+            Items["Messages"]:Connect("ChildAdded", function()
+                task.wait()
+                Items["Messages"]:Tween(nil, {CanvasPosition = Vector2New(0, Items["Messages"].Instance.AbsoluteCanvasSize.Y - Items["Messages"].Instance.AbsoluteSize.Y)})
+            end)
+
+            for Index, Value in Items["GlobalChat"].Instance:GetDescendants() do 
+                if Value.ClassName:find("UI") then 
+                    continue 
+                end
+
+                Value.ZIndex = 2
+            end
+
+            Items["GlobalChat"].Instance.ZIndex = 2
+            Items["SendIcon"].Instance.ZIndex = 3
+
+            return GlobalChat 
+        end
+
+        Library.Pages.Section = function(self, Data)
+            Data = Data or { }
+
+            local Section = {
+                Window = self.Window,
+                Page = self,
+
+                Name = Data.Name or Data.name or "Section",
+                Description = Data.Description or Data.Description or "",
+                Icon = Data.Icon or Data.icon or "123944728972740",
+                Side = Data.Side or Data.side or 1,
+                EnableToggle = Data.EnableToggle or Data.enabletoggle or false,
+
+                Items = { },
+                IsActive = true,
+                Elements = { }
+            }
+
+            local Items = { } do
+                Items["Section"] = Instances:Create("Frame", {
+                    Parent = Section.Page.ColumnsData[Section.Side].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    ClipsDescendants = true,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 0, 45),
+                    ZIndex = 2,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = FromRGB(29, 28, 32)
+                })  Items["Section"]:AddToTheme({BackgroundColor3 = "Section Background 2"})
+                
+                Items["Top"] = Instances:Create("Frame", {
+                    Parent = Items["Section"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 0.6499999761581421,
+                    Size = UDim2New(1, 0, 0, 55),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(31, 31, 36)
+                })  Items["Top"]:AddToTheme({BackgroundColor3 = "Outline"})
+                
+                Items["TopBackground"] = Instances:Create("Frame", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(0, 1, 0, 1),
+                    Size = UDim2New(1, -2, 1, -2),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["TopBackground"]:AddToTheme({BackgroundColor3 = "Section Top"})
+                
+                Items["Icon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["TopBackground"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 21, 0, 20),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Image = "rbxassetid://"..Section.Icon,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 15, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Icon"].Instance,
+                    Name = "\0",
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(131, 131, 131)), RGBSequenceKeypoint(1, FromRGB(255, 255, 255))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Items["Description"] = Instances:Create("TextLabel", {
+                    Parent = Items["TopBackground"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(183, 183, 183),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = Section.Description,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 50, 0, 28),
+                    BorderSizePixel = 0,
+                    TextTransparency = 0.4,
+                    ZIndex = 2,
+                    TextSize = 15,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Description"]:AddToTheme({TextColor3 = "Text"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["TopBackground"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Title"] = Instances:Create("TextLabel", {
+                    Parent = Items["TopBackground"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(248, 248, 248),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = Section.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    -- Сохранил твою логику центрирования из прошлого вопроса
+                    Position = (Section.Description == "") and UDim2New(0, 50, 0, 19) or UDim2New(0, 50, 0, 10),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 15,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Title"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["Toggle"] = Instances:Create("TextButton", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    Active = false,
+                    -- ДОБАВЛЕНО: Видимость зависит от параметра EnableToggle
+                    Visible = Section.EnableToggle,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(1, 0.5),
+                    Selectable = false,
+                    Position = UDim2New(1, -15, 0.5, 0),
+                    Size = UDim2New(0, 26, 0, 16),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["Circle"] = Instances:Create("Frame", {
+                    Parent = Items["Toggle"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0.5),
+                    Position = UDim2New(1, -4, 0.5, 0),
+                    Size = UDim2New(0, 8, 0, 8),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Circle"]:AddToTheme({BackgroundColor3 = "Text"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Circle"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 99999)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Toggle"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 9)
+                })
+                
+                Items["Gradient"] = Instances:Create("UIGradient", {
+                    Parent = Items["Toggle"].Instance,
+                    Name = "\0",
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                })  Items["Gradient"]:AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Fill"] = Instances:Create("Frame", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 1, 1, -4),
+                    Size = UDim2New(1, -2, 0, 4),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Fill"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Fill"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["TopFills"] = Instances:Create("Frame", {
+                    Parent = Items["Top"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 1),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 1, 0),
+                    Size = UDim2New(1, 0, 0, 3),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  
+                
+                Items["Right1"] = Instances:Create("Frame", {
+                    Parent = Items["TopFills"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(1, -1, 0, 0),
+                    Size = UDim2New(0, 1, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Right1"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Items["Right2"] = Instances:Create("Frame", {
+                    Parent = Items["TopFills"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(1, -1, 0, 1),
+                    Size = UDim2New(0, 1, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Right2"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Items["Right3"] = Instances:Create("Frame", {
+                    Parent = Items["TopFills"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(1, -2, 0, 1),
+                    Size = UDim2New(0, 1, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Right3"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Items["Left1"] = Instances:Create("Frame", {
+                    Parent = Items["TopFills"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(0, 2, 0, 0),
+                    Size = UDim2New(0, 1, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Left1"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Items["Left2"] = Instances:Create("Frame", {
+                    Parent = Items["TopFills"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(0, 2, 0, 1),
+                    Size = UDim2New(0, 1, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Left2"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Items["Left3"] = Instances:Create("Frame", {
+                    Parent = Items["TopFills"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(0, 3, 0, 1),
+                    Size = UDim2New(0, 1, 0, 1),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(26, 26, 30)
+                })  Items["Left3"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Section"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Background"] = Instances:Create("Frame", {
+                    Parent = Items["Section"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 0.6499999761581421,
+                    Position = UDim2New(0, 1, 0, 55),
+                    Size = UDim2New(1, -2, 1, -56),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(24, 22, 25)
+                })  Items["Background"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Items["Content"] = Instances:Create("Frame", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 12, 0, 15),
+                    Size = UDim2New(1, -24, 0, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 5),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })                
+
+                Items["Fade"] = Instances:Create("TextButton", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(0, 0, 10, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutoButtonColor = false,
+                    Visible = false,
+                    Text = "",
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(24, 22, 25)
+                })  Items["Fade"]:AddToTheme({BackgroundColor3 = "Section Background"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Fade"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })                
+
+                Instances:Create("UIPadding", {
+                    Parent = Items["Content"].Instance,
+                    Name = "\0",
+                    PaddingBottom = UDimNew(0, 10)
+                })
+
+                Section.Items = Items
+            end
+
+            function Section:ToggleBackground()
+                Section.IsActive = not Section.IsActive
+
+                if not Section.IsActive then 
+                    Items["Fade"].Instance.Visible = true
+                    Items["Fade"]:Tween(nil, {BackgroundTransparency = 0.3})
+    
+                    Items["Gradient"].Instance.Enabled = false
+                    Items["Toggle"]:ChangeItemTheme({BackgroundColor3 = "Element"})
+                    Items["Toggle"]:Tween(nil, {BackgroundColor3 = Library.Theme.Element})
+                    Items["Circle"]:Tween(nil, {AnchorPoint = Vector2New(0, 0.5), Position = UDim2New(0, 4, 0.5, 0), BackgroundColor3 = Library.Theme.Text, BackgroundTransparency = 0.6})
+                else
+                    Items["Fade"]:Tween(nil, {BackgroundTransparency = 1})
+                    task.spawn(function() 
+                        task.wait(Library.Tween.Time)
+                        Items["Fade"].Instance.Visible = false
+                    end)
+
+                    Items["Gradient"].Instance.Enabled = true
+                    Items["Toggle"]:ChangeItemTheme({BackgroundColor3 = "Text"})
+                    Items["Toggle"]:Tween(nil, {BackgroundColor3 = Library.Theme.Text})
+                    Items["Circle"]:Tween(nil, {AnchorPoint = Vector2New(1, 0.5), Position = UDim2New(1, -4, 0.5, 0), BackgroundColor3 = Library.Theme.Text, BackgroundTransparency = 0})
+                end
+            end
+
+            Library:Connect(Items["Content"].Instance.Changed, function(Property)
+                if Property == "AbsoluteSize" then
+                    Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Items["Content"].Instance.AbsoluteSize.Y + 10)
+                end
+            end)
+
+            function Section:TweenElements(Bool, Debounce)
+                for Index, Value in Section.Elements do
+                    Value:RefreshPosition(Bool)
+                    if not Debounce then 
+                        task.wait(0.03)
+                    end
+                end
+            end
+
+            Items["Toggle"]:Connect("MouseButton1Down", function()
+                Section:ToggleBackground()
+            end)
+
+            Section.Page.Sections[Section.Name] = Section
+
+            return setmetatable(Section, Library.Sections)
+        end
+
+        Library.Sections.Toggle = function(self, Data)
+            Data = Data or { }
+            
+            local Toggle = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Name = Data.Name or Data.name or "Toggle",
+                Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                Default = Data.Default or Data.default or false,
+                Callback = Data.Callback or Data.callback or function() end,
+
+                Value = false
+            }
+
+            local Items = { } do 
+                Items["Toggle"] = Instances:Create("TextButton", {
+                    Parent = Toggle.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 0, 18),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["Indicator"] = Instances:Create("Frame", {
+                    Parent = Items["Toggle"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0, 18, 0, 18),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(124, 163, 255)
+                })  Items["Indicator"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Indicator"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 3)
+                })
+                
+                Items["Accent"] = Instances:Create("Frame", {
+                    Parent = Items["Indicator"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0, 0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Position = UDim2New(0.5, 0, 0.5, 0)
+                })  --Items["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
+
+                Instances:Create("UICorner", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 3)
+                })
+
+                Items["CheckImage"] = Instances:Create("ImageLabel", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 0, 0, 0),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "rbxassetid://121760666525660",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    ImageTransparency = 1,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["CheckImage"]:AddToTheme({ImageColor3 = "Text"})
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Toggle"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Toggle.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    Position = UDim2New(0, 24, 0, 0),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["Gradient"] = Instances:Create("UIGradient", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    Enabled = true,
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                })  Items["Gradient"]:AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Items["Toggle"]:OnHover(function()
+                    Items["Indicator"]:Tween(TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 21, 0, 21), Position = UDim2New(0, -3, 0, -3)})
+                end)
+
+                Items["Toggle"]:OnHoverLeave(function()
+                    Items["Indicator"]:Tween(TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 18, 0, 18), Position = UDim2New(0, 0, 0, 0)})
+                end)
+            end
+
+            Items["Indicator"].Instance.Position = UDim2New(0, 60, 0, 0)
+            Items["Text"].Instance.Position = UDim2New(0, 84, 0, 0)
+
+            --Toggle.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Toggle.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+            function Toggle:Get()
+                return Toggle.Value 
+            end
+
+            function Toggle:Set(Value)
+                Toggle.Value = Value 
+                Library.Flags[Toggle.Flag] = Value 
+
+                if Toggle.Value then 
+                    Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.1, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundTransparency = 0, Size = UDim2New(1, 0, 1, 0)})
+                    Items["CheckImage"]:Tween(nil, {ImageTransparency = 0, Size = UDim2New(0, 10, 0, 9)})
+
+                    --Items["Gradient"].Instance.Enabled = true 
+                else
+                    Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.05, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {BackgroundTransparency = 1, Size = UDim2New(0, 0, 0, 0)})
+                    Items["CheckImage"]:Tween(nil, {ImageTransparency = 1, Size = UDim2New(0, 0, 0, 0)})
+
+                    --Items["Gradient"].Instance.Enabled = false
+                end
+
+                if Toggle.Callback then 
+                    Library:SafeCall(Toggle.Callback, Toggle.Value)
+                end
+            end
+
+            local SettingsItem = { }
+
+            function Toggle:Settings(Size)
+                local Settings = {
+                    IsOpen = false,
+                    Name = "",
+                    Items = { },
+                    IsSettings = true,
+                    Elements = { } 
+                }
+                Toggle.Settings = Settings
+
+                SettingsItem = { } do 
+                    SettingsItem["Settings"] = Instances:Create("Frame", {
+                        Parent = Library.UnusedHolder.Instance,
+                        Name = "\0",
+                        Visible = false,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        BorderSizePixel = 0,
+                        Position = UDim2New(0.8949604630470276, 0, 0.2945185601711273, 0),
+                        Size = UDim2New(0, 245, 0, 159),
+                        ZIndex = 2,
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundColor3 = FromRGB(21, 21, 24)
+                    })  SettingsItem["Settings"]:AddToTheme({BackgroundColor3 = "Background"})
+
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItem["Settings"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 6)
+                    })                    
+
+                    SettingsItem["SettingsIcon"] = Instances:Create("ImageLabel", {
+                        Parent = Items["Text"].Instance,
+                        Name = "\0",
+                        ImageColor3 = FromRGB(141, 141, 150),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Size = UDim2New(0, 14, 0, 14),
+                        AnchorPoint = Vector2New(0, 0.5),
+                        Image = "rbxassetid://101500482366184",
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(1, 6, 0.5, 1),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["SettingsIcon"] = SettingsItem["SettingsIcon"]
+
+                    SettingsItem["Content"] = Instances:Create("ScrollingFrame", {
+                        Parent = SettingsItem["Settings"].Instance,
+                        Name = "\0",
+                        AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                        Selectable = false,
+                        Size = UDim2New(1, -8, 1, -46),
+                        Position = UDim2New(0, 4, 0, 4),
+                        ScrollBarThickness = 2,
+                        BackgroundColor3 = FromRGB(255, 255, 255),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        BorderSizePixel = 0,
+                        BackgroundTransparency = 1,
+                        CanvasSize = UDim2New(0, 0, 0, 0)
+                    })  SettingsItem["Content"]:AddToTheme({ScrollBarImageColor3 = "Accent"})
+                    
+                    Instances:Create("UIListLayout", {
+                        Parent = SettingsItem["Content"].Instance,
+                        Name = "\0",
+                        Padding = UDimNew(0, 4),
+                        SortOrder = Enum.SortOrder.LayoutOrder
+                    })
+                    
+                    Instances:Create("UIPadding", {
+                        Parent = SettingsItem["Content"].Instance,
+                        Name = "\0",
+                        PaddingTop = UDimNew(0, 4),
+                        PaddingBottom = UDimNew(0, 4),
+                        PaddingRight = UDimNew(0, 4),
+                        PaddingLeft = UDimNew(0, 4)
+                    })
+
+                    SettingsItem["Button"] = Instances:Create("TextButton", {
+                        Parent = SettingsItem["Settings"].Instance,
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextColor3 = FromRGB(0, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Text = "",
+                        AutoButtonColor = false,
+                        BorderSizePixel = 0,
+                        Size = UDim2New(1, -16, 0, 32),
+                        ZIndex = 2,
+                        AnchorPoint = Vector2New(0, 1),
+                        Position = UDim2New(0, 8, 1, -8),
+                        TextSize = 14,
+                        BackgroundColor3 = FromRGB(27, 26, 29)
+                    })  SettingsItem["Button"]:AddToTheme({BackgroundColor3 = "Element"})
+    
+                    SettingsItem["Accent"] = Instances:Create("Frame", {
+                        Parent = SettingsItem["Button"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(0, 0, 0, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundTransparency = 1,
+                        BackgroundColor3 = FromRGB(255, 255, 255),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        Position = UDim2New(0.5, 0, 0.5, 0)
+                    })  --SettingsItem["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
+    
+                    SettingsItem["Gradient"] = Instances:Create("UIGradient", {
+                        Parent = SettingsItem["Accent"].Instance,
+                        Name = "\0",
+                        Enabled = true,
+                        Rotation = -115,
+                        Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                    })  SettingsItem["Gradient"]:AddToTheme({Color = function()
+                        return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                    end})
+    
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItem["Accent"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 4)
+                    })
+                    
+                    Instances:Create("UICorner", {
+                        Parent = SettingsItem["Button"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 4)
+                    })
+                    
+                    SettingsItem["Text"] = Instances:Create("TextLabel", {
+                        Parent = SettingsItem["Button"].Instance,
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextColor3 = FromRGB(240, 240, 240),
+                        TextTransparency = 0.30000001192092896,
+                        Text = "Close",
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        Size = UDim2New(0, 0, 0, 15),
+                        AnchorPoint = Vector2New(0.5, 0.5),
+                        BorderSizePixel = 0,
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0.5, 0, 0.5, 0),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        TextSize = 14,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  SettingsItem["Text"]:AddToTheme({TextColor3 = "Text"})   
+
+                    SettingsItem["Button"]:OnHover(function()
+                        SettingsItem["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(1, 0, 1, 0), BackgroundTransparency = 0})
+                    end)
+    
+                    SettingsItem["Button"]:OnHoverLeave(function()
+                        SettingsItem["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 0, 0, 0), BackgroundTransparency = 1})
+                    end)
+                end
+
+                local RenderStepped 
+                local Debounce = false
+
+                function Settings:SetOpen(Bool)
+                    if Debounce then 
+                        return
+                    end
+    
+                    Settings.IsOpen = Bool
+    
+                    Debounce = true 
+    
+                    if Settings.IsOpen then 
+                        task.spawn(function()
+                            for Index, Value in Settings.Elements do
+                                Value:RefreshPosition(true)
+                                task.wait(0.03)
+                            end
+                        end)
+
+                        SettingsItem["Settings"].Instance.Visible = true
+                        SettingsItem["Settings"].Instance.Parent = Library.Holder.Instance
+                        
+                        RenderStepped = RunService.RenderStepped:Connect(function()
+                            SettingsItem["Settings"].Instance.Position = UDim2New(
+                                0, Items["Toggle"].Instance.AbsolutePosition.X + Items["Toggle"].Instance.AbsoluteSize.X / 1.9 + 15, 
+                                0, Items["Toggle"].Instance.AbsolutePosition.Y + Items["Toggle"].Instance.AbsoluteSize.Y + Size / 1.9)
+                            SettingsItem["Settings"].Instance.Size = UDim2New(0, 245, 0, Size)
+                        end)
+    
+                        for Index, Value in Library.OpenFrames do 
+                            if Value ~= Settings then 
+                                Value:SetOpen(false)
+                            end
+                        end
+    
+                        Library.OpenFrames[Settings] = Settings 
+                    else
+                        for Index, Value in Settings.Elements do
+                            Value:RefreshPosition(false)
+                        end
+
+                        if Library.OpenFrames[Settings] then 
+                            Library.OpenFrames[Settings] = nil
+                        end
+    
+                        if RenderStepped then 
+                            RenderStepped:Disconnect()
+                            RenderStepped = nil
+                        end
+                    end
+    
+                    local Descendants = SettingsItem["Settings"].Instance:GetDescendants()
+                    TableInsert(Descendants, SettingsItem["Settings"].Instance)
+    
+                    local NewTween
+    
+                    for Index, Value in Descendants do 
+                        local TransparencyProperty = Tween:GetProperty(Value)
+    
+                        if not TransparencyProperty then
+                            continue 
+                        end
+    
+                        if not Value.ClassName:find("UI") then 
+                            Value.ZIndex = Settings.IsOpen and 7 or 1
+                        end
+    
+                        if type(TransparencyProperty) == "table" then 
+                            for _, Property in TransparencyProperty do 
+                                NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                            end
+                        else
+                            NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                        end
+                    end
+                    
+                    NewTween.Tween.Completed:Connect(function()
+                        Debounce = false 
+                        SettingsItem["Settings"].Instance.Visible = Settings.IsOpen
+                        task.wait(0.2)
+                        SettingsItem["Settings"].Instance.Parent = not Settings.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
+                    end)
+                end
+
+                SettingsItem["Button"]:Connect("MouseButton1Down", function()
+                    Settings:SetOpen(false)
+                end)
+
+                SettingsItem["SettingsIcon"]:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then 
+                        Settings:SetOpen(not Settings.IsOpen)
+                    end
+                end)
+
+                Library:Connect(UserInputService.InputBegan, function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then 
+                        if Library:IsMouseOverFrame(SettingsItem["Settings"]) then
+                            return 
+                        end
+
+                        Settings:SetOpen(false)
+                    end
+                end)
+
+                Settings.Items = SettingsItem
+
+                setmetatable(Settings, Library.Sections)
+                return Settings
+            end
+
+            function Toggle:SetVisibility(Bool)
+                Items["Toggle"].Instance.Visible = Bool 
+            end
+
+            function Toggle:Colorpicker(Data)
+                Data = Data or { }
+
+                local Colorpicker = {
+                    Window = Toggle.Window,
+                    Page = Toggle.Page,
+                    Section = Toggle.Section,
+
+                    Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                    Default = Data.Default or Data.default or Color3.fromRGB(255, 255, 255),
+                    Callback = Data.Callback or Data.callback or function() end,
+                    Alpha = Data.Alpha or Data.alpha or false
+                }
+
+                local NewColorpicker, ColorpickerItems = Library:CreateColorpicker({
+                    Parent = Items["SubElements"],
+                    Page = Colorpicker.Page,
+                    Section = Colorpicker.Section,
+                    Flag = Colorpicker.Flag,
+                    Default = Colorpicker.Default,
+                    Callback = Colorpicker.Callback,
+                    Alpha = Colorpicker.Alpha
+                })
+
+                return NewColorpicker
+            end
+
+            function Toggle:Keybind(Data)
+                Data = Data or { }
+
+                local Keybind = {
+                    Window = Toggle.Window,
+                    Page = Toggle.Page,
+                    Section = Toggle.Section,
+
+                    Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                    Default = Data.Default or Data.default or Enum.KeyCode.E,
+                    Callback = Data.Callback or Data.callback or function() end,
+                    Mode = Data.Mode or Data.mode or "Toggle"
+                }
+
+                local NewKeybind, KeybindItems = Library:CreateKeybind({
+                    Parent = Items["SubElements"],
+                    Page = Keybind.Page,
+                    Section = Keybind.Section,
+                    Flag = Keybind.Flag,
+                    Default = Keybind.Default,
+                    Mode = Keybind.Mode,
+                    Callback = Keybind.Callback
+                })
+
+                return NewKeybind
+            end
+
+            function Toggle:RefreshPosition(Bool)
+                if Bool then 
+                    Items["Indicator"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 24, 0, 0)})
+                else
+                    Items["Indicator"].Instance.Position = UDim2New(0, 60, 0, 0)
+                    Items["Text"].Instance.Position = UDim2New(0, 84, 0, 0)
+                end 
+            end
+
+            Items["Toggle"]:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then 
+                    if Items["SettingsIcon"] and Library:IsMouseOverFrame(Items["SettingsIcon"]) then
+                        return 
+                    end
+                    
+                    Toggle:Set(not Toggle.Value)
+                end
+            end)
+
+            Toggle:Set(Toggle.Default)
+
+            Library.SetFlags[Toggle.Flag] = function(Value)
+                Toggle:Set(Value)
+            end
+
+            Toggle.Section.Elements[#Toggle.Section.Elements+1] = Toggle
+
+            return Toggle 
+        end
+
+        Library.Sections.Button = function(self, Data)
+            Data = Data or { }
+
+            local Button = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Name = Data.Name or Data.name or "Button",
+                Icon = Data.Icon or Data.icon or nil,
+                Callback = Data.Callback or Data.callback or function() end
+            }
+
+            local Items = { } do 
+                Items["Button"] = Instances:Create("TextButton", {
+                    Parent = Button.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    BorderSizePixel = 0,
+                    Size = UDim2New(1, 0, 0, 32),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["Button"]:AddToTheme({BackgroundColor3 = "Element"})
+
+                Items["Accent"] = Instances:Create("Frame", {
+                    Parent = Items["Button"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0, 0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Position = UDim2New(0.5, 0, 0.5, 0)
+                })  --Items["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
+
+                Items["Gradient"] = Instances:Create("UIGradient", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    Enabled = true,
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                })  Items["Gradient"]:AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Instances:Create("UICorner", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Button"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Button"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Button.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.5, 0, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})          
+                
+                if Button.Icon then 
+                    Items["Icon"] = Instances:Create("ImageLabel", {
+                        Parent = Items["Text"].Instance,
+                        Name = "\0",
+                        ImageColor3 = FromRGB(240, 240, 240),
+                        ImageTransparency = 0.30000001192092896,
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        Size = UDim2New(0, 18, 0, 18),
+                        AnchorPoint = Vector2New(1, 0.5),
+                        Image = "rbxassetid://"..Button.Icon,
+                        BackgroundTransparency = 1,
+                        Position = UDim2New(0, -8, 0.5, 0),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(255, 255, 255)
+                    })  Items["Icon"]:AddToTheme({ImageColor3 = "Text"})
+                end                    
+
+                Items["Button"]:OnHover(function()
+                    Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(1, 0, 1, 0), BackgroundTransparency = 0})
+                end)
+
+                Items["Button"]:OnHoverLeave(function()
+                    Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time + 0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 0, 0, 0), BackgroundTransparency = 1})
+                end)
+            end 
+
+            --Button.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Button.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+            function Button:SetVisibility(Bool)
+                Items["Button"].Instance.Visible = Bool
+            end
+
+            function Button:Press()
+                Items["Button"]:ChangeItemTheme({BackgroundColor3 = "Accent"})
+                Items["Button"]:Tween(nil, {BackgroundColor3 = Library.Theme.Accent})
+
+                Items["Text"]:Tween(nil, {TextColor3 = FromRGB(0, 0, 0), TextTransparency = 0})
+
+                if Button.Icon then 
+                    Items["Icon"]:Tween(nil, {ImageColor3 = FromRGB(0, 0, 0), ImageTransparency = 0})
+                end
+
+                task.wait(0.2)
+
+                Library:SafeCall(Button.Callback)
+                Items["Button"]:ChangeItemTheme({BackgroundColor3 = "Element"})
+                Items["Button"]:Tween(nil, {BackgroundColor3 = Library.Theme.Element})
+
+                Items["Text"]:Tween(nil, {TextColor3 = Library.Theme.Text, TextTransparency = 0.3})
+
+                if Button.Icon then 
+                    Items["Icon"]:Tween(nil, {ImageColor3 = Library.Theme.Text, ImageTransparency = 0.3})
+                end
+            end
+
+            Items["Button"]:Connect("MouseButton1Down", function()
+                Button:Press()
+            end)
+
+            return Button
+        end
+
+        Library.Sections.Slider = function(self, Data)
+            Data = Data or { }
+
+            local Slider = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Name = Data.Name or Data.name or "Slider",
+                Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                Min = Data.Min or Data.min or 0,
+                Default = Data.Default or Data.default or 0,
+                Max = Data.Max or Data.max or 100,
+                Suffix = Data.Suffix or Data.suffix or "",
+                Decimals = Data.Decimals or Data.decimals or 1,
+                Callback = Data.Callback or Data.callback or function() end,
+
+                Value = 0,
+                Sliding = false
+            }
+
+            local Items = { } do 
+                Items["Slider"] = Instances:Create("Frame", {
+                    Parent = Slider.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 35),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Slider"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Slider.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["RealSlider"] = Instances:Create("TextButton", {
+                    Parent = Items["Slider"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 1),
+                    BorderSizePixel = 0,
+                    Position = UDim2New(0, 20, 1, -3),
+                    Size = UDim2New(1, -40, 0, 7),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["RealSlider"]:AddToTheme({BackgroundColor3 = "Element"})
+
+                Instances:Create("UICorner", {
+                    Parent = Items["RealSlider"].Instance,
+                    Name = "\0"
+                })
+
+                Items["Accent"] = Instances:Create("Frame", {
+                    Parent = Items["RealSlider"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0.5, 0, 1, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  --Items["Accent"]:AddToTheme({BackgroundColor3 = "Accent"})
+
+                Instances:Create("UICorner", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0"
+                })
+
+                Items["Icon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 16, 0, 12),
+                    AnchorPoint = Vector2New(0.5, 0.5),
+                    Image = "rbxassetid://117786983271442",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, 5, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Instances:Create("UIGradient", {
+                    Parent = Items["Accent"].Instance,
+                    Name = "\0",
+                    Rotation = -102,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(166, 166, 166))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Items["Plus"] = Instances:Create("TextButton", {
+                    Parent = Items["RealSlider"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = "+",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 0.5),
+                    Size = UDim2New(0, 20, 0, 20),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, 0, 0.5, -3),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Plus"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["Minus"] = Instances:Create("TextButton", {
+                    Parent = Items["RealSlider"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = "-",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(1, 0.5),
+                    Size = UDim2New(0, 20, 0, 20),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, -2, 0.5, -2),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Minus"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["Value"] = Instances:Create("TextLabel", {
+                    Parent = Items["Slider"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = "50%",
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    AnchorPoint = Vector2New(1, 0),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, 0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Value"]:AddToTheme({TextColor3 = "Text"})
+
+                Items["RealSlider"]:OnHover(function()
+                    Items["Icon"]:Tween(TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 18, 0, 14)})
+                end)
+
+                Items["RealSlider"]:OnHoverLeave(function()
+                    Items["Icon"]:Tween(TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Size = UDim2New(0, 16, 0, 12)})
+                end)
+            end
+
+            --Slider.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Slider.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+            --Items["Value"].Instance.TextTransparency = 1
+            Items["RealSlider"].Instance.Position = UDim2New(0, 80, 1, -3)
+            Items["Text"].Instance.Position = UDim2New(0, 80, 0, 0)
+
+            function Slider:Get()
+                return Slider.Value 
+            end
+
+            function Slider:SetVisibility(Bool)
+                Items["Slider"].Instance.Visible = Bool
+            end
+
+            function Slider:RefreshPosition(Bool)
+                if Bool then 
+                    Items["RealSlider"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 20, 1, -3)})
+                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                -- Items["Value"].Instance.TextTransparency = 0.3
+                else
+                    Items["RealSlider"].Instance.Position = UDim2New(0, 80, 1, -3)
+                    Items["Text"].Instance.Position = UDim2New(0, 80, 0, 0)
+                -- Items["Value"].Instance.TextTransparency = 1
+                end
+            end
+
+            function Slider:Set(Value)
+                Slider.Value = Library:Round(MathClamp(Value, Slider.Min, Slider.Max), Slider.Decimals)
+                Library.Flags[Slider.Flag] = Slider.Value
+
+                Items["Accent"]:Tween(TweenInfo.new(Library.Tween.Time, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New((Slider.Value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1, 0)})
+                Items["Value"].Instance.Text = StringFormat("%s%s", Slider.Value, Slider.Suffix)
+
+                if Slider.Value >= Slider.Max then 
+                    Items["Icon"].Instance.Position = UDim2New(1, -5, 0.5, 0)
+                else
+                    Items["Icon"].Instance.Position = UDim2New(1, 5, 0.5, 0)
+                end
+
+                if Slider.Callback then 
+                    Library:SafeCall(Slider.Callback, Slider.Value)
+                end
+            end
+
+            Items["Plus"]:Connect("MouseButton1Down", function()
+                Slider:Set(Slider.Value + Slider.Decimals)
+            end)
+
+            Items["Minus"]:Connect("MouseButton1Down", function()
+                Slider:Set(Slider.Value - Slider.Decimals)
+            end)
+
+            local InputChanged 
+            
+            Items["RealSlider"]:Connect("InputBegan", function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    Slider.Sliding = true
+
+                    local SizeX = (Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / Items["RealSlider"].Instance.AbsoluteSize.X
+                    local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
+
+                    Slider:Set(Value)
+
+                    if InputChanged then
+                        return
+                    end
+
+                    InputChanged = Input.Changed:Connect(function()
+                        if Input.UserInputState == Enum.UserInputState.End then
+                            Slider.Sliding = false
+
+                            InputChanged:Disconnect()
+                            InputChanged = nil
+                        end
+                    end)
+                end
+            end)
+
+            Library:Connect(UserInputService.InputChanged, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
+                    if Slider.Sliding then
+                        local SizeX = (Input.Position.X - Items["RealSlider"].Instance.AbsolutePosition.X) / Items["RealSlider"].Instance.AbsoluteSize.X
+                        local Value = ((Slider.Max - Slider.Min) * SizeX) + Slider.Min
+
+                        Slider:Set(Value)
+                    end
+                end
+            end)
+
+            if Slider.Default then
+                Slider:Set(Slider.Default)
+            end
+
+            Library.SetFlags[Slider.Flag] = function(Value)
+                Slider:Set(Value)
+            end
+
+            Slider.Section.Elements[#Slider.Section.Elements+1] = Slider
+            return Slider 
+        end
+
+        Library.Sections.Dropdown = function(self, Data)
+            Data = Data or { }
+
+            local Dropdown = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Name = Data.Name or Data.name or "Dropdown",
+                Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                Items = Data.Items or Data.items or { "One", "Two", "Three" },
+                Default = Data.Default or Data.default or nil,
+                Callback = Data.Callback or Data.callback or function() end,
+                Size = Data.Size or Data.size or 125,
+                OptionHolderSize = Data.OptionHolderSize or Data.optionholder or 125,
+                Multi = Data.Multi or Data.multi or false,
+
+                Value = { },
+                Options = { },
+                OptionsWithIndexes = { },
+                IsOpen = false
+            }
+
+            local Items = { } do 
+                Items["Dropdown"] = Instances:Create("Frame", {
+                    Parent = Dropdown.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 25),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Dropdown"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Dropdown.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["RealDropdown"] = Instances:Create("TextButton", {
+                    Parent = Items["Dropdown"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    Size = UDim2New(0, Dropdown.Size or 125, 0, 25),
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(1, 0),
+                    Position = UDim2New(1, 0, 0, 0),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["RealDropdown"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["RealDropdown"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 6)
+                })
+                
+                Items["Value"] = Instances:Create("TextLabel", {
+                    Parent = Items["RealDropdown"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = "-",
+                    Size = UDim2New(1, -40, 0, 15),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BorderSizePixel = 0,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 10, 0.5, -1),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Value"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["Liner"] = Instances:Create("Frame", {
+                    Parent = Items["RealDropdown"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    Position = UDim2New(1, -25, 0, 0),
+                    Size = UDim2New(0, 2, 1, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(34, 32, 36)
+                })  Items["Liner"]:AddToTheme({BackgroundColor3 = "Outline"})
+                
+                Items["ArrowIcon"] = Instances:Create("ImageLabel", {
+                    Parent = Items["RealDropdown"].Instance,
+                    Name = "\0",
+                    ImageColor3 = FromRGB(141, 141, 150),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 16, 0, 8),
+                    AnchorPoint = Vector2New(1, 0.5),
+                    Image = "rbxassetid://123317177279443",
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(1, -5, 0.5, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+
+                Items["Gradient"] = Instances:Create("UIGradient", {
+                    Parent = Items["ArrowIcon"].Instance,
+                    Name = "\0",
+                    Enabled = false,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(131, 131, 131)), RGBSequenceKeypoint(1, FromRGB(255, 255, 255))}
+                })  Items["Gradient"]:AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+
+                Items["OptionHolder"] = Instances:Create("TextButton", {
+                    Parent = Library.UnusedHolder.Instance,
+                    Text = "",
+                    AutoButtonColor = false,
+                    Name = "\0",
+                    Visible = false,
+                    Position = UDim2New(0, 897, 0, 101),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0, 159, 0, 87),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 25, 29)
+                })  Items["OptionHolder"]:AddToTheme({BackgroundColor3 = "Background"})
+                
+                Instances:Create("UIStroke", {
+                    Parent = Items["OptionHolder"].Instance,
+                    Name = "\0",
+                    Color = FromRGB(35, 33, 38),
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                }):AddToTheme({Color = "Outline"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["OptionHolder"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 5)
+                })
+                
+                Items["Holder"] = Instances:Create("ScrollingFrame", {
+                    Parent = Items["OptionHolder"].Instance,
+                    Name = "\0",
+                    Active = true,
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ScrollBarThickness = 2,
+                    Size = UDim2New(1, -16, 1, -16),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 8, 0, 8),
+                    BackgroundColor3 = FromRGB(255, 255, 255),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BorderSizePixel = 0,
+                    CanvasSize = UDim2New(0, 0, 0, 0)
+                })  Items["Holder"]:AddToTheme({ScrollBarImageColor3 = "Accent"})
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Holder"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 4),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })                
+            end
+
+            --ropdown.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Dropdown.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+            Items["Text"].Instance.Position = UDim2New(0, 30, 0.5, 0)
+            Items["RealDropdown"].Instance.Position = UDim2New(1, 30, 0, 0)
+
+            function Dropdown:Get()
+                return Dropdown.Value
+            end
+
+            function Dropdown:SetVisibility(Bool)
+                Items["Dropdown"].Instance.Visible = Bool
+            end
+
+            function Dropdown:RefreshPosition(Bool)
+                if Bool then
+                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                    Items["RealDropdown"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
+                else
+                    Items["Text"].Instance.Position = UDim2New(0, 30, 0.5, 0)
+                    Items["RealDropdown"].Instance.Position = UDim2New(1, 30, 0, 0)
+                end
+            end
+
+            Items["RealDropdown"]:OnHover(function()
+                if Dropdown.IsOpen then
+                    return 
+                end
+
+                Items["ArrowIcon"]:Tween(nil, {ImageColor3 = FromRGB(255, 255, 255)})
+                Items["Gradient"].Instance.Enabled = true
+            end)
+
+            Items["RealDropdown"]:OnHoverLeave(function()
+                if Dropdown.IsOpen then
+                    return 
+                end
+
+                Items["ArrowIcon"]:Tween(nil, {ImageColor3 = FromRGB(141, 141, 150)})
+                Items["Gradient"].Instance.Enabled = false
+            end)
+
+            local RenderStepped 
+
+            function Dropdown:SetOpen(Bool)
+                if Debounce then 
+                    return
+                end
+
+                Dropdown.IsOpen = Bool
+
+                Debounce = true 
+
+                if Dropdown.IsOpen then 
+                    Items["OptionHolder"].Instance.Visible = true
+                    Items["OptionHolder"].Instance.Parent = Library.Holder.Instance
+
+                    Items["ArrowIcon"]:Tween(nil, {Rotation = 180, ImageColor3 = FromRGB(255, 255, 255)})
+                    Items["Gradient"].Instance.Enabled = true
+                    
+                    Library:Thread(function()
+                        for Index, Value in Dropdown.OptionsWithIndexes do 
+                            task.spawn(function()
+                                Value:RefreshPosition(true)
+                            end)
+                            task.wait(0.05)
+                        end
+                    end)
+                    
+                    RenderStepped = RunService.RenderStepped:Connect(function()
+                        Items["OptionHolder"].Instance.Position = UDim2New(0, Items["RealDropdown"].Instance.AbsolutePosition.X, 0, Items["RealDropdown"].Instance.AbsolutePosition.Y + Items["RealDropdown"].Instance.AbsoluteSize.Y + 5)
+                        Items["OptionHolder"].Instance.Size = UDim2New(0, Items["RealDropdown"].Instance.AbsoluteSize.X, 0, Dropdown.OptionHolderSize)
+                    end)
+
+                    for Index, Value in Library.OpenFrames do 
+                        if Value ~= Dropdown and not Dropdown.Section.IsSettings then 
+                            Value:SetOpen(false)
+                        end
+                    end
+
+                    Library.OpenFrames[Dropdown] = Dropdown 
+                else
+                    if not Dropdown.IsOpen then
+                        for Index, Value in Dropdown.OptionsWithIndexes do 
+                            task.spawn(function()
+                                Value:RefreshPosition(false)
+                            end)
+                        end
+                    end
+
+                    if Library.OpenFrames[Dropdown] then 
+                        Library.OpenFrames[Dropdown] = nil
+                    end
+
+                    if RenderStepped then 
+                        RenderStepped:Disconnect()
+                        RenderStepped = nil
+                    end
+
+                    Items["ArrowIcon"]:Tween(nil, {Rotation = 0, ImageColor3 = FromRGB(141, 141, 150)})
+                    Items["Gradient"].Instance.Enabled = false
+                end
+
+                local Descendants = Items["OptionHolder"].Instance:GetDescendants()
+                TableInsert(Descendants, Items["OptionHolder"].Instance)
+
+                local NewTween
+
+                for Index, Value in Descendants do 
+                    local TransparencyProperty = Tween:GetProperty(Value)
+
+                    if not TransparencyProperty then
+                        continue 
+                    end
+
+                    if not Value.ClassName:find("UI") then 
+                        Value.ZIndex = (Dropdown.IsOpen and Dropdown.Section.IsSettings and 8) or (Dropdown.IsOpen and 3) or 1
+                    end
+
+                    if type(TransparencyProperty) == "table" then 
+                        for _, Property in TransparencyProperty do 
+                            NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                        end
+                    else
+                        NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                    end
+                end
+                
+                NewTween.Tween.Completed:Connect(function()
+                    Debounce = false 
+                    Items["OptionHolder"].Instance.Visible = Dropdown.IsOpen
+                    task.wait(0.2)
+                    Items["OptionHolder"].Instance.Parent = not Dropdown.IsOpen and Library.UnusedHolder.Instance or Library.Holder.Instance
+                end)
+            end
+
+            function Dropdown:Set(Option)
+                if Dropdown.Multi then 
+                    if type(Option) ~= "table" then 
+                        return
+                    end
+
+                    Dropdown.Value = Option
+                    Library.Flags[Dropdown.Flag] = Option
+
+                    for Index, Value in Option do
+                        local OptionData = Dropdown.Options[Value]
+                        
+                        if not OptionData then
+                            continue
+                        end
+
+                        OptionData.Selected = true 
+                        OptionData:Toggle("Active")
+                    end
+
+                    Items["Value"].Instance.Text = TableConcat(Option, ", ")
+                else
+                    if not Dropdown.Options[Option] then
+                        return
+                    end
+
+                    local OptionData = Dropdown.Options[Option]
+
+                    Dropdown.Value = Option
+                    Library.Flags[Dropdown.Flag] = Option
+
+                    for Index, Value in Dropdown.Options do
+                        if Value ~= OptionData then
+                            Value.Selected = false 
+                            Value:Toggle("Inactive")
+                        else
+                            Value.Selected = true 
+                            Value:Toggle("Active")
+                        end
+                    end
+
+                    Items["Value"].Instance.Text = Option
+                end
+
+                if Dropdown.Callback then   
+                    Library:SafeCall(Dropdown.Callback, Dropdown.Value)
+                end
+            end
+
+            function Dropdown:Add(Option)
+                local OptionButton = Instances:Create("TextButton", {
+                    Parent = Items["Holder"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 20),
+                    BorderSizePixel = 0,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                local OptionAccent = Instances:Create("Frame", {
+                    Parent = OptionButton.Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0.5, 0),
+                    Size = UDim2New(0, 6, 0, 6),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  --OptionAccent:AddToTheme({BackgroundColor3 = "Accent"})
+
+                Instances:Create("UIGradient", {
+                    Parent = OptionAccent.Instance,
+                    Name = "\0",
+                    Enabled = true,
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Instances:Create("UICorner", {
+                    Parent = OptionAccent.Instance,
+                    Name = "\0"
+                })
+                
+                local OptionText = Instances:Create("TextLabel", {
+                    Parent = OptionAccent.Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(255, 255, 255),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Option,
+                    Size = UDim2New(0, 0, 0, 15),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 30, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  OptionText:AddToTheme({TextColor3 = "Text"})
+                
+                local OptionData = {
+                    Button = OptionButton,
+                    Name = Option,
+                    OptionText = OptionText,
+                    OptionAccent = OptionAccent,
+                    Selected = false
+                }
+                
+                function OptionData:Toggle(Value)
+                    if Value == "Active" then
+                        OptionText:Tween(nil, {TextTransparency = 0, Position = UDim2New(0, 15, 0.5, 0)})
+                        OptionAccent:Tween(nil, {BackgroundTransparency = 0})
+                    else
+                        OptionText:Tween(nil, {TextTransparency = 0.3, Position = UDim2New(0, 0, 0.5, 0)})
+                        OptionAccent:Tween(nil, {BackgroundTransparency = 1})
+                    end
+                end
+
+                function OptionData:RefreshPosition(Bool)
+                    if Bool then 
+                        if OptionData.Selected then
+                            OptionAccent:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 15, 0.5, 0)})
+                        else
+                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                        end
+                    else
+                        if OptionData.Selected then
+                            OptionAccent.Instance.Position = UDim2New(0, 30, 0.5, 0)
+                            OptionText.Instance.Position = UDim2New(0, 45, 0.5, 0)
+                        else
+                            OptionText.Instance.Position = UDim2New(0, 30, 0.5, 0)
+                        end
+                    end
+
+                    --if Bool then
+                        --OptionAccent:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                    --else
+                        --OptionAccent.Instance.Position = UDim2New(0, 30, 0.5, 0)
+                    --end
+                    
+                    --[[
+                    if Bool then 
+                        if OptionData.Selected then 
+                            OptionAccent:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 15, 0.5, 0)})
+                        else
+                            OptionText:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0.5, 0)})
+                        end
+                    else
+                        if OptionData.Selected then
+                            OptionAccent.Instance.Position = UDim2New(0, 30, 0.5, 0)
+                            OptionText.Instance.Position = UDim2New(0, 45, 0.5, 0)
+                        else
+                            OptionText.Instance.Position = UDim2New(0, 30, 0.5, 0)
+                        end
+                    end
+                    --]]
+                end
+
+                function OptionData:Set()
+                    OptionData.Selected = not OptionData.Selected
+
+                    if Dropdown.Multi then 
+                        local Index = TableFind(Dropdown.Value, OptionData.Name)
+
+                        if Index then 
+                            TableRemove(Dropdown.Value, Index)
+                        else
+                            TableInsert(Dropdown.Value, OptionData.Name)
+                        end
+
+                        OptionData:Toggle(Index and "Inactive" or "Active")
+
+                        Library.Flags[Dropdown.Flag] = Dropdown.Value
+
+                        local TextFormat = #Dropdown.Value > 0 and TableConcat(Dropdown.Value, ", ") or "..."
+                        Items["Value"].Instance.Text = TextFormat
+                    else
+                        if OptionData.Selected then 
+                            Dropdown.Value = OptionData.Name
+                            Library.Flags[Dropdown.Flag] = OptionData.Name
+
+                            OptionData.Selected = true
+                            OptionData:Toggle("Active")
+
+                            for Index, Value in Dropdown.Options do 
+                                if Value ~= OptionData then
+                                    Value.Selected = false 
+                                    Value:Toggle("Inactive")
+                                end
+                            end
+
+                            Items["Value"].Instance.Text = OptionData.Name
+                        else
+                            Dropdown.Value = nil
+                            Library.Flags[Dropdown.Flag] = nil
+
+                            OptionData.Selected = false
+                            OptionData:Toggle("Inactive")
+
+                            Items["Value"].Instance.Text = "..."
+                        end
+                    end
+
+                    if Dropdown.Callback then
+                        Library:SafeCall(Dropdown.Callback, Dropdown.Value)
+                    end
+                end
+
+                OptionData.Button:Connect("MouseButton1Down", function()
+                    OptionData:Set()
+                end)
+
+                Dropdown.Options[OptionData.Name] = OptionData
+                Dropdown.OptionsWithIndexes[#Dropdown.OptionsWithIndexes+1] = OptionData
+                OptionData:RefreshPosition(false)
+
+                return OptionData
+            end
+
+            function Dropdown:Remove(Option)
+                if Dropdown.Options[Option] then
+                    Dropdown.Options[Option].Button:Clean()
+                    Dropdown.Options[Option] = nil
+                end
+            end
+
+            function Dropdown:Refresh(List, DefaultVal)
+                local OptionsToRemove = {}
+                for Name, _ in pairs(Dropdown.Options) do
+                    table.insert(OptionsToRemove, Name)
+                end
+                for _, Name in ipairs(OptionsToRemove) do
+                    Dropdown:Remove(Name)
+                end
+                Dropdown.Options = {}
+                Dropdown.OptionsWithIndexes = {}
+                for Index, Value in ipairs(List) do
+                    Dropdown:Add(Value)
+                end
+                if DefaultVal then
+                    Dropdown:Set(DefaultVal)
+                else
+                    Dropdown.Value = nil
+                    Library.Flags[Dropdown.Flag] = nil
+                    Items["Value"].Instance.Text = "..." 
+                end
+            end
+
+            Items["RealDropdown"]:Connect("MouseButton1Down", function()
+                Dropdown:SetOpen(not Dropdown.IsOpen)
+            end)
+
+            Library:Connect(UserInputService.InputBegan, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    if Dropdown.IsOpen then
+                        if Library:IsMouseOverFrame(Items["OptionHolder"]) then
+                            return
+                        end
+
+                        Dropdown:SetOpen(false)
+                    end
+                end
+            end)
+
+            Items["RealDropdown"]:Connect("Changed", function(Property)
+                if Property == "AbsolutePosition" and Dropdown.IsOpen then
+                    Dropdown.IsOpen = not Library:IsClipped(Items["OptionHolder"].Instance, Dropdown.Section.Items["Section"].Instance.Parent)
+                    Items["OptionHolder"].Instance.Visible = Dropdown.IsOpen
+                end
+            end)
+
+            for Index, Value in Dropdown.Items do 
+                Dropdown:Add(Value)
+            end
+
+            if Dropdown.Default then 
+                Dropdown:Set(Dropdown.Default)
+            end
+
+            Library.SetFlags[Dropdown.Flag] = function(Value)
+                Dropdown:Set(Value)
+            end
+
+            Dropdown.Section.Elements[#Dropdown.Section.Elements+1] = Dropdown
+            return Dropdown
+        end
+
+        Library.Sections.Label = function(self, Name)
+            local Label = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Name = Name or "Label"
+            }
+
+            local Items = { } do 
+                Items["Label"] = Instances:Create("Frame", {
+                    Parent = Label.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 20),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Label"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Label.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 30, 0, 5),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})          
+            end
+
+            --Label.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Label.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+            function Label:SetText(Text)
+                Text = tostring(Text)
+                Items["Text"].Instance.Text = Text
+            end
+
+            function Label:SetVisibility(Bool)
+                Items["Label"].Instance.Visible = Bool
+            end
+
+            function Label:RefreshPosition(Bool)
+                if Bool then 
+                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 5)})
+
+                    if Items["SubElements"] then
+                        Items["SubElements"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
+                        Tween:Create(Items["Label"].Instance:FindFirstChild("nig"), TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, -16, 1, -6)}, true)
+                    end
+                else 
+                    Items["Text"].Instance.Position = UDim2New(0, 30, 0, 5)
+
+                    if Items["SubElements"] then
+                        Items["SubElements"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 30, 0, 30)})
+                        Tween:Create(Items["Label"].Instance:FindFirstChild("nig"), TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 30, 1, -6)}, true)
+                    end
+                end
+            end
+
+            function Label:Colorpicker(Data)
+                Data = Data or { }
+
+                local Colorpicker = {
+                    Window = Label.Window,
+                    Page = Label.Page,
+                    Section = Label.Section,
+
+                    Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                    Default = Data.Default or Data.default or Color3.fromRGB(255, 255, 255),
+                    Callback = Data.Callback or Data.callback or function() end,
+                    Alpha = Data.Alpha or Data.alpha or false
+                }
+
+                if not Items["SubElements"] then
+                    Items["SubElements"] = Instances:Create("Frame", {
+                        Parent = Items["Label"].Instance,
+                        Name = "\0",
+                        Size = UDim2New(1, 0, 0, 30),
+                        Position = UDim2New(0, 0, 0, 30),
+                        BorderColor3 = FromRGB(0, 0, 0),
+                        ZIndex = 2,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = FromRGB(27, 26, 29)
+                    })  Items["SubElements"]:AddToTheme({BackgroundColor3 = "Element"})
+                    
+                    Instances:Create("UICorner", {
+                        Parent = Items["SubElements"].Instance,
+                        Name = "\0",
+                        CornerRadius = UDimNew(0, 5)
+                    })
+                    
+                    Instances:Create("UIListLayout", {
+                        Parent = Items["SubElements"].Instance,
+                        Name = "\0",
+                        VerticalAlignment = Enum.VerticalAlignment.Center,
+                        FillDirection = Enum.FillDirection.Horizontal,
+                        Padding = UDimNew(0, 5),
+                        SortOrder = Enum.SortOrder.LayoutOrder
+                    })
+
+                    Instances:Create("UIPadding", {
+                        Parent = Items["SubElements"].Instance,
+                        Name = "\0",
+                        PaddingLeft = UDimNew(0, 6)
+                    })                
+                end
+
+                --Label.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Label.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+                local NewColorpicker, ColorpickerItems = Library:CreateColorpicker({
+                    Parent = Items["SubElements"],
+                    Page = Colorpicker.Page,
+                    Section = Colorpicker.Section,
+                    Flag = Colorpicker.Flag,
+                    Default = Colorpicker.Default,
+                    Callback = Colorpicker.Callback,
+                    Parent2 = Items["Label"],
+                    Alpha = Colorpicker.Alpha
+                })
+
+                return NewColorpicker
+            end
+
+            Label.Section.Elements[#Label.Section.Elements+1] = Label
+            return Label
+        end
+
+        Library.Sections.Keybind = function(self, Data)
+            Data = Data or { }
+
+            local Keybind = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Name = Data.Name or Data.name or "Keybind",
+                Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                Default = Data.Default or Data.default or Enum.KeyCode.RightShift,
+                Callback = Data.Callback or Data.callback or function() end,
+                Mode = Data.Mode or Data.mode or Enum.KeyCode.RightShift,
+
+                Value = "",
+                ModeSelected = "",
+                Toggled = false,
+                Picking = false
+            }
+
+            local Items = { } do
+                Items["Label"] = Instances:Create("Frame", {
+                    Parent = Keybind.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 20),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["SubElements"] = Instances:Create("Frame", {
+                    Parent = Items["Label"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(1, 0, 0, 30),
+                    Position = UDim2New(0, 0, 0, 30),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["SubElements"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["SubElements"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 5)
+                })
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["SubElements"].Instance,
+                    Name = "\0",
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    Padding = UDimNew(0, 5),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["SubElements"].Instance,
+                    Name = "\0",
+                    PaddingLeft = UDimNew(0, 6)
+                })
+                
+                Items["KeyButton"] = Instances:Create("TextButton", {
+                    Parent = Items["SubElements"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = "MouseButton2",
+                    AutoButtonColor = false,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    SelectionOrder = 2,
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["KeyButton"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["Text"] = Instances:Create("TextLabel", {
+                    Parent = Items["Label"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Keybind.Name,
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    Size = UDim2New(0, 0, 0, 15),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0, 5),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Text"]:AddToTheme({TextColor3 = "Text"})
+                
+                Items["Modes"] = Instances:Create("Frame", {
+                    Parent = Items["Label"].Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(1, 0),
+                    Position = UDim2New(1, 0, 0, 0),
+                    Size = UDim2New(0, 200, 0, 25),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["Modes"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Modes"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 5)
+                })
+                
+                Items["Background"] = Instances:Create("Frame", {
+                    Parent = Items["Modes"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(0.35, 0, 1, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  --Items["Background"]:AddToTheme({BackgroundColor3 = "Accent"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 5)
+                })
+                
+                Instances:Create("UIGradient", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(166, 166, 166))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Items["Toggle"] = Instances:Create("TextButton", {
+                    Parent = Items["Modes"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    TextTransparency = 0.30000001192092896,
+                    Text = "Toggle",
+                    AutoButtonColor = false,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(0.35, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0, -1),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Toggle"]:AddToTheme({TextColor3 = function()
+                    return Library.Theme.Text
+                end})
+                
+                Items["Hold"] = Instances:Create("TextButton", {
+                    Parent = Items["Modes"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.20000000298023224,
+                    Text = "Hold",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 0),
+                    Size = UDim2New(0.35, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.35, 0, 0, -1),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Hold"]:AddToTheme({TextColor3 = function()
+                    return Library.Theme.Text
+                end})        
+                
+                Items["Always"] = Instances:Create("TextButton", {
+                    Parent = Items["Modes"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    TextTransparency = 0.20000000298023224,
+                    Text = "Always",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutoButtonColor = false,
+                    AnchorPoint = Vector2New(0, 0),
+                    Size = UDim2New(0.4, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0.7, -12, 0, -1),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Always"]:AddToTheme({TextColor3 = function()
+                    return Library.Theme.Text
+                end})              
+            end
+
+            --Keybind.Section.Items["Fade"].Instance.Size = UDim2New(1, 0, 0, Keybind.Section.Items["Content"].Instance.AbsoluteSize.X - 180)
+
+            local KeyListItem 
+
+            if Library.KeyList then 
+                KeyListItem = Library.KeyList:Add("", "")
+            end
+
+            local Update = function()
+                if KeyListItem then 
+                    KeyListItem:Set(Data.Name, Keybind.Value)
+                    KeyListItem:SetStatus(Keybind.Toggled)
+                end
+            end
+
+            function Keybind:RefreshPosition(Bool)
+                if Bool then 
+                    Items["Text"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 5)})
+                    Items["SubElements"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
+                    Items["Modes"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(1, 0, 0, 0)})
+                else
+                    Items["Text"].Instance.Position = UDim2New(0, 30, 0, 5)
+                    Items["SubElements"].Instance.Position = UDim2New(0, 30, 0, 30)
+                    Items["Modes"].Instance.Position = UDim2New(1, 30, 0, 0)
+                end
+            end
+
+            function Keybind:SetMode(Mode) -- hard coded
+                if Mode == "Toggle" then
+                    Items["Background"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0), Size = UDim2New(0.35, 0, 1, 0)})
+                    Items["Toggle"]:ChangeItemTheme({TextColor3 = function()
+                        return FromRGB(0, 0, 0)
+                    end})
+                    Items["Toggle"]:Tween(nil, {TextColor3 = FromRGB(0, 0, 0)})
+
+                    Items["Hold"]:ChangeItemTheme({TextColor3 = function()
+                        return Library.Theme.Text
+                    end})
+                    Items["Hold"]:Tween(nil, {TextColor3 = Library.Theme.Text})
+
+                    Items["Always"]:ChangeItemTheme({TextColor3 = function()
+                        return Library.Theme.Text
+                    end})
+                    Items["Always"]:Tween(nil, {TextColor3 = Library.Theme.Text})
+                elseif Mode == "Hold" then
+                    Items["Background"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(0.35, 0, 0, 0), Size = UDim2New(0.35, 0, 1, 0)})
+                
+                    Items["Toggle"]:ChangeItemTheme({TextColor3 = function()
+                        return Library.Theme.Text
+                    end})
+                    Items["Toggle"]:Tween(nil, {TextColor3 = Library.Theme.Text})
+
+                    Items["Hold"]:ChangeItemTheme({TextColor3 = function()
+                        return FromRGB(0, 0, 0)
+                    end})
+                    Items["Hold"]:Tween(nil, {TextColor3 = FromRGB(0, 0, 0)})
+
+                    Items["Always"]:ChangeItemTheme({TextColor3 = function()
+                        return Library.Theme.Text
+                    end})
+                    Items["Always"]:Tween(nil, {TextColor3 = Library.Theme.Text})
+                elseif Mode == "Always" then
+                    Items["Background"]:Tween(TweenInfo.new(0.4, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = UDim2New(0.7, 0, 0, 0), Size = UDim2New(0.3, 0, 1, 0)})
+                
+                    Items["Toggle"]:ChangeItemTheme({TextColor3 = function()
+                        return Library.Theme.Text
+                    end})
+                    Items["Toggle"]:Tween(nil, {TextColor3 = Library.Theme.Text})
+
+                    Items["Hold"]:ChangeItemTheme({TextColor3 = function()
+                        return Library.Theme.Text
+                    end})
+                    Items["Hold"]:Tween(nil, {TextColor3 = Library.Theme.Text})
+
+                    Items["Always"]:ChangeItemTheme({TextColor3 = function()
+                        return FromRGB(0, 0, 0)
+                    end})
+                    Items["Always"]:Tween(nil, {TextColor3 = FromRGB(0, 0, 0)})
+                end
+
+                Library.Flags[Keybind.Flag] = {
+                    Mode = Keybind.ModeSelected,
+                    Key = Keybind.Key,
+                    Toggled = Keybind.Toggled
+                }
+
+                if Data.Callback then 
+                    Library:SafeCall(Data.Callback, Keybind.Toggled)
+                end
+            end
+
+            function Keybind:Press(Bool)
+                if Keybind.ModeSelected == "Toggle" then 
+                    Keybind.Toggled = not Keybind.Toggled
+                elseif Keybind.ModeSelected == "Hold" then 
+                    Keybind.Toggled = Bool
+                elseif Keybind.ModeSelected == "Always" then 
+                    Keybind.Toggled = true
+                end
+
+                Library.Flags[Keybind.Flag] = {
+                    Mode = Keybind.ModeSelected,
+                    Key = Keybind.Key,
+                    Toggled = Keybind.Toggled
+                }
+
+                if Data.Callback then 
+                    Library:SafeCall(Data.Callback, Keybind.Toggled)
+                end
+
+                Update()
+            end
+
+            function Keybind:Get()
+                return Keybind.Key, Keybind.ModeSelected, Keybind.Toggled
+            end
+
+            function Keybind:Set(Key)
+                if StringFind(tostring(Key), "Enum") then 
+                    Keybind.Key = tostring(Key)
+
+                    Key = Key.Name == "Backspace" and "None" or Key.Name
+
+                    local KeyString = Keys[Keybind.Key] or StringGSub(Key, "Enum.", "") or "None"
+                    local TextToDisplay = StringGSub(StringGSub(KeyString, "KeyCode.", ""), "UserInputType.", "") or "None"
+
+                    Keybind.Value = TextToDisplay
+                    Items["KeyButton"].Instance.Text = TextToDisplay
+
+                    Library.Flags[Keybind.Flag] = {
+                        Mode = Keybind.ModeSelected,
+                        Key = Keybind.Key,
+                        Toggled = Keybind.Toggled
+                    }
+
+                    if Data.Callback then 
+                        Library:SafeCall(Data.Callback, Keybind.Toggled)
+                    end
+
+                    Update()
+                elseif type(Key) == "table" then
+                    local RealKey = Key.Key == "Backspace" and "None" or Key.Key
+                    Keybind.Key = tostring(Key.Key)
+
+                    if Key.ModeSelected then
+                        Keybind.ModeSelected = Key.Mode
+                        Keybind:SetMode(Key.Mode)
+                    else
+                        Keybind.ModeSelected = "Toggle"
+                        Keybind:SetMode("Toggle")
+                    end
+
+                    local KeyString = Keys[Keybind.Key] or StringGSub(tostring(RealKey), "Enum.", "") or RealKey
+                    local TextToDisplay = KeyString and StringGSub(StringGSub(KeyString, "KeyCode.", ""), "UserInputType.", "") or "None"
+
+                    TextToDisplay = StringGSub(StringGSub(KeyString, "KeyCode.", ""), "UserInputType.", "")
+
+                    Keybind.Value = TextToDisplay
+                    Items["KeyButton"].Instance.Text = TextToDisplay
+
+                    if Data.Callback then 
+                        Library:SafeCall(Data.Callback, Keybind.Toggled)
+                    end
+
+                    Update()
+                elseif TableFind({"Toggle", "Hold", "Always"}, Key) then
+                    Keybind.ModeSelected = Key
+                    Keybind:SetMode(Key)
+
+                    if Data.Callback then 
+                        Library:SafeCall(Data.Callback, Keybind.Toggled)
+                    end
+
+                    Update()
+                end
+
+                --Items["KeyButton"].Instance.Position = UDim2New(0, Data.Text.Instance.TextBounds.X + 12, 0, 0)
+                Keybind.Picking = false
+            end
+
+            Items["KeyButton"]:Connect("MouseButton1Click", function()
+                Keybind.Picking = true 
+
+                Items["KeyButton"].Instance.Text = "."
+                Library:Thread(function()
+                    local Count = 1
+
+                    while true do 
+                        if not Keybind.Picking then 
+                            break
+                        end
+
+                        if Count == 4 then
+                            Count = 1
+                        end
+
+                        Items["KeyButton"].Instance.Text = Count == 1 and "." or Count == 2 and ".." or Count == 3 and "..."
+                        Count += 1
+                        task.wait(0.35)
+                    end
+                end)
+
+                local InputBegan
+                InputBegan = UserInputService.InputBegan:Connect(function(Input)
+                    if Input.UserInputType == Enum.UserInputType.Keyboard then 
+                        Keybind:Set(Input.KeyCode)
+                    else
+                        Keybind:Set(Input.UserInputType)
+                    end
+
+                    InputBegan:Disconnect()
+                    InputBegan = nil
+                end)
+            end)
+
+            Library:Connect(UserInputService.InputBegan, function(Input)
+                if Keybind.Value == "None" then
+                    return
+                end
+
+                if tostring(Input.KeyCode) == Keybind.Key then
+                    if Keybind.ModeSelected == "Toggle" then 
+                        Keybind:Press()
+                    elseif Keybind.ModeSelected == "Hold" then 
+                        Keybind:Press(true)
+                    elseif Keybind.ModeSelected == "Always" then 
+                        Keybind:Press(true)
+                    end
+                elseif tostring(Input.UserInputType) == Keybind.Key then
+                    if Keybind.ModeSelected == "Toggle" then 
+                        Keybind:Press()
+                    elseif Keybind.ModeSelected == "Hold" then 
+                        Keybind:Press(true)
+                    elseif Keybind.ModeSelected == "Always" then 
+                        Keybind:Press(true)
+                    end
+                end
+
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                    if not Keybind.IsOpen then
+                        return
+                    end
+
+                    if Library:IsMouseOverFrame(Items["KeybindWindow"]) or Library:IsMouseOverFrame(Items["OptionHolder"]) then
+                        return
+                    end
+
+                    Keybind:SetOpen(false)
+                end
+            end)
+
+            Library:Connect(UserInputService.InputEnded, function(Input)
+                if Keybind.Value == "None" then
+                    return
+                end
+
+                if tostring(Input.KeyCode) == Keybind.Key then
+                    if Keybind.ModeSelected == "Hold" then 
+                        Keybind:Press(false)
+                    elseif Keybind.ModeSelected == "Always" then 
+                        Keybind:Press(true)
+                    end
+                elseif tostring(Input.UserInputType) == Keybind.Key then
+                    if Keybind.ModeSelected == "Hold" then 
+                        Keybind:Press(false)
+                    elseif Keybind.ModeSelected == "Always" then 
+                        Keybind:Press(true)
+                    end
+                end
+            end)
+
+            Items["Toggle"]:Connect("MouseButton1Down", function()
+                Keybind.ModeSelected = "Toggle"
+                Keybind:SetMode("Toggle")
+            end)
+
+            Items["Hold"]:Connect("MouseButton1Down", function()
+                Keybind.ModeSelected = "Hold"
+                Keybind:SetMode("Hold")
+            end)
+
+            Items["Always"]:Connect("MouseButton1Down", function()
+                Keybind.ModeSelected = "Always"
+                Keybind:SetMode("Always")
+            end)
+
+            if Keybind.Default then 
+                Keybind:Set({
+                    Mode = Keybind.Mode or "Toggle",
+                    Key = Keybind.Default,
+                })
+            end
+
+            Library.SetFlags[Keybind.Flag] = function(Value)
+                Keybind:Set(Value)
+            end
+
+            Keybind.Section.Elements[#Keybind.Section.Elements+1] = Keybind
+            return Keybind 
+        end
+
+        Library.Sections.Textbox = function(self, Data)
+            Data = Data or { }
+
+            local Textbox = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                Default = Data.Default or Data.default or "",
+                Callback = Data.Callback or Data.callback or function() end,
+                Placeholder = Data.Placeholder or Data.placeholder or "Placeholder",
+                Numeric = Data.Numeric or Data.numeric or false,
+                Finished = Data.Finished or Data.finished or false,
+
+                Value = ""
+            }
+
+            local Items = { } do 
+                Items["Textbox"] = Instances:Create("Frame", {
+                    Parent = Textbox.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    Active = true,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    BackgroundTransparency = 1,
+                    Selectable = true,
+                    Size = UDim2New(1, 0, 0, 32),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                }) 
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Textbox"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Background"] = Instances:Create("Frame", {
+                    Parent = Items["Textbox"].Instance,
+                    Name = "\0",
+                    Active = true,
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Size = UDim2New(1, 0, 1, 0),
+                    Selectable = true,
+                    ZIndex = 2,
+                    ClipsDescendants = true,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["Background"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 4)
+                })
+                
+                Items["Input"] = Instances:Create("TextBox", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    ZIndex = 2,
+                    Size = UDim2New(1, -20, 0, 15),
+                    Position = UDim2New(0, 10, 0, 8),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    PlaceholderColor3 = FromRGB(185, 185, 185),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    PlaceholderText = Textbox.Placeholder,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  Items["Input"]:AddToTheme({TextColor3 = "Text"})               
+            end
+            
+            function Textbox:Get()
+                return Textbox.Value
+            end
+
+            function Textbox:SetVisibility(Bool)
+                Items["Textbox"].Instance.Visible = Bool
+            end
+
+            function Textbox:RefreshPosition(Bool)
+                if Bool then
+                    Items["Background"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                else
+                    Items["Background"].Instance.Position = UDim2New(0, 30, 0, 0)
+                end
+            end
+
+            function Textbox:Set(Value)
+                if Textbox.Numeric then
+                    if (not tonumber(Value)) and StringLen(tostring(Value)) > 0 then
+                        Value = Textbox.Value
+                    end
+                end
+
+                Textbox.Value = Value
+                Items["Input"].Instance.Text = Value
+                Library.Flags[Textbox.Flag] = Value
+
+                if Textbox.Callback then
+                    Library:SafeCall(Textbox.Callback, Value)
+                end
+            end
+
+            if Textbox.Finished then 
+                Items["Input"]:Connect("FocusLost", function(PressedEnterQuestionMark)
+                    if PressedEnterQuestionMark then
+                        Textbox:Set(Items["Input"].Instance.Text)
+                    end
+                end)
+            else
+                Library:Connect(Items["Input"].Instance:GetPropertyChangedSignal("Text"), function()
+                    Textbox:Set(Items["Input"].Instance.Text)
+                end)
+            end
+
+            if Textbox.Default then
+                Textbox:Set(Textbox.Default)
+            end
+
+            Library.SetFlags[Textbox.Flag] = function(Value)
+                Textbox:Set(Value)
+            end
+
+            Textbox.Section.Elements[#Textbox.Section.Elements+1] = Textbox
+            return Textbox
+        end
+
+        Library.Sections.Listbox = function(self, Data)
+            -- basically just dropdowns so i jsut copied dropdowns
+            Data = Data or { }
+
+            local Dropdown = {
+                Window = self.Window,
+                Page = self.Page,
+                Section = self,
+
+                Flag = Data.Flag or Data.flag or Library:NextFlag(),
+                Items = Data.Items or Data.items or { "One", "Two", "Three" },
+                Default = Data.Default or Data.default or nil,
+                Callback = Data.Callback or Data.callback or function() end,
+                Size = Data.Size or Data.size or 125,
+                Multi = Data.Multi or Data.multi or false,
+
+                Value = { },
+                Options = { },
+                IsOpen = false
+            }
+
+            local Items = { } do 
+                Items["Listbox"] = Instances:Create("Frame", {
+                    Parent = Dropdown.Section.Items["Content"].Instance,
+                    Name = "\0",
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, Dropdown.Size),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                Items["Search"] = Instances:Create("TextBox", {
+                    Parent = Items["Listbox"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    CursorPosition = -1,
+                    TextColor3 = FromRGB(240, 240, 240),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    ZIndex = 2,
+                    Size = UDim2New(1, 0, 0, 30),
+                    BorderSizePixel = 0,
+                    PlaceholderColor3 = FromRGB(185, 185, 185),
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    PlaceholderText = "Search..",
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["Search"]:AddToTheme({TextColor3 = "Text", BackgroundColor3 = "Element"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Search"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 6)
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["Search"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 4),
+                    PaddingLeft = UDimNew(0, 8)
+                })
+
+                Items["Background"] = Instances:Create("Frame", {
+                    Parent = Items["Listbox"].Instance,
+                    Name = "\0",
+                    Active = true,
+                    Size = UDim2New(1, 0, 1, -30),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Position = UDim2New(0, 0, 0, 30),
+                    BackgroundColor3 = FromRGB(27, 26, 29),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                })  Items["Background"]:AddToTheme({BackgroundColor3 = "Element"})
+                
+                Items["Holder"] = Instances:Create("ScrollingFrame", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    ScrollBarImageColor3 = FromRGB(0, 0, 0),
+                    Active = true,
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ScrollBarThickness = 2,
+                    Size = UDim2New(1, -4, 1, -8),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Position = UDim2New(0, 0, 0, 4),
+                    BackgroundColor3 = FromRGB(27, 26, 29),
+                    ZIndex = 2,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    CanvasSize = UDim2New(0, 0, 0, 0)
+                })  Items["Holder"]:AddToTheme({ScrollBarImageColor3 = "Accent"})
+                
+                Instances:Create("UICorner", {
+                    Parent = Items["Background"].Instance,
+                    Name = "\0",
+                    CornerRadius = UDimNew(0, 6)
+                })
+                
+                Instances:Create("UIListLayout", {
+                    Parent = Items["Holder"].Instance,
+                    Name = "\0",
+                    Padding = UDimNew(0, 4),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
+                
+                Instances:Create("UIPadding", {
+                    Parent = Items["Holder"].Instance,
+                    Name = "\0",
+                    PaddingTop = UDimNew(0, 8),
+                    PaddingBottom = UDimNew(0, 8),
+                    PaddingRight = UDimNew(0, 12),
+                    PaddingLeft = UDimNew(0, 8)
+                })      
+                
+                Items["_"] = Instances:Create("Frame", {
+                    Parent = Items["Listbox"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(1, 0, 0, 10),
+                    Position = UDim2New(0, 0, 0, 25),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29)
+                })  Items["_"]:AddToTheme({BackgroundColor3 = "Element"})
+
+                Instances:Create("Frame", {
+                    Parent = Items["_"].Instance,
+                    Name = "\0",
+                    Size = UDim2New(1, 0, 0, 1),
+                    Position = UDim2New(0, 0, 1, -3),
+                    AnchorPoint = Vector2New(0, 1),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    ZIndex = 2,
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(27, 26, 29),
+                }):AddToTheme({BackgroundColor3 = "Outline"})
+            end
+
+            function Dropdown:Get()
+                return Dropdown.Value
+            end
+
+            function Dropdown:SetVisibility(Bool)
+                Items["Listbox"].Instance.Visible = Bool
+            end
+
+            function Dropdown:RefreshPosition(Bool)
+                if Bool then
+                    Items["Background"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 30)})
+                    Items["Search"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+                    Items["_"]:Tween(TweenInfo.new(1, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 25)})
+                else
+                    Items["Background"].Instance.Position = UDim2New(0, 30, 0, 30)
+                    Items["Search"].Instance.Position = UDim2New(0, 30, 0, 0)
+                    Items["_"].Instance.Position = UDim2New(0, 30, 0, 25)
+                end
+            end
+
+            function Dropdown:Set(Option)
+                if Dropdown.Multi then 
+                    if type(Option) ~= "table" then 
+                        return
+                    end
+
+                    Dropdown.Value = Option
+                    Library.Flags[Dropdown.Flag] = Option
+
+                    for Index, Value in Option do
+                        local OptionData = Dropdown.Options[Value]
+                        
+                        if not OptionData then
+                            continue
+                        end
+
+                        OptionData.Selected = true 
+                        OptionData:Toggle("Active")
+                    end
+                else
+                    if not Dropdown.Options[Option] then
+                        return
+                    end
+
+                    local OptionData = Dropdown.Options[Option]
+
+                    Dropdown.Value = Option
+                    Library.Flags[Dropdown.Flag] = Option
+
+                    for Index, Value in Dropdown.Options do
+                        if Value ~= OptionData then
+                            Value.Selected = false 
+                            Value:Toggle("Inactive")
+                        else
+                            Value.Selected = true 
+                            Value:Toggle("Active")
+                        end
+                    end
+                end
+
+                if Dropdown.Callback then   
+                    Library:SafeCall(Dropdown.Callback, Dropdown.Value)
+                end
+            end
+
+            function Dropdown:Add(Option)
+                local OptionButton = Instances:Create("TextButton", {
+                    Parent = Items["Holder"].Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(0, 0, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
+                    BackgroundTransparency = 1,
+                    Size = UDim2New(1, 0, 0, 20),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })
+                
+                local OptionAccent = Instances:Create("Frame", {
+                    Parent = OptionButton.Instance,
+                    Name = "\0",
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BackgroundTransparency = 1,
+                    ZIndex = 2,
+                    Position = UDim2New(0, 0, 0.5, 0),
+                    Size = UDim2New(0, 6, 0, 6),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  --OptionAccent:AddToTheme({BackgroundColor3 = "Accent"})
+                
+                Instances:Create("UIGradient", {
+                    Parent = OptionAccent.Instance,
+                    Name = "\0",
+                    Enabled = true,
+                    Rotation = -115,
+                    Color = RGBSequence{RGBSequenceKeypoint(0, FromRGB(255, 255, 255)), RGBSequenceKeypoint(1, FromRGB(143, 143, 143))}
+                }):AddToTheme({Color = function()
+                    return RGBSequence{RGBSequenceKeypoint(0, Library.Theme.Accent), RGBSequenceKeypoint(1, Library.Theme.AccentGradient)}
+                end})
+                
+                Instances:Create("UICorner", {
+                    Parent = OptionAccent.Instance,
+                    Name = "\0"
+                })
+                
+                local OptionText = Instances:Create("TextLabel", {
+                    Parent = OptionButton.Instance,
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextColor3 = FromRGB(255, 255, 255),
+                    TextTransparency = 0.30000001192092896,
+                    Text = Option,
+                    Size = UDim2New(0, 0, 0, 15),
+                    AnchorPoint = Vector2New(0, 0.5),
+                    BorderSizePixel = 0,
+                    ZIndex = 2,
+                    BackgroundTransparency = 1,
+                    Position = UDim2New(0, 0, 0.5, 0),
+                    BorderColor3 = FromRGB(0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.X,
+                    TextSize = 14,
+                    BackgroundColor3 = FromRGB(255, 255, 255)
+                })  OptionText:AddToTheme({TextColor3 = "Text"})
+                
+                local OptionData = {
+                    Button = OptionButton,
+                    Name = Option,
+                    OptionText = OptionText,
+                    IsSearching = false,
+                    OptionAccent = OptionAccent,
+                    Selected = false
+                }
+                
+                function OptionData:Toggle(Value)
+                    if Value == "Active" then
+                        OptionText:Tween(nil, {TextTransparency = 0, Position = UDim2New(0, 15, 0.5, 0)})
+                        OptionAccent:Tween(nil, {BackgroundTransparency = 0})
+                    else
+                        OptionText:Tween(nil, {TextTransparency = 0.3, Position = UDim2New(0, 0, 0.5, 0)})
+                        OptionAccent:Tween(nil, {BackgroundTransparency = 1})
+                    end
+                end
+
+                function OptionData:Search(Bool)
+                    Library:Thread(function()
+                        if Bool then 
+                            OptionData.IsSearching = true
+                            OptionText:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {TextTransparency = 1})
+                            task.wait(0.08)
+                            OptionButton:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New(1, 0, 0, 0)})
+                            
+                            if OptionData.Selected then 
+                                OptionAccent:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 1})
+                            end
+                        else
+                            OptionData.IsSearching = false
+                            OptionText:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {TextTransparency = OptionData.Selected and 0 or 0.3})
+                            task.wait(0.08)
+                            OptionButton:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Size = UDim2New(1, 0, 0, 20)})
+                            
+                            if OptionData.Selected then 
+                                OptionAccent:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {BackgroundTransparency = 0})
+                            end
+                        end
+                    end)
+                end
+
+                function OptionData:Set()
+                    OptionData.Selected = not OptionData.Selected
+
+                    if Dropdown.Multi then 
+                        local Index = TableFind(Dropdown.Value, OptionData.Name)
+
+                        if Index then 
+                            TableRemove(Dropdown.Value, Index)
+                        else
+                            TableInsert(Dropdown.Value, OptionData.Name)
+                        end
+
+                        OptionData:Toggle(Index and "Inactive" or "Active")
+
+                        Library.Flags[Dropdown.Flag] = Dropdown.Value
+                    else
+                        if OptionData.Selected then 
+                            Dropdown.Value = OptionData.Name
+                            Library.Flags[Dropdown.Flag] = OptionData.Name
+
+                            OptionData.Selected = true
+                            OptionData:Toggle("Active")
+
+                            for Index, Value in Dropdown.Options do 
+                                if Value ~= OptionData and not Value.IsSearching then
+                                    Value.Selected = false 
+                                    Value:Toggle("Inactive")
+                                end
+                            end
+                        else
+                            Dropdown.Value = nil
+                            Library.Flags[Dropdown.Flag] = nil
+
+                            OptionData.Selected = false
+                            OptionData:Toggle("Inactive")
+                        end
+                    end
+
+                    if Dropdown.Callback then
+                        Library:SafeCall(Dropdown.Callback, Dropdown.Value)
+                    end
+                end
+
+                OptionData.Button:Connect("MouseButton1Down", function()
+                    OptionData:Set()
+                end)
+
+                Dropdown.Options[OptionData.Name] = OptionData
+                return OptionData
+            end
+
+            function Dropdown:Remove(Option)
+                if Dropdown.Options[Option] then
+                    Dropdown.Options[Option].Button:Clean()
+                    Dropdown.Options[Option] = nil
+                end
+            end
+
+            function Dropdown:Refresh(List)
+                for Index, Value in Dropdown.Options do 
+                    Dropdown:Remove(Value.Name)
+                end
+
+                for Index, Value in List do 
+                    Dropdown:Add(Value)
+                end
+            end
+
+            Library:Connect(Items["Search"].Instance:GetPropertyChangedSignal("Text"), function()
+                Library:Thread(function()
+                    for Index, Value in Dropdown.Options do
+                        local InputText = Items["Search"].Instance.Text
+                        if InputText ~= "" then
+                            if StringFind(StringLower(Value.Name), Library:EscapePattern(StringLower(InputText))) then
+                                Value.Button.Instance.Visible = true
+                                Value:Search(false)
+                            else
+                                Value:Search(true)
+                                Value.Button.Instance.Visible = false
+                            end
+                        else
+                            Value:Search(false)
+                            Value.Button.Instance.Visible = true
+                        end
+                    end
+                end)
+            end)
+
+
+            for Index, Value in Dropdown.Items do 
+                Dropdown:Add(Value)
+            end
+
+            if Dropdown.Default then 
+                Dropdown:Set(Dropdown.Default)
+            end
+
+            Library.SetFlags[Dropdown.Flag] = function(Value)
+                Dropdown:Set(Value)
+            end
+
+            Dropdown.Section.Elements[#Dropdown.Section.Elements+1] = Dropdown
+            return Dropdown
+        end
+    end
+
+    Library.CreateSettingsPage = function(self, Window, KeybindList)
+        local Page = Window:Page({Name = "Settings", Icon = "122669828593160"})
+        local ConfigsSection = Page:Section({Name = "Configs", Side = 1}) do 
+            local ConfigSelected = nil
+
+            local ConfigsDropdown = ConfigsSection:Listbox({
+                Flag = "ConfigsList", 
+                Items = { }, 
+                Multi = false,
+                Callback = function(Value)
+                    ConfigSelected = Value
+                end
+            })
+            
+            ConfigsSection:Textbox({
+                Flag = "ConfigsName",
+                Placeholder = "Name",
+                Numeric = false,
+                Finished = false,
+                Callback = function(Value)
+                end
+            })
+
+            ConfigsSection:Button({
+                Name = "Create",
+                Callback = function()
+                    local InputName = Library.Flags["ConfigsName"]
+                    if InputName and InputName ~= "" then
+                        if not isfolder(Library.Folders.Configs) then
+                            makefolder(Library.Folders.Configs)
+                        end
+                        local FinalName = InputName:find(".json") and InputName or InputName .. ".json"
+                        writefile(Library.Folders.Configs .. "/" .. FinalName, Library:GetConfig())
+                        
+                        Library:RefreshConfigsList(ConfigsDropdown)
+                    end
+                end
+            })
+
+            ConfigsSection:Button({
+                Name = "Delete",
+                Callback = function()
+                    if ConfigSelected and isfile(Library.Folders.Configs .. "/" .. ConfigSelected) then
+                        delfile(Library.Folders.Configs .. "/" .. ConfigSelected)
+                        Library:RefreshConfigsList(ConfigsDropdown)
+                        ConfigSelected = nil
+                    end
+                end
+            })
+
+            ConfigsSection:Button({
+                Name = "Load",
+                Callback = function()
+                    if ConfigSelected and isfile(Library.Folders.Configs .. "/" .. ConfigSelected) then
+                        Library:LoadConfig(readfile(Library.Folders.Configs .. "/" .. ConfigSelected))
+                    end
+                end
+            })
+
+            ConfigsSection:Button({
+                Name = "Save",
+                Callback = function()
+                    if ConfigSelected and isfile(Library.Folders.Configs .. "/" .. ConfigSelected) then
+                        writefile(Library.Folders.Configs .. "/" .. ConfigSelected, Library:GetConfig())
+                    end
+                end
+            })
+
+            ConfigsSection:Button({
+                Name = "Refresh",
+                Callback = function()
+                    Library:RefreshConfigsList(ConfigsDropdown)
+                end
+            })
+            
+            if not isfolder(Library.Folders.Configs) then
+                makefolder(Library.Folders.Configs)
+            end
+            Library:RefreshConfigsList(ConfigsDropdown)
+        end
+
+        local UISection = Page:Section({Name = "UI Settings", Side = 2}) do
+            UISection:Toggle({
+                Name = "Watermark",
+                Flag = "WatermarkToggle",
+                Default = false,
+                Callback = function(Value)
+                    if Library.WatermarkFrame then
+                        Library.WatermarkFrame.Instance.Visible = Value
+                    end
+                end
+            })
+
+            UISection:Toggle({
+                Name = "Keybind List",
+                Flag = "KeybindListToggle",
+                Default = false,
+                Callback = function(Value)
+                    if KeybindList then
+                        KeybindList:SetVisibility(Value)
+                    end
+                end
+            })
+        end
+
+        return Page
+    end
+end
+
+getgenv().Library = Library
+return Library
+
+]====]
+		if type(librarySource) ~= "string" or librarySource == "" then
+			warn("[Aero] Embedded Neverlose UI library source is empty.")
 			return false
 		end
 
 		librarySource = string.gsub(librarySource, "lyapossss", "Aero")
+		-- Shorten the library's fixed one-second control-position tweens for low-end devices.
+		librarySource = string.gsub(librarySource, "TweenInfo%.new%(1, Enum%.EasingStyle%.Quint, Enum%.EasingDirection%.Out%)", "TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)")
 		local function replaceFirstPlain(source, searchText, replacementText)
 			local first, last = string.find(source, searchText, 1, true)
 			if not first then
 				return source, false
 			end
 			return string.sub(source, 1, first - 1) .. replacementText .. string.sub(source, last + 1), true
+		end
+		local function replaceDropdownOpenFunction(source, replacementText)
+			local functionStart = string.find(source, "function Dropdown:SetOpen(Bool)", 1, true)
+			if not functionStart then
+				return source, false
+			end
+			local declarationStart = nil
+			local cursor = 1
+			while true do
+				local found = string.find(source, "            local RenderStepped", cursor, true)
+				if not found or found >= functionStart then
+					break
+				end
+				declarationStart = found
+				cursor = found + 1
+			end
+			local nextFunction = string.find(source, "            function Dropdown:Set(Option)", functionStart, true)
+			if not declarationStart or not nextFunction then
+				return source, false
+			end
+			return string.sub(source, 1, declarationStart - 1) .. replacementText .. string.sub(source, nextFunction), true
 		end
 		local notificationTitleBlock = [[                    Text = Data.Title,
                     BackgroundTransparency = 1,
@@ -6693,9 +14355,9 @@ do
 		librarySource = replaceFirstPlain(librarySource, notificationIconBlock, notificationIconReplacement)
 
 		local mobileClickBlock = [[            if IsMobile then
-                if Event == "MouseButton1Down" or Event == "MouseButton1Click" then
+                if Event == "MouseButton1Down" or Event == "MouseButton1Click" then 
                     Event = "TouchTap"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
+                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then 
                     Event = "TouchLongPress"
                 end
             end]]
@@ -6734,61 +14396,189 @@ do
                     Window:SetOpen(not Window.IsOpen)
                 end
             end)]]
-		local patchedClick, patchedClose, patchedSetting, patchedMenuInput
-		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
-		if not patchedClick then
-			-- Accept harmless whitespace/indentation changes in upstream versions.
-			local mobilePattern = 'if IsMobile then%s+if Event == "MouseButton1Down" or Event == "MouseButton1Click" then%s+Event = "TouchTap"%s+elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then%s+Event = "TouchLongPress"%s+end%s+end'
-			local updatedSource, mobilePatternReplacements = string.gsub(librarySource, mobilePattern, [[if IsMobile then
-                if Event == "MouseButton1Down" then
-                    Event = "InputBegan"
-                elseif Event == "MouseButton1Click" then
-                    Event = "Activated"
-                elseif Event == "MouseButton2Down" or Event == "MouseButton2Click" then
-                    Event = "TouchLongPress"
+		local pageOpenDropdownBlock = [[            function Page:Turn(Bool)
+                if Debounce then 
+                    return 
                 end
-            end]], 1)
-			if mobilePatternReplacements > 0 then
-				librarySource = updatedSource
-				patchedClick = true
-			else
-				-- Last compatibility path: replace the old TouchTap mapping wherever
-				-- it appears, without relying on the Connect function's exact layout.
-				local touchTapReplacements
-				librarySource, touchTapReplacements = string.gsub(
-					librarySource,
-					'Event%s*=%s*"TouchTap"',
-					'Event = "Activated"',
-					1
-				)
-				if touchTapReplacements > 0 then
-					patchedClick = true
-				else
-					local hasInstanceConnect = string.find(librarySource, "Instances.Connect", 1, true) ~= nil
-					local hasDirectInstanceEvent = string.find(librarySource, "self.Instance[Event]", 1, true) ~= nil
-					local hasTouchTapMapping = string.find(librarySource, '"TouchTap"', 1, true) ~= nil
-					-- Versions without TouchTap remapping already use native GUI events.
-					patchedClick = hasInstanceConnect and hasDirectInstanceEvent and not hasTouchTapMapping
-				end
-			end
-		end
+
+                Page.Active = Bool]]
+		local pageOpenDropdownReplacement = [[            function Page:Turn(Bool)
+                if Debounce then
+                    return
+                end
+
+                if Bool then
+                    local openFrames = {}
+                    for _, openFrame in Library.OpenFrames do
+                        table.insert(openFrames, openFrame)
+                    end
+                    for _, openFrame in ipairs(openFrames) do
+                        if openFrame and type(openFrame.SetOpen) == "function" then
+                            pcall(function()
+                                openFrame:SetOpen(false)
+                            end)
+                        end
+                    end
+                end
+
+                Page.Active = Bool]]
+		local pageTransitionBlock = [[            if Page.Active then
+                Items["Inactive"]:Tween(nil, {BackgroundTransparency = 0.25})
+                Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 0)})
+
+                for Index, Value in Page.Sections do 
+                    task.spawn(function()
+                        Value:TweenElements(true)
+                    end)
+                end
+            else
+                Items["Inactive"]:Tween(nil, {BackgroundTransparency = 1})
+                Items["Page"]:Tween(TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = UDim2New(0, 0, 0, 60)})
+            end
+
+            local AllInstances = Items["Page"].Instance:GetDescendants()
+            TableInsert(AllInstances, Items["Page"].Instance)
+            
+            local NewTween 
+
+            for Index, Value in AllInstances do 
+                local TransparencyProperty = Tween:GetProperty(Value)
+
+                if not TransparencyProperty then 
+                    continue
+                end
+
+                if type(TransparencyProperty) == "table" then 
+                    for _, Property in TransparencyProperty do 
+                        NewTween = Tween:FadeItem(Value, Property, Bool, Library.FadeSpeed)
+                    end
+                else
+                    NewTween = Tween:FadeItem(Value, TransparencyProperty, Bool, Library.FadeSpeed)
+                end
+            end
+
+            Library:Connect(NewTween.Tween.Completed, function()
+                Debounce = false
+
+                if not Page.Active then 
+                    for Index, Value in Page.Sections do 
+                        task.spawn(function()
+                            Value:TweenElements(false, true)
+                        end)   
+                    end
+                end
+            end)]]
+		local pageTransitionReplacement = [[            -- Normalize control positions without staggered waits or per-descendant fades.
+            if Page.Active then
+                for _, Section in Page.Sections do
+                    Section:TweenElements(true, true)
+                end
+            end
+            local transitionInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            Items["Inactive"]:Tween(transitionInfo, {
+                BackgroundTransparency = Page.Active and 0.25 or 1
+            })
+            local pageTween = Items["Page"]:Tween(transitionInfo, {
+                Position = Page.Active and UDim2New(0, 0, 0, 0) or UDim2New(0, 0, 0, 60)
+            })
+            if pageTween and pageTween.Tween then
+                Library:Connect(pageTween.Tween.Completed, function()
+                    Debounce = false
+                end)
+            else
+                Debounce = false
+            end]]
+		local dropdownOpenReplacement = [[            local RenderStepped
+
+            function Dropdown:SetOpen(Bool)
+                if Debounce then
+                    return
+                end
+
+                local shouldOpen = Bool == true
+                if Dropdown.IsOpen == shouldOpen then
+                    return
+                end
+
+                Dropdown.IsOpen = shouldOpen
+                Debounce = true
+
+                if shouldOpen then
+                    Items["OptionHolder"].Instance.Parent = Library.Holder.Instance
+                    Items["OptionHolder"].Instance.Visible = true
+                    Items["ArrowIcon"]:Tween(nil, {Rotation = 180, ImageColor3 = FromRGB(255, 255, 255)})
+                    Items["Gradient"].Instance.Enabled = true
+
+                    for _, OptionData in Dropdown.OptionsWithIndexes do
+                        if OptionData.Selected then
+                            OptionData.OptionAccent.Instance.Position = UDim2New(0, 0, 0.5, 0)
+                            OptionData.OptionText.Instance.Position = UDim2New(0, 15, 0.5, 0)
+                        else
+                            OptionData.OptionText.Instance.Position = UDim2New(0, 0, 0.5, 0)
+                        end
+                    end
+
+                    if RenderStepped then
+                        RenderStepped:Disconnect()
+                    end
+                    RenderStepped = RunService.RenderStepped:Connect(function()
+                        Items["OptionHolder"].Instance.Position = UDim2New(0, Items["RealDropdown"].Instance.AbsolutePosition.X, 0, Items["RealDropdown"].Instance.AbsolutePosition.Y + Items["RealDropdown"].Instance.AbsoluteSize.Y + 5)
+                        Items["OptionHolder"].Instance.Size = UDim2New(0, Items["RealDropdown"].Instance.AbsoluteSize.X, 0, Dropdown.OptionHolderSize)
+                    end)
+
+                    for _, OpenDropdown in Library.OpenFrames do
+                        if OpenDropdown ~= Dropdown and not Dropdown.Section.IsSettings then
+                            OpenDropdown:SetOpen(false)
+                        end
+                    end
+                    Library.OpenFrames[Dropdown] = Dropdown
+                else
+                    Library.OpenFrames[Dropdown] = nil
+                    if RenderStepped then
+                        RenderStepped:Disconnect()
+                        RenderStepped = nil
+                    end
+                    Items["ArrowIcon"]:Tween(nil, {Rotation = 0, ImageColor3 = FromRGB(141, 141, 150)})
+                    Items["Gradient"].Instance.Enabled = false
+                    Items["OptionHolder"].Instance.Visible = false
+                    Items["OptionHolder"].Instance.Parent = Library.UnusedHolder.Instance
+                end
+
+                for _, Descendant in Items["OptionHolder"].Instance:GetDescendants() do
+                    if not Descendant.ClassName:find("UI") then
+                        Descendant.ZIndex = (shouldOpen and Dropdown.Section.IsSettings and 8) or (shouldOpen and 3) or 1
+                    end
+                end
+
+                Debounce = false
+            end
+
+]]
+		-- The Page:Turn implementation is nested one level deeper in the upstream source.
+		-- Match its exact indentation so the patch remains limited to that function.
+		pageTransitionBlock = string.gsub(pageTransitionBlock, "([^\n]+)", "    %1")
+		pageTransitionReplacement = string.gsub(pageTransitionReplacement, "([^\n]+)", "    %1")
+		local patchedClick, patchedClose, patchedSetting, patchedMenuInput, patchedPageOpenDropdown, patchedPageTransition, patchedDropdownOpen
+		librarySource, patchedClick = replaceFirstPlain(librarySource, mobileClickBlock, mobileClickReplacement)
 		librarySource, patchedClose = replaceFirstPlain(librarySource, closeButtonBlock, closeButtonReplacement)
 		librarySource, patchedSetting = replaceFirstPlain(librarySource, menuKeySettingBlock, menuKeySettingReplacement)
 		librarySource, patchedMenuInput = replaceFirstPlain(librarySource, menuInputBlock, menuInputReplacement)
-		if not (patchedClick and patchedClose and patchedSetting and patchedMenuInput) then
-			warn("[Aero] Neverlose compatibility patches failed (mobile=" .. tostring(patchedClick) .. ", close=" .. tostring(patchedClose) .. ", setting=" .. tostring(patchedSetting) .. ", menuInput=" .. tostring(patchedMenuInput) .. "). Legacy GUI remains disabled.")
+		librarySource, patchedPageOpenDropdown = replaceFirstPlain(librarySource, pageOpenDropdownBlock, pageOpenDropdownReplacement)
+		librarySource, patchedPageTransition = replaceFirstPlain(librarySource, pageTransitionBlock, pageTransitionReplacement)
+		librarySource, patchedDropdownOpen = replaceDropdownOpenFunction(librarySource, dropdownOpenReplacement)
+		if not (patchedClick and patchedClose and patchedSetting and patchedMenuInput and patchedPageOpenDropdown and patchedPageTransition and patchedDropdownOpen) then
+			warn("[Aero] Neverlose compatibility or performance patches could not all be applied; using the safe legacy UI fallback.")
 			return false
 		end
 
-		if type(compat.loadstring) ~= "function" then
-			warn("[Aero] No compatible Luau compiler is available in this executor.")
+		if type(loadstring) ~= "function" then
+			warn("[Aero] This executor does not provide loadstring.")
 			return false
 		end
 
-		local compileOk, libraryLoader, compileError = pcall(compat.loadstring, librarySource, "@NeverloseUI")
+		local compileOk, libraryLoader = pcall(loadstring, librarySource)
 		if not compileOk or type(libraryLoader) ~= "function" then
-			local reason = compileOk and compileError or libraryLoader
-			warn("[Aero] Neverlose UI library failed to compile: " .. tostring(reason or "loadstring unavailable"))
+			warn("[Aero] Neverlose UI library failed to compile: " .. tostring(libraryLoader))
 			return false
 		end
 
@@ -6807,6 +14597,9 @@ do
 		aeroMenuKeyCode = savedMenuKeyCode
 		cfg.vars.menuKeybind = savedMenuKeyCode.Name
 		Library.MenuKeybind = tostring(savedMenuKeyCode)
+		-- Use shorter default animations for low-end devices before creating the window.
+		Library.Tween.Time = 0.14
+		Library.FadeSpeed = 0.10
 		local windowOk, Window = pcall(function()
 			return Library:Window({
 				Name = "AERO",
@@ -6824,44 +14617,6 @@ do
 		_G.__aeroNeverloseLibrary = Library
 		_G.__aeroNeverloseWindow = Window
 		_G.__aeroNeverloseHolder = Library.Holder and Library.Holder.Instance or nil
-		_G.__aeroStyleNeverloseOverlay = function(root)
-			if not root or not root.Parent then return end
-			local theme = Library.Theme or {}
-			local background = theme["Background"] or Color3.fromRGB(12, 12, 14)
-			local background2 = theme["Background 2"] or Color3.fromRGB(10, 10, 12)
-			local element = theme["Element"] or Color3.fromRGB(16, 16, 18)
-			local sectionBackground = theme["Section Background"] or background2
-			local textColor = theme["Text"] or Color3.fromRGB(235, 235, 235)
-			local outline = theme["Outline"] or Color3.fromRGB(25, 25, 28)
-			local accent = theme["Accent"] or Color3.fromRGB(0, 116, 224)
-			local function style(item)
-				if item:IsA("Frame") or item:IsA("ScrollingFrame") then
-					if item.Name == "Modal" then
-						item.BackgroundColor3 = background
-					elseif item.Name == "Box" or item.Name == "Search" then
-						item.BackgroundColor3 = sectionBackground
-					elseif item.BackgroundTransparency < 1 then
-						item.BackgroundColor3 = element
-					end
-					if item:IsA("ScrollingFrame") then item.ScrollBarImageColor3 = accent end
-				elseif item:IsA("TextButton") or item:IsA("TextBox") then
-					item.TextColor3 = textColor
-					if item.BackgroundTransparency < 1 then item.BackgroundColor3 = element end
-					pcall(function() if Library.Font then item.FontFace = Library.Font end end)
-				elseif item:IsA("TextLabel") then
-					item.TextColor3 = textColor
-					pcall(function() if Library.Font then item.FontFace = Library.Font end end)
-				elseif item:IsA("UIStroke") then
-					item.Color = outline
-				end
-			end
-			style(root)
-			for _, descendant in ipairs(root:GetDescendants()) do style(descendant) end
-			local connection = root.DescendantAdded:Connect(style)
-			root.Destroying:Connect(function()
-				if connection then connection:Disconnect() end
-			end)
-		end
 		_G.__aeroRaiseOverlay = function(root)
 			if not root or not root.Parent then return end
 			local function raise(guiObject)
@@ -6877,19 +14632,16 @@ do
 		local migratedNotifications = ScreenGui:FindFirstChild("AeroNotifications")
 		if migratedNotifications and _G.__aeroNeverloseHolder then
 			migratedNotifications.Parent = _G.__aeroNeverloseHolder
-			_G.__aeroStyleNeverloseOverlay(migratedNotifications)
 			_G.__aeroRaiseOverlay(migratedNotifications)
 		end
 		local migratedTooltip = ScreenGui:FindFirstChild("Tooltip")
 		if migratedTooltip and _G.__aeroNeverloseHolder then
 			migratedTooltip.Parent = _G.__aeroNeverloseHolder
-			_G.__aeroStyleNeverloseOverlay(migratedTooltip)
 			_G.__aeroRaiseOverlay(migratedTooltip)
 		end
 		local migratedModal = ScreenGui:FindFirstChild("Modal")
 		if migratedModal and _G.__aeroNeverloseHolder then
 			migratedModal.Parent = _G.__aeroNeverloseHolder
-			_G.__aeroStyleNeverloseOverlay(migratedModal)
 			_G.__aeroRaiseOverlay(migratedModal)
 		end
 
@@ -6946,8 +14698,15 @@ do
 		end))
 
 		local legacyConsole = ScreenGui:FindFirstChild("Console")
-		if legacyConsole then
-			legacyConsole.Visible = false
+		if legacyConsole and _G.__aeroNeverloseHolder then
+			legacyConsole.Parent = _G.__aeroNeverloseHolder
+			legacyConsole.ZIndex = 10
+			if _G.__aeroRaiseOverlay then _G.__aeroRaiseOverlay(legacyConsole) end
+			if UserInputService.TouchEnabled then
+				legacyConsole.AnchorPoint = Vector2.new(0.5, 0.5)
+				legacyConsole.Position = UDim2.fromScale(0.5, 0.5)
+				legacyConsole.Size = UDim2.new(0.9, 0, 0.65, 0)
+			end
 		end
 
 		local legacyAddTab = ui.AddTab
@@ -6988,13 +14747,22 @@ do
 			label.AutomaticSize = Enum.AutomaticSize.Y
 			label.Font = Enum.Font.Gotham
 			label.Text = tostring(value or "")
-			label.TextColor3 = Library.Theme.Text
-			label.TextSize = 12
+			label.TextColor3 = Color3.fromRGB(225, 231, 240)
+			label.TextSize = 13
 			label.TextWrapped = true
 			label.TextXAlignment = Enum.TextXAlignment.Left
 			label.TextYAlignment = Enum.TextYAlignment.Top
 			label.Parent = section.Items["Content"].Instance
 			return label
+		end
+
+		local function normalizeNewControl(control)
+			if page.Active and control and type(control.RefreshPosition) == "function" then
+				pcall(function()
+					control:RefreshPosition(true)
+				end)
+			end
+			return control
 		end
 
 		local function gateSwitch(name, options)
@@ -7065,7 +14833,15 @@ do
 		end
 
 		ui.AddTab = function(tabName, image, twoColumn, selected)
-			local legacyTab = legacyAddTab(tabName, image, twoColumn, selected)
+			-- Keep the legacy UI lazy: the Neverlose page is the only visible UI,
+			-- so building a second full set of hidden tabs and controls is wasteful.
+			local legacyTab
+			local function getLegacyTab()
+				if not legacyTab then
+					legacyTab = legacyAddTab(tabName, image, twoColumn, false)
+				end
+				return legacyTab
+			end
 			local iconId = tostring(image or ""):match("(%d+)") or "100050851789190"
 			local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
 			local nativeTwoColumn = twoColumn == true and not UserInputService.TouchEnabled and (not viewport or viewport.X >= 900)
@@ -7078,7 +14854,81 @@ do
 			local tabProxy = {}
 
 			tabProxy.AddFolder = function(folderName, useRightColumn)
-				local legacyFolder = legacyTab.AddFolder(folderName, useRightColumn)
+				-- Lightweight compatibility backend. It preserves callbacks and config
+				-- updates without cloning hidden legacy GUI objects for every control.
+				local legacyFolder = {}
+
+				legacyFolder.AddSwitch = function(name, callback, configSource, configKey, options)
+					local configTable = getConfigTable(configSource)
+					if configTable and configKey ~= nil and configTable[configKey] then
+						if not gateSwitch(name, options) then
+							configTable[configKey] = false
+							saveConfig()
+							if callback then callback(false) end
+						elseif callback then
+							callback(true)
+						end
+					end
+					return {
+						Set = function(value)
+							local enabled = value == true
+							if configTable and configKey ~= nil then
+								configTable[configKey] = enabled
+								saveConfig()
+							end
+							if callback then callback(enabled) end
+						end,
+					}
+				end
+
+				legacyFolder.AddTextBox = function(placeholder, callback, defaultText, skipInitialCallback, options)
+					if defaultText and not skipInitialCallback and callback then
+						callback(defaultText)
+					end
+					return {}
+				end
+
+				legacyFolder.AddDropdown = function(title, items, itemsAreKeyed, callback, configSource, configKey, options)
+					options = options or {}
+					local configTable = getConfigTable(configSource)
+					local saved = configTable and configKey ~= nil and configTable[configKey] or nil
+					if options.Multiple == true then
+						if options.Blacklist ~= true and saved and callback then
+							callback(saved)
+						end
+					elseif saved and callback then
+						callback(saved, saved)
+					end
+					return {}
+				end
+
+				legacyFolder.AddSlider = function(title, callback, minimum, maximum, configSource, configKey, options)
+					local configTable = getConfigTable(configSource)
+					local minValue = tonumber(minimum) or 0
+					local maxValue = tonumber(maximum) or 100
+					local lastValue = minValue
+					local function setSliderValue(value)
+						local clamped = math.clamp(tonumber(value) or 0, minValue, maxValue)
+						local normalized = options and options.Decimal and math.round(clamped * 10) / 10 or math.floor(clamped)
+						if configTable and configKey ~= nil then
+							configTable[configKey] = normalized
+							saveConfig()
+						end
+						local previous = lastValue
+						lastValue = normalized
+						if previous ~= nil and callback and previous ~= normalized then
+							callback(normalized)
+						end
+					end
+					local storedValue = configTable and configKey ~= nil and configTable[configKey]
+					if storedValue then setSliderValue(storedValue) end
+					return { Set = setSliderValue }
+				end
+
+				legacyFolder.AddBeeModal = function(buttonText, configKey, value)
+					return getLegacyTab().AddFolder(folderName, useRightColumn).AddBeeModal(buttonText, configKey, value)
+				end
+
 				local count = (sectionCounts[folderName] or 0) + 1
 				sectionCounts[folderName] = count
 				local displayName = count == 1 and folderName or (folderName .. " (" .. tostring(count) .. ")")
@@ -7101,7 +14951,7 @@ do
 				end
 
 				folderProxy.AddButton = function(name, callback)
-					return section:Button({
+					local nativeButton = section:Button({
 						Name = tostring(name),
 						Callback = function()
 							if callback then
@@ -7109,6 +14959,7 @@ do
 							end
 						end,
 					})
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.AddSwitch = function(name, callback, configSource, configKey, options)
@@ -7135,6 +14986,7 @@ do
 						end,
 					})
 					initializing = false
+					normalizeNewControl(nativeSwitch)
 					return {
 						Set = function(value)
 							nativeSwitch:Set(value == true)
@@ -7182,6 +15034,7 @@ do
 						end,
 					})
 					initializing = false
+					normalizeNewControl(nativeTextBox)
 					if options.Live ~= true and nativeTextBox.Items and nativeTextBox.Items["Input"] then
 						nativeTextBox.Items["Input"].Instance.FocusLost:Connect(function()
 							local currentValue = nativeTextBox.Items["Input"].Instance.Text
@@ -7273,10 +15126,22 @@ do
 							if callback then
 								callback(newValue, previousValue)
 							end
+							if options.Noupdate and nativeDropdown then
+								for _, optionData in pairs(nativeDropdown.Options) do
+									optionData.Selected = false
+									optionData:Toggle("Inactive")
+								end
+								nativeDropdown.Value = nil
+								Library.Flags[nativeDropdown.Flag] = nil
+								if nativeDropdown.Items["Value"] then
+									nativeDropdown.Items["Value"].Instance.Text = "-"
+								end
+							end
 						end,
 					})
 					table.insert(nativeDropdowns, nativeDropdown)
 					initializing = false
+					normalizeNewControl(nativeDropdown)
 
 					local function convertToActiveList(newValue)
 						local active = {}
@@ -7308,6 +15173,12 @@ do
 					local dropdownProxy = {
 						Set = function(newValue)
 							if isMultiple then
+								-- Native Dropdown:Set only marks supplied options as selected;
+								-- clear previous selections first so programmatic updates are exact.
+								for _, optionData in pairs(nativeDropdown.Options) do
+									optionData.Selected = false
+									optionData:Toggle("Inactive")
+								end
 								nativeDropdown:Set(convertToActiveList(newValue))
 							else
 								nativeDropdown:Set(newValue)
@@ -7335,7 +15206,23 @@ do
 									break
 								end
 							end
+							local optionData = nativeDropdown.Options[itemName]
+							if optionData then
+								for index = #nativeDropdown.OptionsWithIndexes, 1, -1 do
+									if nativeDropdown.OptionsWithIndexes[index] == optionData then
+										table.remove(nativeDropdown.OptionsWithIndexes, index)
+										break
+									end
+								end
+							end
 							nativeDropdown:Remove(itemName)
+							if options.Noupdate or (not isMultiple and nativeDropdown.Value == itemName) then
+								nativeDropdown.Value = nil
+								Library.Flags[nativeDropdown.Flag] = nil
+								if nativeDropdown.Items["Value"] then
+									nativeDropdown.Items["Value"].Instance.Text = "-"
+								end
+							end
 						end,
 						SetTitle = function(newTitle)
 							nativeDropdown.Items["Text"].Instance.Text = tostring(newTitle)
@@ -7389,6 +15276,7 @@ do
 						end,
 					})
 					initializing = false
+					normalizeNewControl(nativeSlider)
 					return {
 						Set = function(value)
 							nativeSlider:Set(tonumber(value) or defaultValue)
@@ -7403,26 +15291,28 @@ do
 				end
 
 				folderProxy.AddModal = function(name, modalTitle, width, modalData, callback)
-					return section:Button({
+					local nativeButton = section:Button({
 						Name = tostring(name),
 						Callback = function()
 							ui.Modal(modalData, modalTitle, callback)
 						end,
 					})
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.AddAmuletModal = function(name, amuletKey, options)
-					return section:Button({
+					local nativeButton = section:Button({
 						Name = "Configure Amulet",
 						Callback = function()
 							ui.AmuletModal(name, amuletKey, options)
 						end,
 					})
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.AddBeeModal = function(buttonText, configKey, value)
 					local openBeeModal = legacyFolder.AddBeeModal(buttonText, configKey, value)
-					return section:Button({
+					local nativeButton = section:Button({
 						Name = tostring(buttonText),
 						Callback = function()
 							if type(openBeeModal) == "function" then
@@ -7430,6 +15320,7 @@ do
 							end
 						end,
 					})
+					return normalizeNewControl(nativeButton)
 				end
 
 				folderProxy.Toggle = function()
@@ -7493,16 +15384,14 @@ do
 				child.Visible = false
 			end
 		end
-		ScreenGui.Enabled = false
+		if _G.__aeroNeverloseHolder and _G.__aeroNeverloseHolder ~= ScreenGui then
+			ScreenGui.Enabled = false
+		end
 
 		return true
 	end
 
 	local neverloseAdapterLoaded = initializeNeverloseAdapter()
-	if not neverloseAdapterLoaded then
-		pcall(function() ScreenGui:Destroy() end)
-		error("[Aero] Neverlose UI did not initialize. Check executor HTTP and loadstring support; legacy GUI fallback is disabled.")
-	end
 
 	controls = {
 		home = ui.AddTab("Home", "rbxassetid://10723407389", nil, true),
@@ -7521,6 +15410,9 @@ do
 		controls.calculatorLoading = controls.calculator.AddFolder("Calculator")
 		controls.calculatorLoading.AddLabel("Loading recipes and inventory...")
 		controls.calculatorLoading.Toggle(true)
+	end
+	if ui.aeroGuiEnabled and ui.SetNavigationPosition and not neverloseAdapterLoaded then
+		ui.SetNavigationPosition("Top")
 	end
 
 	currentField = nil
@@ -8038,57 +15930,69 @@ do
 		end
 	end
 
-	connections:Add("planters", workspace.Planters.ChildAdded:Connect(function(child)
-		if child.Name == "PlanterBulb" then
-			local guiAttach = child:FindFirstChild("Gui Attach")
-			local planterGui = guiAttach and guiAttach:FindFirstChild("Planter Gui")
-			local bar = planterGui and planterGui:FindFirstChild("Bar")
-			local textLabel = bar and bar:FindFirstChild("TextLabel")
-			local field = textLabel and getFieldAt(child.Position)
-			if field and textLabel then
-				table.insert(tracked.planters, {
-					field = field.Name,
-					position = child.Position,
-					name = string.match(textLabel.Text, "(.+)%s%("),
-					puffshrooms = child:FindFirstChild("PuffshroomSpores"),
-					percent = child:FindFirstChild("GrowthPercent"),
-					textLabel = textLabel,
-				})
+	local trackedPlanterInstances = {}
+	local function resolvePlanterField(position)
+		local field = getFieldAt(position)
+		if field then return field end
+		local flowerZones = workspace:FindFirstChild("FlowerZones")
+		if not flowerZones then return nil end
+		local best, bestDistance = nil, math.huge
+		for _, zone in ipairs(flowerZones:GetChildren()) do
+			if zone:IsA("BasePart") then
+				local localPoint = zone.CFrame:PointToObjectSpace(position)
+				local half = zone.Size * 0.5
+				if math.abs(localPoint.X) <= half.X + 8 and math.abs(localPoint.Z) <= half.Z + 8 then
+					local distance = math.abs(localPoint.X) + math.abs(localPoint.Z)
+					if distance < bestDistance then
+						best, bestDistance = zone, distance
+					end
+				end
 			end
 		end
-	end))
+		return best
+	end
 
+	local function registerTrackedPlanter(child)
+		if not child or child.Name ~= "PlanterBulb" or trackedPlanterInstances[child] then return end
+		task.spawn(function()
+			local guiAttach = child:FindFirstChild("Gui Attach") or child:WaitForChild("Gui Attach", 5)
+			local planterGui = guiAttach and (guiAttach:FindFirstChild("Planter Gui") or guiAttach:WaitForChild("Planter Gui", 3))
+			local bar = planterGui and (planterGui:FindFirstChild("Bar") or planterGui:WaitForChild("Bar", 3))
+			local textLabel = bar and (bar:FindFirstChild("TextLabel") or bar:WaitForChild("TextLabel", 3))
+			if not child.Parent or trackedPlanterInstances[child] or not textLabel then return end
+			local field = resolvePlanterField(child.Position)
+			local planterName = string.match(tostring(textLabel.Text or ""), "(.+)%s%(")
+			if not field or not planterName then return end
+			local entry = {
+				instance = child,
+				field = field.Name,
+				position = child.Position,
+				name = planterName,
+				puffshrooms = child:FindFirstChild("PuffshroomSpores"),
+				percent = child:FindFirstChild("GrowthPercent"),
+				textLabel = textLabel,
+			}
+			trackedPlanterInstances[child] = entry
+			table.insert(tracked.planters, entry)
+		end)
+	end
+
+	connections:Add("planters", workspace.Planters.ChildAdded:Connect(registerTrackedPlanter))
 	connections:Add("planters2", workspace.Planters.ChildRemoved:Connect(function(child)
-		if child.Name == "PlanterBulb" then
-			if child:FindFirstChild("Gui Attach") then
-				local planterName = string.match(child["Gui Attach"]["Planter Gui"].Bar.TextLabel.Text, "(.+)%s%(")
-
-				for i, planter in ipairs(tracked.planters) do
-					if planter.name == planterName then
-						table.remove(tracked.planters, i)
-						break
-					end
+		local entry = trackedPlanterInstances[child]
+		if entry then
+			trackedPlanterInstances[child] = nil
+			for i = #tracked.planters, 1, -1 do
+				if tracked.planters[i] == entry then
+					table.remove(tracked.planters, i)
+					break
 				end
 			end
 		end
 	end))
 
 	for _, child in ipairs(workspace.Planters:GetChildren()) do
-		if not (child.Name ~= "PlanterBulb" or not child:FindFirstChild("Gui Attach")) then
-			local textLabel = child["Gui Attach"]["Planter Gui"].Bar.TextLabel
-			local field = getFieldAt(child.Position)
-
-			if field then
-				table.insert(tracked.planters, {
-					field = field.Name,
-					position = child.Position,
-					name = string.match(textLabel.Text, "(.+)%s%("),
-					puffshrooms = child.PuffshroomSpores,
-					percent = child.GrowthPercent,
-					textLabel = textLabel,
-				})
-			end
-		end
+		registerTrackedPlanter(child)
 	end
 
 	do
@@ -39346,3451 +47250,3445 @@ do
 
 	pathNodes = (function()
 		local nodes = {}
-		local nodeData = [[1|47|30|479
-2|47|30|492
-3|47|30|505
-4|47|30|518
-5|47|30|531
-6|47|30|544
-7|47|30|557
-8|60|30|479
-9|60|30|492
-10|60|30|505
-11|60|30|518
-12|60|30|531
-13|60|30|544
-14|60|30|557
-15|73|30|479
-16|73|30|492
-17|73|30|505
-18|73|30|518
-19|73|30|531
-20|73|30|544
-21|73|30|557
-22|86|30|479
-23|86|30|492
-24|86|30|505
-25|86|30|518
-26|86|30|531
-27|86|30|544
-28|86|30|557
-31|99|30|505
-32|99|30|518
-33|99|30|531
-34|99|30|544
-35|99|30|557
-38|112|30|505
-39|112|30|518
-40|112|30|531
-41|112|30|544
-42|112|30|557
-43|89|18|-61
-44|89|18|-48
-45|89|18|-35
-46|89|18|-22
-47|89|18|-9
-48|89|18|4
-49|102|18|-61
-50|102|18|-48
-51|102|18|-35
-52|102|18|-22
-53|102|18|-9
-54|102|18|4
-55|115|18|-61
-56|115|18|-48
-57|115|18|-35
-58|115|18|-22
-59|115|18|-9
-60|115|18|4
-61|128|18|-61
-62|128|18|-48
-63|128|18|-35
-64|128|18|-22
-65|128|18|-9
-66|128|18|4
-67|141|18|-61
-68|141|18|-48
-69|141|18|-35
-70|141|18|-22
-71|141|18|-9
-72|141|18|4
-73|154|18|-61
-74|154|18|-48
-75|154|18|-35
-76|154|18|-22
-77|154|18|-9
-78|154|18|4
-79|167|18|-61
-80|167|18|-48
-81|167|18|-35
-82|167|18|-22
-83|167|18|-9
-84|167|18|4
-85|180|18|-61
-86|180|18|-48
-87|180|18|-35
-88|180|18|-22
-89|180|18|-9
-90|180|18|4
-91|193|18|-61
-92|193|18|-48
-93|193|18|-35
-94|193|18|-22
-95|193|18|-9
-96|193|18|4
-97|206|18|-61
-98|206|18|-48
-99|206|18|-35
-100|206|18|-22
-101|206|18|-9
-102|206|18|4
-103|29|18|-48
-104|29|18|-35
-105|29|18|-22
-106|29|18|-9
-107|29|18|4
-108|29|18|17
-109|29|18|30
-110|29|18|43
-112|42|18|-48
-113|42|18|-35
-114|42|18|-22
-115|42|18|-9
-116|42|18|4
-117|42|18|17
-118|42|18|30
-119|42|18|43
-121|55|18|-48
-122|55|18|-35
-123|55|18|-22
-124|55|18|-9
-125|55|18|4
-126|55|18|17
-127|55|18|30
-128|55|18|43
-130|68|18|-48
-131|68|18|-35
-132|68|18|-22
-133|68|18|-9
-134|68|18|4
-135|68|18|17
-136|68|18|30
-137|68|18|43
-139|81|18|-48
-140|81|18|-35
-141|81|18|-22
-142|81|18|-9
-143|81|18|4
-144|81|18|17
-146|81|18|43
-147|81|18|56
-148|-132|18|4
-149|-132|18|17
-151|-132|18|43
-152|-132|18|56
-153|-119|18|4
-154|-119|18|17
-155|-119|18|30
-156|-119|18|43
-157|-119|18|56
-158|-106|18|4
-159|-106|18|17
-160|-106|18|30
-161|-106|18|43
-162|-106|18|56
-163|169|18|20
-164|169|18|33
-165|169|18|46
-166|169|18|59
-167|182|18|20
-168|182|18|33
-169|182|18|46
-171|195|18|20
-172|195|18|33
-173|195|18|46
-174|195|18|59
-176|92|34|36
-177|92|34|49
-178|92|34|62
-179|105|34|23
-180|105|34|36
-181|105|34|49
-182|105|34|62
-183|118|34|23
-184|118|34|36
-185|118|34|49
-186|118|34|62
-188|131|34|36
-189|131|34|49
-190|131|34|62
-192|144|34|36
-193|144|34|49
-194|144|34|62
-195|157|34|23
-196|157|34|36
-197|157|34|49
-198|157|34|62
-199|121|2|149
-200|121|2|162
-201|121|2|175
-202|121|2|188
-203|121|2|201
-204|121|2|214
-205|121|2|227
-206|121|2|240
-207|134|2|149
-208|134|2|162
-209|134|2|175
-210|134|2|188
-211|134|2|201
-212|134|2|214
-213|134|2|227
-214|134|2|240
-215|147|2|149
-216|147|2|162
-217|147|2|175
-218|147|2|188
-219|147|2|201
-220|147|2|214
-221|147|2|227
-222|147|2|240
-223|160|2|149
-224|160|2|162
-225|160|2|175
-226|160|2|188
-227|160|2|201
-228|160|2|214
-229|160|2|227
-230|160|2|240
-231|173|2|149
-232|173|2|162
-233|173|2|175
-234|173|2|188
-235|173|2|201
-236|173|2|214
-237|173|2|227
-238|173|2|240
-239|186|2|149
-240|186|2|162
-241|186|2|175
-242|186|2|188
-243|186|2|201
-244|186|2|214
-245|186|2|227
-246|186|2|240
-247|199|2|149
-248|199|2|162
-249|199|2|175
-250|199|2|188
-251|199|2|201
-252|199|2|214
-253|199|2|227
-254|199|2|240
-255|212|2|149
-256|212|2|162
-257|212|2|175
-258|212|2|188
-259|212|2|201
-260|212|2|214
-261|212|2|227
-262|212|2|240
-263|225|2|149
-264|225|2|162
-265|225|2|175
-266|225|2|188
-267|225|2|201
-268|225|2|214
-269|225|2|227
-270|225|2|240
-271|238|2|149
-272|238|2|162
-273|238|2|175
-274|238|2|188
-275|238|2|201
-276|238|2|214
-277|238|2|227
-278|238|2|240
-279|29|2|68
-280|29|2|81
-281|29|2|94
-282|29|2|107
-283|29|2|120
-284|42|2|68
-285|42|2|81
-286|42|2|94
-287|42|2|107
-288|42|2|120
-289|55|2|68
-290|55|2|81
-291|55|2|94
-292|55|2|107
-293|55|2|120
-294|68|2|68
-295|68|2|81
-296|68|2|94
-297|68|2|107
-298|68|2|120
-299|81|2|68
-300|81|2|81
-301|81|2|94
-302|81|2|107
-303|81|2|120
-304|94|2|68
-305|94|2|81
-306|94|2|94
-307|94|2|107
-308|94|2|120
-309|107|2|68
-310|107|2|81
-311|107|2|94
-312|107|2|107
-313|107|2|120
-314|120|2|68
-315|120|2|81
-316|120|2|94
-317|120|2|107
-318|120|2|120
-319|133|2|68
-320|133|2|81
-321|133|2|94
-322|133|2|107
-323|133|2|120
-324|146|2|68
-325|146|2|81
-326|146|2|94
-327|146|2|107
-328|146|2|120
-329|159|2|68
-330|159|2|81
-331|159|2|94
-332|159|2|107
-333|159|2|120
-334|172|2|68
-335|172|2|81
-336|172|2|94
-337|172|2|107
-338|172|2|120
-339|185|2|68
-340|185|2|81
-341|185|2|94
-342|185|2|107
-343|185|2|120
-344|198|2|68
-345|198|2|81
-346|198|2|94
-347|198|2|107
-348|198|2|120
-349|211|2|68
-350|211|2|81
-351|211|2|94
-352|211|2|107
-353|211|2|120
-354|224|2|68
-355|224|2|81
-356|224|2|94
-357|224|2|107
-358|224|2|120
-359|237|2|68
-360|237|2|81
-361|237|2|94
-362|237|2|107
-363|237|2|120
-364|272|2|82
-365|272|2|95
-366|272|2|108
-367|272|2|121
-368|285|2|82
-369|285|2|95
-370|285|2|108
-371|285|2|121
-372|298|2|82
-373|298|2|95
-374|298|2|108
-375|298|2|121
-376|311|2|82
-377|311|2|95
-378|311|2|108
-379|311|2|121
-380|324|2|82
-381|324|2|95
-382|324|2|108
-383|324|2|121
-384|337|2|82
-385|337|2|95
-386|337|2|108
-387|337|2|121
-388|287|56|63
-389|287|56|76
-390|287|56|89
-391|300|56|63
-392|300|56|76
-393|300|56|89
-394|313|56|63
-395|313|56|76
-396|313|56|89
-397|326|56|63
-398|326|56|76
-399|326|56|89
-400|-372|66|-214
-401|-372|66|-201
-402|-372|66|-188
-403|-372|66|-175
-404|-372|66|-162
-405|-372|66|-149
-406|-372|66|-136
-407|-372|66|-123
-408|-372|66|-110
-409|-372|66|-97
-410|-372|66|-84
-411|-372|66|-71
-412|-359|66|-214
-413|-359|66|-201
-414|-359|66|-188
-415|-359|66|-175
-416|-359|66|-162
-417|-359|66|-149
-418|-359|66|-136
-419|-359|66|-123
-420|-359|66|-110
-421|-359|66|-97
-422|-359|66|-84
-423|-359|66|-71
-424|-346|66|-214
-425|-346|66|-201
-426|-346|66|-188
-427|-346|66|-175
-428|-346|66|-162
-429|-346|66|-149
-430|-346|66|-136
-431|-346|66|-123
-432|-346|66|-110
-433|-346|66|-97
-434|-346|66|-84
-435|-346|66|-71
-436|-333|66|-214
-437|-333|66|-201
-438|-333|66|-188
-439|-333|66|-175
-440|-333|66|-162
-441|-333|66|-149
-442|-333|66|-136
-443|-333|66|-123
-444|-333|66|-110
-445|-333|66|-97
-446|-333|66|-84
-447|-333|66|-71
-448|-320|66|-214
-449|-320|66|-201
-450|-320|66|-188
-451|-320|66|-175
-452|-320|66|-162
-453|-320|66|-149
-454|-320|66|-136
-455|-320|66|-123
-456|-320|66|-110
-457|-320|66|-97
-458|-320|66|-84
-459|-320|66|-71
-460|-307|66|-214
-461|-307|66|-201
-462|-307|66|-188
-463|-307|66|-175
-464|-307|66|-162
-465|-307|66|-149
-466|-307|66|-136
-467|-307|66|-123
-468|-307|66|-110
-469|-307|66|-97
-470|-307|66|-84
-471|-307|66|-71
-472|-294|66|-214
-473|-294|66|-201
-474|-294|66|-188
-475|-294|66|-175
-476|-294|66|-162
-477|-294|66|-149
-478|-294|66|-136
-479|-294|66|-123
-480|-294|66|-110
-481|-294|66|-97
-482|-294|66|-84
-483|-294|66|-71
-484|-281|66|-214
-485|-281|66|-201
-486|-281|66|-188
-487|-281|66|-175
-488|-281|66|-162
-489|-281|66|-149
-490|-281|66|-136
-491|-281|66|-123
-492|-281|66|-110
-493|-281|66|-97
-494|-281|66|-84
-495|-281|66|-71
-496|-268|66|-214
-497|-268|66|-201
-498|-268|66|-188
-499|-268|66|-175
-500|-268|66|-162
-501|-268|66|-149
-502|-268|66|-136
-503|-268|66|-123
-504|-268|66|-110
-505|-268|66|-97
-506|-268|66|-84
-507|-268|66|-71
-509|-255|66|-201
-510|-255|66|-188
-511|-255|66|-175
-512|-255|66|-162
-514|-255|66|-136
-515|-255|66|-123
-516|-255|66|-110
-517|-255|66|-97
-518|-255|66|-84
-519|-255|66|-71
-520|-242|66|-214
-521|-242|66|-201
-522|-242|66|-188
-523|-242|66|-175
-524|-242|66|-162
-525|-242|66|-149
-526|-242|66|-136
-527|-242|66|-123
-528|-242|66|-110
-529|-242|66|-97
-530|-242|66|-84
-531|-242|66|-71
-532|-229|66|-214
-533|-229|66|-201
-534|-229|66|-188
-535|-229|66|-175
-536|-229|66|-162
-537|-229|66|-149
-538|-229|66|-136
-539|-229|66|-123
-540|-229|66|-110
-541|-229|66|-97
-542|-229|66|-84
-543|-229|66|-71
-544|-216|66|-214
-545|-216|66|-201
-546|-216|66|-188
-547|-216|66|-175
-548|-216|66|-162
-549|-216|66|-149
-550|-216|66|-136
-551|-216|66|-123
-552|-216|66|-110
-553|-216|66|-97
-554|-216|66|-84
-555|-216|66|-71
-556|-203|66|-214
-557|-203|66|-201
-558|-203|66|-188
-559|-203|66|-175
-560|-203|66|-162
-561|-203|66|-149
-562|-203|66|-136
-563|-203|66|-123
-564|-203|66|-110
-565|-203|66|-97
-566|-203|66|-84
-568|-190|66|-214
-569|-190|66|-201
-570|-190|66|-188
-571|-190|66|-175
-572|-190|66|-162
-573|-190|66|-149
-574|-190|66|-136
-575|-190|66|-123
-576|-190|66|-110
-577|-190|66|-97
-578|-190|66|-84
-579|-190|66|-71
-580|-177|66|-214
-581|-177|66|-201
-582|-177|66|-188
-583|-177|66|-175
-584|-177|66|-162
-585|-177|66|-149
-586|-177|66|-136
-587|-177|66|-123
-588|-177|66|-110
-589|-177|66|-97
-590|-177|66|-84
-591|-177|66|-71
-592|-164|66|-214
-593|-164|66|-201
-594|-164|66|-188
-595|-164|66|-175
-596|-164|66|-162
-597|-164|66|-149
-598|-164|66|-136
-599|-164|66|-123
-600|-164|66|-110
-601|-164|66|-97
-602|-164|66|-84
-603|-164|66|-71
-604|-151|66|-214
-605|-151|66|-201
-606|-151|66|-188
-607|-151|66|-175
-608|-151|66|-162
-609|-151|66|-149
-610|-151|66|-136
-611|-151|66|-123
-612|-151|66|-110
-613|-151|66|-97
-614|-151|66|-84
-615|-151|66|-71
-616|-138|66|-214
-617|-138|66|-201
-618|-138|66|-188
-619|-138|66|-175
-620|-138|66|-162
-621|-138|66|-149
-622|-138|66|-136
-623|-138|66|-123
-624|-138|66|-110
-625|-138|66|-97
-626|-138|66|-84
-627|-138|66|-71
-628|-125|66|-214
-629|-125|66|-201
-630|-125|66|-188
-631|-125|66|-175
-632|-125|66|-162
-633|-125|66|-149
-634|-125|66|-136
-635|-125|66|-123
-637|-125|66|-97
-638|-125|66|-84
-640|108|31|137
-641|108|31|150
-642|108|31|163
-643|108|31|176
-644|108|31|189
-645|108|31|202
-646|108|31|215
-647|108|31|228
-648|108|31|241
-649|108|31|254
-650|121|31|137
-651|121|31|150
-652|121|31|163
-653|121|31|176
-654|121|31|189
-655|121|31|202
-656|121|31|215
-657|121|31|228
-658|121|31|241
-659|121|31|254
-660|134|31|137
-661|134|31|150
-662|134|31|163
-663|134|31|176
-664|134|31|189
-665|134|31|202
-666|134|31|215
-667|134|31|228
-668|134|31|241
-669|134|31|254
-670|147|31|137
-671|147|31|150
-672|147|31|163
-673|147|31|176
-674|147|31|189
-675|147|31|202
-676|147|31|215
-677|147|31|228
-678|147|31|241
-679|147|31|254
-680|160|31|137
-681|160|31|150
-682|160|31|163
-683|160|31|176
-684|160|31|189
-685|160|31|202
-686|160|31|215
-687|160|31|228
-688|160|31|241
-689|160|31|254
-690|173|31|137
-691|173|31|150
-692|173|31|163
-693|173|31|176
-694|173|31|189
-695|173|31|202
-696|173|31|215
-697|173|31|228
-698|173|31|241
-699|173|31|254
-700|186|31|137
-701|186|31|150
-702|186|31|163
-703|186|31|176
-704|186|31|189
-705|186|31|202
-706|186|31|215
-707|186|31|228
-708|186|31|241
-709|186|31|254
-710|199|31|137
-711|199|31|150
-712|199|31|163
-713|199|31|176
-714|199|31|189
-715|199|31|202
-716|199|31|215
-717|199|31|228
-718|199|31|241
-719|199|31|254
-720|212|31|137
-721|212|31|150
-722|212|31|163
-723|212|31|176
-724|212|31|189
-725|212|31|202
-726|212|31|215
-727|212|31|228
-728|212|31|241
-729|212|31|254
-730|225|31|137
-731|225|31|150
-732|225|31|163
-733|225|31|176
-734|225|31|189
-735|225|31|202
-736|225|31|215
-737|225|31|228
-738|225|31|241
-740|238|31|137
-741|238|31|150
-742|238|31|163
-743|238|31|176
-744|238|31|189
-745|238|31|202
-746|238|31|215
-747|238|31|228
-748|238|31|241
-750|251|31|137
-751|251|31|150
-752|251|31|163
-753|251|31|176
-754|251|31|189
-755|251|31|202
-756|251|31|215
-757|251|31|228
-758|251|31|241
-760|272|31|159
-761|272|31|172
-762|285|31|159
-763|285|31|172
-764|298|31|159
-765|298|31|172
-766|311|31|159
-767|311|31|172
-768|324|31|159
-769|324|31|172
-770|337|31|159
-771|337|31|172
-772|350|31|159
-773|350|31|172
-774|363|31|159
-775|363|31|172
-776|291|49|185
-777|291|49|198
-778|304|49|185
-779|304|49|198
-780|317|49|185
-781|317|49|198
-782|330|49|185
-783|330|49|198
-786|300|59|209
-787|300|59|222
-788|313|59|209
-789|313|59|222
-790|326|59|209
-791|326|59|222
-792|339|59|209
-793|339|59|222
-794|308|71|228
-795|308|71|241
-796|308|71|254
-797|321|71|228
-798|321|71|241
-799|321|71|254
-800|334|71|228
-802|334|71|254
-803|347|71|228
-804|347|71|241
-805|347|71|254
-806|-310|69|430
-807|-310|69|443
-808|-310|69|456
-809|-310|69|469
-810|-310|69|482
-811|-310|69|495
-812|-310|69|508
-813|-297|69|430
-814|-297|69|443
-815|-297|69|456
-816|-297|69|469
-817|-297|69|482
-818|-297|69|495
-819|-297|69|508
-820|-284|69|430
-821|-284|69|443
-822|-284|69|456
-823|-284|69|469
-824|-284|69|482
-825|-284|69|495
-826|-284|69|508
-827|-271|69|430
-828|-271|69|443
-829|-271|69|456
-830|-271|69|469
-831|-271|69|482
-832|-271|69|495
-833|-271|69|508
-834|-258|69|430
-835|-258|69|443
-836|-258|69|456
-837|-258|69|469
-838|-258|69|482
-839|-258|69|495
-840|-258|69|508
-841|-245|69|430
-842|-245|69|443
-843|-245|69|456
-844|-245|69|469
-845|-245|69|482
-846|-245|69|495
-847|-245|69|508
-848|-232|69|430
-849|-232|69|443
-850|-232|69|456
-851|-232|69|469
-852|-232|69|482
-853|-232|69|495
-854|-232|69|508
-855|-219|69|430
-856|-219|69|443
-857|-219|69|456
-858|-219|69|469
-859|-219|69|482
-860|-219|69|495
-861|-219|69|508
-862|-206|69|430
-863|-206|69|443
-864|-206|69|456
-865|-206|69|469
-866|-206|69|482
-867|-206|69|495
-868|-206|69|508
-869|-118|2|214
-870|-118|2|227
-871|-118|2|240
-872|-118|2|253
-873|-105|2|214
-874|-105|2|227
-875|-105|2|240
-876|-105|2|253
-877|-92|2|214
-878|-92|2|227
-879|-92|2|240
-880|-92|2|253
-881|-79|2|214
-882|-79|2|227
-883|-79|2|240
-884|-79|2|253
-885|-66|2|214
-886|-66|2|227
-887|-66|2|240
-888|-66|2|253
-889|-53|2|214
-890|-53|2|227
-891|-53|2|240
-892|-53|2|253
-893|-40|2|214
-894|-40|2|227
-895|-40|2|240
-896|-40|2|253
-897|-27|2|214
-898|-27|2|227
-899|-27|2|240
-900|-27|2|253
-901|-14|2|214
-902|-14|2|227
-903|-14|2|240
-904|-14|2|253
-905|-1|2|214
-906|-1|2|227
-907|-1|2|240
-908|-1|2|253
-909|12|2|214
-910|12|2|227
-911|12|2|240
-912|12|2|253
-913|25|2|214
-914|25|2|227
-915|25|2|240
-916|25|2|253
-917|38|2|214
-918|38|2|227
-919|38|2|240
-920|38|2|253
-921|51|2|214
-922|51|2|227
-923|51|2|240
-924|51|2|253
-925|20|174|-241
-929|20|174|-189
-930|20|174|-176
-931|20|174|-163
-932|20|174|-150
-933|20|174|-137
-934|20|174|-124
-935|20|174|-111
-936|33|174|-241
-937|33|174|-228
-938|33|174|-215
-939|33|174|-202
-940|33|174|-189
-941|33|174|-176
-942|33|174|-163
-943|33|174|-150
-944|33|174|-137
-945|33|174|-124
-946|33|174|-111
-947|46|174|-241
-948|46|174|-228
-949|46|174|-215
-950|46|174|-202
-951|46|174|-189
-952|46|174|-176
-953|46|174|-163
-954|46|174|-150
-955|46|174|-137
-956|46|174|-124
-957|46|174|-111
-958|59|174|-241
-959|59|174|-228
-960|59|174|-215
-961|59|174|-202
-962|59|174|-189
-963|59|174|-176
-964|59|174|-163
-965|59|174|-150
-966|59|174|-137
-967|59|174|-124
-968|59|174|-111
-969|72|174|-241
-970|72|174|-228
-971|72|174|-215
-972|72|174|-202
-973|72|174|-189
-974|72|174|-176
-975|72|174|-163
-976|72|174|-150
-977|72|174|-137
-978|72|174|-124
-979|72|174|-111
-980|85|174|-241
-981|85|174|-228
-982|85|174|-215
-983|85|174|-202
-984|85|174|-189
-985|85|174|-176
-986|85|174|-163
-987|85|174|-150
-988|85|174|-137
-989|85|174|-124
-990|85|174|-111
-991|98|174|-241
-992|98|174|-228
-993|98|174|-215
-994|98|174|-202
-995|98|174|-189
-996|98|174|-176
-997|98|174|-163
-998|98|174|-150
-999|98|174|-137
-1000|98|174|-124
-1001|98|174|-111
-1003|111|174|-228
-1004|111|174|-215
-1005|111|174|-202
-1006|111|174|-189
-1007|111|174|-176
-1008|111|174|-163
-1009|111|174|-150
-1010|111|174|-137
-1011|111|174|-124
-1012|111|174|-111
-1015|124|174|-215
-1016|124|174|-202
-1017|124|174|-189
-1018|124|174|-176
-1019|124|174|-163
-1020|124|174|-150
-1021|124|174|-137
-1022|124|174|-124
-1023|124|174|-111
-1027|-44|174|-129
-1028|-44|174|-116
-1029|-44|174|-103
-1030|-31|174|-168
-1031|-31|174|-155
-1032|-31|174|-142
-1033|-31|174|-129
-1034|-31|174|-116
-1035|-31|174|-103
-1036|-18|174|-168
-1037|-18|174|-155
-1038|-18|174|-142
-1039|-18|174|-129
-1040|-18|174|-116
-1041|-18|174|-103
-1048|-50|230|-591
-1049|-50|230|-578
-1050|-50|230|-565
-1051|-50|230|-552
-1052|-50|230|-539
-1053|-50|230|-526
-1054|-50|230|-513
-1055|-50|230|-500
-1056|-50|230|-487
-1057|-50|230|-474
-1058|-50|230|-461
-1059|-37|230|-591
-1060|-37|230|-578
-1061|-37|230|-565
-1062|-37|230|-552
-1063|-37|230|-539
-1064|-37|230|-526
-1065|-37|230|-513
-1066|-37|230|-500
-1067|-37|230|-487
-1068|-37|230|-474
-1069|-37|230|-461
-1070|-24|230|-591
-1071|-24|230|-578
-1072|-24|230|-565
-1073|-24|230|-552
-1074|-24|230|-539
-1075|-24|230|-526
-1076|-24|230|-513
-1077|-24|230|-500
-1078|-24|230|-487
-1079|-24|230|-474
-1080|-24|230|-461
-1081|-11|230|-591
-1082|-11|230|-578
-1083|-11|230|-565
-1084|-11|230|-552
-1085|-11|230|-539
-1086|-11|230|-526
-1087|-11|230|-513
-1088|-11|230|-500
-1089|-11|230|-487
-1090|-11|230|-474
-1091|-11|230|-461
-1092|2|230|-591
-1093|2|230|-578
-1094|2|230|-565
-1095|2|230|-552
-1096|2|230|-539
-1097|2|230|-526
-1098|2|230|-513
-1099|2|230|-500
-1100|2|230|-487
-1101|2|230|-474
-1102|2|230|-461
-1110|15|230|-500
-1111|15|230|-487
-1112|15|230|-474
-1113|15|230|-461
-1121|28|230|-500
-1122|28|230|-487
-1123|28|230|-474
-1124|28|230|-461
-1132|41|230|-500
-1133|41|230|-487
-1134|41|230|-474
-1135|41|230|-461
-1143|54|230|-500
-1144|54|230|-487
-1145|54|230|-474
-1146|54|230|-461
-1147|67|230|-591
-1148|67|230|-578
-1149|67|230|-565
-1150|67|230|-552
-1151|67|230|-539
-1152|67|230|-526
-1153|67|230|-513
-1154|67|230|-500
-1155|67|230|-487
-1156|67|230|-474
-1157|67|230|-461
-1158|80|230|-591
-1159|80|230|-578
-1160|80|230|-565
-1161|80|230|-552
-1162|80|230|-539
-1163|80|230|-526
-1164|80|230|-513
-1165|80|230|-500
-1166|80|230|-487
-1167|80|230|-474
-1168|80|230|-461
-1169|93|230|-591
-1170|93|230|-578
-1171|93|230|-565
-1172|93|230|-552
-1173|93|230|-539
-1174|93|230|-526
-1175|93|230|-513
-1176|93|230|-500
-1177|93|230|-487
-1178|93|230|-474
-1179|93|230|-461
-1180|106|230|-591
-1181|106|230|-578
-1182|106|230|-565
-1183|106|230|-552
-1184|106|230|-539
-1185|106|230|-526
-1186|106|230|-513
-1187|106|230|-500
-1188|106|230|-487
-1189|106|230|-474
-1190|106|230|-461
-1191|119|230|-591
-1192|119|230|-578
-1193|119|230|-565
-1194|119|230|-552
-1195|119|230|-539
-1196|119|230|-526
-1197|119|230|-513
-1198|119|230|-500
-1199|119|230|-487
-1200|119|230|-474
-1201|119|230|-461
-1202|-157|1|71
-1203|-157|1|84
-1204|-157|1|97
-1205|-157|1|110
-1206|-157|1|123
-1207|-157|1|136
-1208|-157|1|149
-1209|-157|1|162
-1210|-157|1|175
-1211|-157|1|188
-1213|-144|1|71
-1214|-144|1|84
-1215|-144|1|97
-1216|-144|1|110
-1217|-144|1|123
-1218|-144|1|136
-1219|-144|1|149
-1220|-144|1|162
-1221|-144|1|175
-1222|-144|1|188
-1223|-144|1|201
-1224|-131|1|71
-1225|-131|1|84
-1226|-131|1|97
-1227|-131|1|110
-1228|-131|1|123
-1231|-131|1|162
-1232|-131|1|175
-1233|-131|1|188
-1234|-131|1|201
-1235|-118|1|71
-1236|-118|1|84
-1237|-118|1|97
-1238|-118|1|110
-1239|-118|1|123
-1240|-118|1|136
-1241|-118|1|149
-1242|-118|1|162
-1243|-118|1|175
-1244|-118|1|188
-1245|-118|1|201
-1246|-105|1|71
-1247|-105|1|84
-1248|-105|1|97
-1249|-105|1|110
-1250|-105|1|123
-1251|-105|1|136
-1252|-105|1|149
-1253|-105|1|162
-1254|-105|1|175
-1255|-105|1|188
-1256|-105|1|201
-1257|-92|1|71
-1258|-92|1|84
-1259|-92|1|97
-1260|-92|1|110
-1261|-92|1|123
-1262|-92|1|136
-1263|-92|1|149
-1264|-92|1|162
-1265|-92|1|175
-1266|-92|1|188
-1267|-92|1|201
-1268|-79|1|71
-1269|-79|1|84
-1270|-79|1|97
-1271|-79|1|110
-1272|-79|1|123
-1273|-79|1|136
-1274|-79|1|149
-1275|-79|1|162
-1276|-79|1|175
-1277|-79|1|188
-1278|-79|1|201
-1279|-66|1|71
-1280|-66|1|84
-1281|-66|1|97
-1282|-66|1|110
-1283|-66|1|123
-1284|-66|1|136
-1285|-66|1|149
-1286|-66|1|162
-1287|-66|1|175
-1288|-66|1|188
-1289|-66|1|201
-1290|-53|1|71
-1291|-53|1|84
-1292|-53|1|97
-1294|-53|1|123
-1295|-53|1|136
-1296|-53|1|149
-1297|-53|1|162
-1298|-53|1|175
-1299|-53|1|188
-1300|-53|1|201
-1301|-40|1|71
-1302|-40|1|84
-1303|-40|1|97
-1304|-40|1|110
-1305|-40|1|123
-1306|-40|1|136
-1307|-40|1|149
-1308|-40|1|162
-1309|-40|1|175
-1310|-40|1|188
-1311|-40|1|201
-1312|-27|1|71
-1313|-27|1|84
-1314|-27|1|97
-1315|-27|1|110
-1316|-27|1|123
-1317|-27|1|136
-1318|-27|1|149
-1319|-27|1|162
-1320|-27|1|175
-1321|-27|1|188
-1322|-27|1|201
-1323|-535|121|470
-1324|-535|121|483
-1325|-535|121|496
-1326|-535|121|509
-1327|-535|121|522
-1328|-535|121|535
-1329|-535|121|548
-1330|-535|121|561
-1331|-535|121|574
-1332|-535|121|587
-1333|-535|121|600
-1334|-522|121|470
-1335|-522|121|483
-1336|-522|121|496
-1337|-522|121|509
-1338|-522|121|522
-1339|-522|121|535
-1340|-522|121|548
-1341|-522|121|561
-1342|-522|121|574
-1343|-522|121|587
-1344|-522|121|600
-1345|-509|121|470
-1346|-509|121|483
-1347|-509|121|496
-1348|-509|121|509
-1349|-509|121|522
-1350|-509|121|535
-1351|-509|121|548
-1352|-509|121|561
-1353|-509|121|574
-1354|-509|121|587
-1355|-509|121|600
-1356|-496|121|470
-1357|-496|121|483
-1358|-496|121|496
-1359|-496|121|509
-1360|-496|121|522
-1361|-496|121|535
-1362|-496|121|548
-1363|-496|121|561
-1364|-496|121|574
-1365|-496|121|587
-1366|-496|121|600
-1367|-483|121|470
-1368|-483|121|483
-1369|-483|121|496
-1370|-483|121|509
-1371|-483|121|522
-1372|-483|121|535
-1373|-483|121|548
-1374|-483|121|561
-1375|-483|121|574
-1376|-483|121|587
-1377|-483|121|600
-1378|-470|121|470
-1379|-470|121|483
-1380|-470|121|496
-1381|-470|121|509
-1382|-470|121|522
-1383|-470|121|535
-1384|-470|121|548
-1385|-470|121|561
-1386|-470|121|574
-1387|-470|121|587
-1388|-470|121|600
-1389|-457|121|470
-1390|-457|121|483
-1391|-457|121|496
-1392|-457|121|509
-1393|-457|121|522
-1394|-457|121|535
-1395|-457|121|548
-1396|-457|121|561
-1397|-457|121|574
-1398|-457|121|587
-1399|-457|121|600
-1400|-444|121|470
-1401|-444|121|483
-1402|-444|121|496
-1403|-444|121|509
-1404|-444|121|522
-1405|-444|121|535
-1406|-444|121|548
-1407|-444|121|561
-1408|-444|121|574
-1409|-444|121|587
-1410|-444|121|600
-1411|-544|136|369
-1412|-544|136|382
-1413|-544|136|395
-1414|-544|136|408
-1415|-544|136|421
-1416|-544|136|434
-1417|-544|136|447
-1418|-544|136|460
-1419|-531|136|369
-1420|-531|136|382
-1421|-531|136|395
-1422|-531|136|408
-1423|-531|136|421
-1424|-531|136|434
-1425|-531|136|447
-1426|-531|136|460
-1427|-518|136|369
-1428|-518|136|382
-1429|-518|136|395
-1430|-518|136|408
-1431|-518|136|421
-1432|-518|136|434
-1433|-518|136|447
-1434|-518|136|460
-1435|-505|136|369
-1437|-505|136|395
-1438|-505|136|408
-1439|-505|136|421
-1442|-505|136|460
-1443|-492|136|369
-1444|-492|136|382
-1445|-492|136|395
-1448|-492|136|434
-1449|-492|136|447
-1450|-492|136|460
-1451|-479|136|369
-1452|-479|136|382
-1453|-479|136|395
-1456|-479|136|434
-1457|-479|136|447
-1458|-479|136|460
-1459|-466|136|369
-1460|-466|136|382
-1461|-466|136|395
-1462|-466|136|408
-1463|-466|136|421
-1464|-466|136|434
-1465|-466|136|447
-1466|-466|136|460
-1467|-453|136|369
-1468|-453|136|382
-1469|-453|136|395
-1470|-453|136|408
-1471|-453|136|421
-1472|-453|136|434
-1473|-453|136|447
-1474|-453|136|460
-1475|-440|136|369
-1476|-440|136|382
-1477|-440|136|395
-1478|-440|136|408
-1479|-440|136|421
-1480|-440|136|434
-1481|-440|136|447
-1482|-440|136|460
-1483|-372|66|-252
-1484|-372|66|-239
-1485|-372|66|-226
-1486|-359|66|-252
-1487|-359|66|-239
-1488|-359|66|-226
-1489|-346|66|-252
-1490|-346|66|-239
-1491|-346|66|-226
-1492|-333|66|-252
-1493|-333|66|-239
-1494|-333|66|-226
-1495|-320|66|-252
-1496|-320|66|-239
-1497|-320|66|-226
-1498|-307|66|-252
-1499|-307|66|-239
-1500|-307|66|-226
-1501|-294|66|-252
-1502|-294|66|-239
-1503|-294|66|-226
-1504|-281|66|-252
-1505|-281|66|-239
-1506|-281|66|-226
-1507|-268|66|-252
-1508|-268|66|-239
-1509|-268|66|-226
-1510|-255|66|-252
-1511|-255|66|-239
-1512|-255|66|-226
-1513|-242|66|-252
-1514|-242|66|-239
-1515|-242|66|-226
-1517|-435|66|-48
-1518|-435|66|-35
-1519|-435|66|-22
-1520|-435|66|-9
-1521|-435|66|4
-1522|-435|66|17
-1523|-435|66|30
-1526|-422|66|-61
-1527|-422|66|-48
-1528|-422|66|-35
-1529|-422|66|-22
-1530|-422|66|-9
-1531|-422|66|4
-1532|-422|66|17
-1533|-422|66|30
-1534|-422|66|43
-1536|-409|66|-61
-1537|-409|66|-48
-1538|-409|66|-35
-1539|-409|66|-22
-1540|-409|66|-9
-1541|-409|66|4
-1542|-409|66|17
-1543|-409|66|30
-1544|-409|66|43
-1545|-409|66|56
-1546|-396|66|-61
-1547|-396|66|-48
-1548|-396|66|-35
-1549|-396|66|-22
-1550|-396|66|-9
-1551|-396|66|4
-1552|-396|66|17
-1553|-396|66|30
-1554|-396|66|43
-1555|-396|66|56
-1556|-383|66|-61
-1557|-383|66|-48
-1558|-383|66|-35
-1559|-383|66|-22
-1560|-383|66|-9
-1561|-383|66|4
-1562|-383|66|17
-1563|-383|66|30
-1564|-383|66|43
-1565|-383|66|56
-1566|-474|66|-110
-1567|-474|66|-97
-1568|-474|66|-84
-1569|-461|66|-110
-1570|-461|66|-97
-1571|-461|66|-84
-1573|-448|66|-97
-1574|-448|66|-84
-1576|-435|66|-97
-1577|-435|66|-84
-1580|-422|66|-84
-1583|-409|66|-84
-1585|-396|66|-97
-1586|-396|66|-84
-1587|-383|66|-110
-1588|-383|66|-97
-1589|-383|66|-84
-1590|-474|88|-129
-1591|-474|88|-116
-1592|-461|88|-129
-1593|-461|88|-116
-1594|-448|88|-129
-1595|-448|88|-116
-1596|-435|88|-129
-1597|-435|88|-116
-1598|-422|88|-129
-1599|-422|88|-116
-1600|-409|88|-129
-1601|-409|88|-116
-1602|-396|88|-129
-1603|-396|88|-116
-1604|-383|88|-129
-1605|-383|88|-116
-1606|-396|88|-245
-1607|-396|88|-232
-1608|-396|88|-219
-1609|-396|88|-206
-1610|-396|88|-193
-1611|-396|88|-180
-1612|-396|88|-167
-1613|-396|88|-154
-1614|-396|88|-141
-1615|-383|88|-245
-1616|-383|88|-232
-1617|-383|88|-219
-1618|-383|88|-206
-1619|-383|88|-193
-1620|-383|88|-180
-1621|-383|88|-167
-1622|-383|88|-154
-1623|-383|88|-141
-1624|-472|102|-247
-1625|-472|102|-234
-1626|-472|102|-221
-1627|-472|102|-208
-1628|-459|102|-247
-1629|-459|102|-234
-1630|-459|102|-221
-1631|-459|102|-208
-1632|-446|102|-247
-1633|-446|102|-234
-1634|-446|102|-221
-1635|-446|102|-208
-1636|-470|109|-188
-1637|-470|109|-175
-1638|-470|109|-162
-1639|-470|109|-149
-1640|-470|109|-136
-1641|-457|109|-188
-1644|-457|109|-149
-1645|-457|109|-136
-1646|-444|109|-188
-1649|-444|109|-149
-1650|-444|109|-136
-1651|-431|109|-188
-1652|-431|109|-175
-1655|-431|109|-136
-1656|-418|109|-188
-1657|-418|109|-175
-1658|-418|109|-162
-1659|-418|109|-149
-1660|-418|109|-136
-1661|-405|109|-188
-1662|-405|109|-175
-1663|-405|109|-162
-1664|-405|109|-149
-1665|-405|109|-136
-1667|-531|66|-10
-1668|-531|66|3
-1669|-531|66|16
-1671|-518|66|-23
-1675|-518|66|29
-1676|-505|66|-23
-1680|-505|66|29
-1681|-492|66|-23
-1682|-492|66|-10
-1683|-492|66|3
-1684|-492|66|16
-1685|-492|66|29
-1686|-479|66|-23
-1687|-479|66|-10
-1688|-479|66|3
-1689|-479|66|16
-1690|-479|66|29
-1691|-466|66|-23
-1692|-466|66|-10
-1693|-466|66|3
-1694|-466|66|16
-1695|-466|66|29
-1696|197|66|-247
-1697|197|66|-234
-1698|197|66|-221
-1699|197|66|-208
-1700|197|66|-195
-1701|197|66|-182
-1702|197|66|-169
-1703|210|66|-247
-1704|210|66|-234
-1705|210|66|-221
-1706|210|66|-208
-1707|210|66|-195
-1708|210|66|-182
-1709|210|66|-169
-1710|223|66|-247
-1711|223|66|-234
-1712|223|66|-221
-1713|223|66|-208
-1714|223|66|-195
-1715|223|66|-182
-1716|223|66|-169
-1717|236|66|-247
-1718|236|66|-234
-1719|236|66|-221
-1720|236|66|-208
-1721|236|66|-195
-1722|236|66|-182
-1723|236|66|-169
-1724|249|66|-247
-1725|249|66|-234
-1726|249|66|-221
-1727|249|66|-208
-1728|249|66|-195
-1729|249|66|-182
-1730|249|66|-169
-1731|262|66|-247
-1732|262|66|-234
-1733|262|66|-221
-1734|262|66|-208
-1735|262|66|-195
-1736|262|66|-182
-1737|262|66|-169
-1738|275|66|-247
-1739|275|66|-234
-1740|275|66|-221
-1741|275|66|-208
-1742|275|66|-195
-1743|275|66|-182
-1744|275|66|-169
-1745|288|66|-247
-1746|288|66|-234
-1747|288|66|-221
-1748|288|66|-208
-1749|288|66|-195
-1750|288|66|-182
-1751|288|66|-169
-1752|301|66|-247
-1753|301|66|-234
-1754|301|66|-221
-1755|301|66|-208
-1756|301|66|-195
-1757|301|66|-182
-1758|301|66|-169
-1759|314|66|-247
-1760|314|66|-234
-1761|314|66|-221
-1762|314|66|-208
-1763|314|66|-195
-1764|314|66|-182
-1765|314|66|-169
-1766|130|66|-139
-1767|130|66|-126
-1768|130|66|-113
-1769|130|66|-100
-1770|130|66|-87
-1771|143|66|-139
-1772|143|66|-126
-1773|143|66|-113
-1774|143|66|-100
-1775|143|66|-87
-1776|156|66|-139
-1777|156|66|-126
-1778|156|66|-113
-1779|156|66|-100
-1780|156|66|-87
-1781|169|66|-139
-1782|169|66|-126
-1783|169|66|-113
-1784|169|66|-100
-1785|169|66|-87
-1786|182|66|-139
-1787|182|66|-126
-1788|182|66|-113
-1789|182|66|-100
-1790|182|66|-87
-1792|195|66|-126
-1793|195|66|-113
-1794|195|66|-100
-1795|195|66|-87
-1797|208|66|-126
-1798|208|66|-113
-1799|208|66|-100
-1800|208|66|-87
-1801|221|66|-139
-1802|221|66|-126
-1803|221|66|-113
-1804|221|66|-100
-1805|221|66|-87
-1806|234|66|-139
-1807|234|66|-126
-1808|234|66|-113
-1809|234|66|-100
-1810|234|66|-87
-1811|247|66|-139
-1812|247|66|-126
-1813|247|66|-113
-1814|247|66|-100
-1815|247|66|-87
-1816|260|66|-139
-1817|260|66|-126
-1818|260|66|-113
-1819|260|66|-100
-1820|260|66|-87
-1821|273|66|-139
-1822|273|66|-126
-1823|273|66|-113
-1824|273|66|-100
-1825|273|66|-87
-1826|286|66|-139
-1827|286|66|-126
-1828|286|66|-113
-1829|286|66|-100
-1830|286|66|-87
-1831|-389|18|90
-1832|-389|18|103
-1833|-389|18|116
-1838|-376|18|90
-1839|-376|18|103
-1840|-376|18|116
-1841|-376|18|129
-1842|-376|18|142
-1843|-376|18|155
-1844|-376|18|168
-1845|-363|18|90
-1846|-363|18|103
-1847|-363|18|116
-1848|-363|18|129
-1849|-363|18|142
-1850|-363|18|155
-1851|-363|18|168
-1852|-350|18|90
-1853|-350|18|103
-1854|-350|18|116
-1855|-350|18|129
-1856|-350|18|142
-1857|-350|18|155
-1858|-350|18|168
-1859|-337|18|90
-1860|-337|18|103
-1861|-337|18|116
-1862|-337|18|129
-1863|-337|18|142
-1864|-337|18|155
-1865|-337|18|168
-1866|-324|18|90
-1867|-324|18|103
-1868|-324|18|116
-1869|-324|18|129
-1870|-324|18|142
-1871|-324|18|155
-1872|-324|18|168
-1873|-311|18|90
-1874|-311|18|103
-1875|-311|18|116
-1876|-311|18|129
-1877|-311|18|142
-1878|-311|18|155
-1879|-311|18|168
-1880|-298|18|90
-1881|-298|18|103
-1882|-298|18|116
-1883|-298|18|129
-1884|-298|18|142
-1885|-298|18|155
-1886|-298|18|168
-1887|-285|18|90
-1888|-285|18|103
-1889|-285|18|116
-1890|-285|18|129
-1891|-285|18|142
-1892|-285|18|155
-1893|-285|18|168
-1894|-272|18|90
-1895|-272|18|103
-1896|-272|18|116
-1897|-272|18|129
-1898|-272|18|142
-1899|-272|18|155
-1900|-272|18|168
-1906|-379|18|188
-1907|-379|18|201
-1908|-379|18|214
-1909|-379|18|227
-1910|-379|18|240
-1911|-366|18|188
-1912|-366|18|201
-1913|-366|18|214
-1914|-366|18|227
-1915|-366|18|240
-1916|-353|18|188
-1917|-353|18|201
-1918|-353|18|214
-1919|-353|18|227
-1920|-353|18|240
-1921|-340|18|188
-1922|-340|18|201
-1923|-340|18|214
-1924|-340|18|227
-1925|-340|18|240
-1926|-327|18|188
-1927|-327|18|201
-1928|-327|18|214
-1929|-327|18|227
-1930|-327|18|240
-1931|-314|18|188
-1932|-314|18|201
-1933|-314|18|214
-1934|-314|18|227
-1935|-314|18|240
-1936|-423|44|264
-1937|-423|44|277
-1938|-423|44|290
-1939|-423|44|303
-1940|-410|44|264
-1943|-410|44|303
-1944|-397|44|264
-1945|-397|44|277
-1946|-397|44|290
-1947|-397|44|303
-1948|-384|44|264
-1949|-384|44|277
-1950|-384|44|290
-1951|-384|44|303
-1952|-371|44|264
-1953|-371|44|277
-1954|-371|44|290
-1955|-371|44|303
-1956|-358|44|264
-1957|-358|44|277
-1958|-358|44|290
-1959|-358|44|303
-1961|-345|44|277
-1962|-345|44|290
-1963|-345|44|303
-1965|-332|44|277
-1966|-332|44|290
-1967|-332|44|303
-1969|-319|44|277
-1970|-319|44|290
-1971|-319|44|303
-1973|-306|44|277
-1974|-306|44|290
-1975|-306|44|303
-1977|-293|44|277
-1978|-293|44|290
-1979|-293|44|303
-1980|-385|18|317
-1981|-385|18|330
-1982|-372|18|317
-1984|-359|18|317
-1985|-359|18|330
-1986|-346|18|317
-1987|-346|18|330
-1988|-333|18|317
-1989|-333|18|330
-1990|-320|18|317
-1991|-320|18|330
-1992|-307|18|317
-1993|-307|18|330
-1994|-294|18|317
-1995|-294|18|330
-1996|-281|18|317
-1997|-281|18|330
-1998|-382|66|175
-1999|-382|66|188
-2005|-369|66|175
-2006|-369|66|188
-2010|-369|66|240
-2011|-369|66|253
-2012|-356|66|175
-2013|-356|66|188
-2017|-356|66|240
-2018|-356|66|253
-2019|-343|66|175
-2020|-343|66|188
-2021|-343|66|201
-2022|-343|66|214
-2023|-343|66|227
-2024|-343|66|240
-2026|-330|66|175
-2027|-330|66|188
-2028|-330|66|201
-2029|-330|66|214
-2030|-330|66|227
-2031|-330|66|240
-2033|-317|66|175
-2034|-317|66|188
-2035|-317|66|201
-2036|-317|66|214
-2037|-317|66|227
-2038|-317|66|240
-2039|-317|66|253
-2040|-304|66|175
-2041|-304|66|188
-2042|-304|66|201
-2043|-304|66|214
-2044|-304|66|227
-2045|-304|66|240
-2046|-304|66|253
-2047|-379|48|359
-2048|-379|48|372
-2049|-379|48|385
-2050|-379|48|398
-2051|-366|48|359
-2052|-366|48|372
-2053|-366|48|385
-2054|-366|48|398
-2055|-353|48|359
-2056|-353|48|372
-2057|-353|48|385
-2059|-340|48|359
-2060|-340|48|372
-2061|-340|48|385
-2062|-340|48|398
-2063|-327|48|359
-2064|-327|48|372
-2065|-327|48|385
-2066|-327|48|398
-2067|-314|48|359
-2068|-314|48|372
-2069|-314|48|385
-2070|-314|48|398
-2071|-301|48|359
-2072|-301|48|372
-2073|-301|48|385
-2074|-301|48|398
-2075|-523|48|384
-2076|-523|48|397
-2077|-523|48|410
-2078|-510|48|384
-2079|-510|48|397
-2080|-510|48|410
-2081|-497|48|384
-2082|-497|48|397
-2084|-484|48|384
-2085|-484|48|397
-2087|-471|48|384
-2088|-471|48|397
-2090|-458|48|384
-2091|-458|48|397
-2093|-445|48|384
-2094|-445|48|397
-2096|-432|48|384
-2097|-432|48|397
-2099|-419|48|384
-2100|-419|48|397
-2103|-406|48|397
-2105|-393|48|384
-2106|-393|48|397
-2107|-393|48|410
-2120|-496|48|427
-2121|-496|48|440
-2122|-496|48|453
-2123|-496|48|466
-2124|-496|48|479
-2125|-496|48|492
-2126|-496|48|505
-2127|-496|48|518
-2128|-496|48|531
-2129|-496|48|544
-2130|-496|48|557
-2131|-496|48|570
-2144|-432|70|426
-2145|-432|70|439
-2146|-432|70|452
-2147|-432|70|465
-2148|-419|70|426
-2149|-419|70|439
-2150|-419|70|452
-2151|-419|70|465
-2152|-406|70|426
-2153|-406|70|439
-2154|-406|70|452
-2155|-406|70|465
-2156|-393|70|426
-2157|-393|70|439
-2158|-393|70|452
-2159|-393|70|465
-2168|-358|80|449
-2169|-358|80|462
-2170|-345|80|436
-2171|-345|80|449
-2172|-345|80|462
-2173|-332|80|436
-2174|-332|80|449
-2175|-332|80|462
-2176|-319|80|436
-2177|-319|80|449
-2178|-319|80|462
-2179|-14|2|162
-2180|-14|2|175
-2181|-14|2|188
-2182|-14|2|201
-2183|-1|2|162
-2184|-1|2|175
-2185|-1|2|188
-2186|-1|2|201
-2187|12|2|162
-2188|12|2|175
-2189|12|2|188
-2190|12|2|201
-2191|25|2|162
-2192|25|2|175
-2193|25|2|188
-2194|25|2|201
-2195|38|2|162
-2196|38|2|175
-2197|38|2|188
-2198|38|2|201
-2199|51|2|162
-2200|51|2|175
-2201|51|2|188
-2202|51|2|201
-2203|-196|2|267
-2204|-196|2|280
-2205|-196|2|293
-2206|-196|2|306
-2207|-196|2|319
-2208|-196|2|332
-2210|-183|2|267
-2211|-183|2|280
-2212|-183|2|293
-2213|-183|2|306
-2214|-183|2|319
-2215|-183|2|332
-2217|-170|2|267
-2218|-170|2|280
-2219|-170|2|293
-2220|-170|2|306
-2221|-170|2|319
-2222|-170|2|332
-2224|-157|2|267
-2225|-157|2|280
-2226|-157|2|293
-2227|-157|2|306
-2228|-157|2|319
-2229|-157|2|332
-2231|-144|2|267
-2232|-144|2|280
-2233|-144|2|293
-2234|-144|2|306
-2235|-144|2|319
-2236|-144|2|332
-2238|-131|2|267
-2239|-131|2|280
-2240|-131|2|293
-2241|-131|2|306
-2242|-131|2|319
-2243|-131|2|332
-2245|-118|2|267
-2246|-118|2|280
-2247|-118|2|293
-2248|-118|2|306
-2249|-118|2|319
-2250|-118|2|332
-2252|-105|2|267
-2253|-105|2|280
-2254|-105|2|293
-2255|-105|2|306
-2256|-105|2|319
-2257|-105|2|332
-2259|-92|2|267
-2260|-92|2|280
-2261|-92|2|293
-2262|-92|2|306
-2263|-92|2|319
-2264|-92|2|332
-2267|-79|2|280
-2268|-79|2|293
-2269|-79|2|306
-2270|-79|2|319
-2271|-79|2|332
-2273|-66|2|267
-2274|-66|2|280
-2275|-66|2|293
-2276|-66|2|306
-2277|-66|2|319
-2278|-66|2|332
-2280|-53|2|267
-2282|-53|2|293
-2283|-53|2|306
-2284|-53|2|319
-2285|-53|2|332
-2287|-40|2|267
-2289|-40|2|293
-2290|-40|2|306
-2291|-40|2|319
-2292|-40|2|332
-2294|-27|2|267
-2295|-27|2|280
-2296|-27|2|293
-2297|-27|2|306
-2298|-27|2|319
-2299|-27|2|332
-2302|-14|2|280
-2303|-14|2|293
-2304|-14|2|306
-2305|-14|2|319
-2306|-14|2|332
-2309|-1|2|280
-2310|-1|2|293
-2311|-1|2|306
-2312|-1|2|319
-2313|-1|2|332
-2315|12|2|267
-2316|12|2|280
-2317|12|2|293
-2318|12|2|306
-2319|12|2|319
-2320|12|2|332
-2321|12|2|345
-2322|25|2|267
-2323|25|2|280
-2324|25|2|293
-2325|25|2|306
-2326|25|2|319
-2329|38|2|267
-2330|38|2|280
-2331|38|2|293
-2332|38|2|306
-2333|38|2|319
-2336|51|2|267
-2337|51|2|280
-2338|51|2|293
-2339|51|2|306
-2340|51|2|319
-2343|-273|2|288
-2344|-273|2|301
-2346|-260|2|288
-2347|-260|2|301
-2348|-260|2|314
-2349|-247|2|288
-2350|-247|2|301
-2351|-247|2|314
-2352|-234|2|288
-2353|-234|2|301
-2354|-234|2|314
-2355|-221|2|288
-2356|-221|2|301
-2357|-221|2|314
-2358|-208|2|288
-2359|-208|2|301
-2360|-208|2|314
-2361|25|2|133
-2362|25|2|146
-2363|38|2|133
-2364|38|2|146
-2365|51|2|133
-2366|51|2|146
-2367|67|17|167
-2368|67|17|180
-2369|67|17|193
-2370|67|17|206
-2371|67|17|219
-2372|67|17|232
-2373|67|17|245
-2374|80|17|167
-2375|80|17|180
-2376|80|17|193
-2377|80|17|206
-2378|80|17|219
-2379|80|17|232
-2380|80|17|245
-2381|93|17|167
-2382|93|17|180
-2383|93|17|193
-2384|93|17|206
-2385|93|17|219
-2386|93|17|232
-2388|-94|18|-61
-2389|-94|18|-48
-2390|-94|18|-35
-2391|-94|18|-22
-2392|-94|18|-9
-2393|-94|18|4
-2394|-94|18|17
-2395|-94|18|30
-2396|-94|18|43
-2397|-81|18|-61
-2398|-81|18|-48
-2399|-81|18|-35
-2400|-81|18|-22
-2401|-81|18|-9
-2402|-81|18|4
-2403|-81|18|17
-2404|-81|18|30
-2405|-81|18|43
-2406|-68|18|-61
-2407|-68|18|-48
-2408|-68|18|-35
-2409|-68|18|-22
-2410|-68|18|-9
-2411|-68|18|4
-2412|-68|18|17
-2413|-68|18|30
-2414|-68|18|43
-2415|-55|18|-61
-2416|-55|18|-48
-2417|-55|18|-35
-2418|-55|18|-22
-2419|-55|18|-9
-2420|-55|18|4
-2421|-55|18|17
-2422|-55|18|30
-2423|-55|18|43
-2424|-42|18|-61
-2425|-42|18|-48
-2426|-42|18|-35
-2427|-42|18|-22
-2428|-42|18|-9
-2429|-42|18|4
-2430|-42|18|17
-2431|-42|18|30
-2432|-42|18|43
-2433|-29|18|-61
-2434|-29|18|-48
-2435|-29|18|-35
-2436|-29|18|-22
-2437|-29|18|-9
-2438|-29|18|4
-2439|-29|18|17
-2440|-29|18|30
-2441|-29|18|43
-2442|-16|18|-61
-2443|-16|18|-48
-2444|-16|18|-35
-2445|-16|18|-22
-2446|-16|18|-9
-2447|-16|18|4
-2448|-16|18|17
-2449|-16|18|30
-2450|-16|18|43
-2451|-3|18|-61
-2452|-3|18|-48
-2453|-3|18|-35
-2454|-3|18|-22
-2455|-3|18|-9
-2456|-3|18|4
-2457|-3|18|17
-2458|-3|18|30
-2459|-3|18|43
-2460|10|18|-61
-2461|10|18|-48
-2462|10|18|-35
-2463|10|18|-22
-2464|10|18|-9
-2465|10|18|4
-2466|10|18|17
-2467|10|18|30
-2468|10|18|43
-2470|64|63|272
-2471|64|63|285
-2473|64|63|311
-2474|64|63|324
-2475|77|63|259
-2476|77|63|272
-2477|77|63|285
-2478|77|63|298
-2479|77|63|311
-2480|77|63|324
-2481|90|63|259
-2482|90|63|272
-2483|90|63|285
-2484|90|63|298
-2485|90|63|311
-2486|90|63|324
-2487|103|63|259
-2488|103|63|272
-2489|103|63|285
-2490|103|63|298
-2491|103|63|311
-2493|-218|18|-61
-2494|-218|18|-48
-2495|-218|18|-35
-2496|-218|18|-22
-2497|-218|18|-9
-2498|-218|18|4
-2499|-218|18|17
-2500|-218|18|30
-2501|-218|18|43
-2502|-205|18|-61
-2503|-205|18|-48
-2504|-205|18|-35
-2505|-205|18|-22
-2506|-205|18|-9
-2507|-205|18|4
-2508|-205|18|17
-2509|-205|18|30
-2510|-205|18|43
-2511|-192|18|-61
-2512|-192|18|-48
-2513|-192|18|-35
-2514|-192|18|-22
-2515|-192|18|-9
-2516|-192|18|4
-2517|-192|18|17
-2518|-192|18|30
-2519|-192|18|43
-2520|-179|18|-61
-2521|-179|18|-48
-2522|-179|18|-35
-2523|-179|18|-22
-2524|-179|18|-9
-2525|-179|18|4
-2526|-179|18|17
-2527|-179|18|30
-2528|-179|18|43
-2529|-166|18|-61
-2530|-166|18|-48
-2531|-166|18|-35
-2532|-166|18|-22
-2533|-166|18|-9
-2534|-166|18|4
-2535|-166|18|17
-2536|-166|18|30
-2537|-166|18|43
-2538|-153|18|-61
-2539|-153|18|-48
-2540|-153|18|-35
-2541|-153|18|-22
-2542|-153|18|-9
-2543|-153|18|4
-2544|-153|18|17
-2545|-153|18|30
-2546|-153|18|43
-2547|-140|18|-61
-2548|-140|18|-48
-2549|-140|18|-35
-2550|-140|18|-22
-2551|-140|18|-9
-2552|-140|18|4
-2553|-140|18|17
-2554|-140|18|30
-2555|-140|18|43
-2556|378|94|-221
-2557|378|94|-208
-2558|378|94|-195
-2559|378|94|-182
-2560|378|94|-169
-2561|378|94|-156
-2562|378|94|-143
-2563|378|94|-130
-2564|391|94|-221
-2565|391|94|-208
-2566|391|94|-195
-2567|391|94|-182
-2568|391|94|-169
-2569|391|94|-156
-2570|391|94|-143
-2571|391|94|-130
-2572|404|94|-221
-2573|404|94|-208
-2574|404|94|-195
-2575|404|94|-182
-2576|404|94|-169
-2577|404|94|-156
-2578|404|94|-143
-2579|404|94|-130
-2580|417|94|-221
-2581|417|94|-208
-2582|417|94|-195
-2583|417|94|-182
-2584|417|94|-169
-2585|417|94|-156
-2586|417|94|-143
-2587|417|94|-130
-2588|430|94|-221
-2589|430|94|-208
-2590|430|94|-195
-2591|430|94|-182
-2592|430|94|-169
-2593|430|94|-156
-2594|430|94|-143
-2595|430|94|-130
-2596|443|94|-221
-2597|443|94|-208
-2598|443|94|-195
-2599|443|94|-182
-2600|443|94|-169
-2601|443|94|-156
-2602|443|94|-143
-2603|443|94|-130
-2604|456|94|-221
-2605|456|94|-208
-2606|456|94|-195
-2607|456|94|-182
-2608|456|94|-169
-2609|456|94|-156
-2610|456|94|-143
-2611|456|94|-130
-2612|469|94|-221
-2613|469|94|-208
-2614|469|94|-195
-2615|469|94|-182
-2616|469|94|-169
-2617|469|94|-156
-2618|469|94|-143
-2619|469|94|-130
-2620|-246|2|71
-2621|-246|2|84
-2622|-246|2|97
-2623|-246|2|110
-2624|-246|2|123
-2625|-246|2|136
-2626|-246|2|149
-2627|-246|2|162
-2628|-246|2|175
-2629|-246|2|188
-2630|-246|2|201
-2631|-246|2|214
-2632|-246|2|227
-2633|-246|2|240
-2635|-233|2|71
-2636|-233|2|84
-2637|-233|2|97
-2638|-233|2|110
-2639|-233|2|123
-2640|-233|2|136
-2641|-233|2|149
-2642|-233|2|162
-2643|-233|2|175
-2644|-233|2|188
-2645|-233|2|201
-2646|-233|2|214
-2647|-233|2|227
-2648|-233|2|240
-2649|-233|2|253
-2650|-220|2|71
-2651|-220|2|84
-2652|-220|2|97
-2653|-220|2|110
-2654|-220|2|123
-2655|-220|2|136
-2656|-220|2|149
-2657|-220|2|162
-2658|-220|2|175
-2659|-220|2|188
-2660|-220|2|201
-2661|-220|2|214
-2662|-220|2|227
-2663|-220|2|240
-2664|-220|2|253
-2665|-207|2|71
-2666|-207|2|84
-2667|-207|2|97
-2668|-207|2|110
-2669|-207|2|123
-2670|-207|2|136
-2671|-207|2|149
-2672|-207|2|162
-2673|-207|2|175
-2674|-207|2|188
-2675|-207|2|201
-2676|-207|2|214
-2677|-207|2|227
-2678|-207|2|240
-2679|-207|2|253
-2680|-194|2|71
-2681|-194|2|84
-2682|-194|2|97
-2683|-194|2|110
-2684|-194|2|123
-2685|-194|2|136
-2686|-194|2|149
-2687|-194|2|162
-2688|-194|2|175
-2689|-194|2|188
-2690|-194|2|201
-2691|-194|2|214
-2692|-194|2|227
-2693|-194|2|240
-2694|-194|2|253
-2695|-181|2|71
-2696|-181|2|84
-2697|-181|2|97
-2698|-181|2|110
-2699|-181|2|123
-2700|-181|2|136
-2701|-181|2|149
-2702|-181|2|162
-2703|-181|2|175
-2704|-181|2|188
-2705|-181|2|201
-2706|-181|2|214
-2707|-181|2|227
-2708|-181|2|240
-2709|-181|2|253
-2710|-168|2|71
-2711|-168|2|84
-2712|-168|2|97
-2713|-168|2|110
-2714|-168|2|123
-2715|-168|2|136
-2716|-168|2|149
-2717|-168|2|162
-2718|-168|2|175
-2719|-168|2|188
-2720|-168|2|201
-2721|-168|2|214
-2722|-168|2|227
-2723|-168|2|240
-2724|-168|2|253
-2725|-283|17|380
-2726|314|134|20
-2727|219|2|150
-2728|123|2|140
-2729|34|6|336
-2730|31|14|350
-2731|18|14|360
-2732|87|12|332
-2733|69|12|335
-2734|59|14|343
-2735|61|14|357
-2736|50|14|373
-2737|27|14|397
-2738|5|14|406
-2739|29|14|374
-2740|82|25|348
-2741|74|26|367
-2742|63|25|384
-2743|40|33|426
-2744|3|32|418
-2745|52|32|458
-2746|68|32|452
-2747|226|45|481
-2748|206|45|464
-2749|186|45|445
-2750|152|45|443
-2751|169|45|461
-2752|190|45|484
-2753|169|45|503
-2754|148|45|480
-2755|131|45|462
-2756|140|32|405
-2757|151|32|417
-2758|129|33|437
-2759|114|33|426
-2760|96|32|440
-2761|107|32|457
-2762|95|32|468
-2763|96|32|488
-2764|121|33|495
-2765|137|33|512
-2766|119|43|468
-2767|81|32|447
-2768|76|32|466
-2769|165|32|521
-2770|176|32|545
-2771|170|32|573
-2772|166|32|706
-2773|107|32|701
-2774|19|32|692
-2775|16|50|627
-2776|14|66|554
-2777|14|66|535
-2778|14|72|515
-2779|14|73|484
-2780|8|72|461
-2781|-7|63|460
-2782|32|72|492
-2783|146|32|527
-2784|150|32|557
-2785|166|32|558
-2786|135|32|557
-2787|123|32|556
-2788|122|32|544
-2789|133|32|544
-2790|122|33|530
-2791|132|32|530
-2792|33|22|414
-2793|27|11|348
-2794|16|11|353
-2795|75|5|293
-2796|-213|13|341
-2797|-222|17|351
-2798|-233|18|349
-2799|-237|18|339
-2800|-247|18|341
-2801|-245|18|351
-2802|-233|17|365
-2803|-233|18|387
-2804|-261|17|326
-2805|-232|4|278
-2806|-233|4|265
-2807|-222|4|270
-2808|-209|4|267
-2809|-131|5|254
-2810|-131|5|239
-2811|-131|5|227
-2812|-144|5|253
-2813|-144|5|238
-2814|-157|4|253
-2815|-155|5|238
-2816|-152|4|219
-2817|-141|5|223
-2818|11|8|146
-2819|-1|8|146
-2820|-14|8|146
-2821|11|11|132
-2822|-1|11|132
-2823|-14|11|132
-2824|11|14|117
-2825|-1|14|117
-2826|-14|14|117
-2827|11|17|102
-2828|-1|17|102
-2829|-14|17|102
-2830|11|20|87
-2831|-1|20|87
-2832|-14|20|87
-2833|11|20|72
-2834|-1|20|72
-2835|-11|20|75
-2836|10.5|20|58
-2837|-2|20|57
-2838|-21|20|70
-2839|-15|20|57
-2840|-281|17|362
-2841|-290|19|351
-2842|-281|19|343
-2843|-261|17|364
-2844|-259|17|342
-2845|-238|17|356
-2846|-200|6|337
-2847|-47|5|287
-2848|-52|5|278
-2849|-42|5|278
-2850|-221|14|343
-2851|-225|4|319
-2852|-256|17|337
-2853|-265|17|343
-2854|56|5|218
-2855|104|34|180
-2856|78|23|149
-2857|256|34|156
-2858|259|33|184
-2859|282|33|183
-2860|261|45|252
-2861|261|45|240
-2862|261|45|227
-2863|261|45|215
-2864|261|40|202
-2865|278|45|252
-2866|278|46|240
-2867|278|46|227
-2868|282|40|204
-2869|292|48|219
-2870|102|19|173
-2871|102|19|186
-2872|60|4|218
-2873|288|47|202
-2874|247|4|107
-2875|247|4|94
-2876|262|4|94
-2877|262|4|107
-2878|279|4|133
-2879|291|4|133
-2880|304|4|133
-2881|345|4|77
-2882|331|4|66
-2883|345|13|101
-2884|344|24|131
-2885|289|48|132
-2886|266|58|131
-2887|268|58|118
-2888|319|58|133
-2889|286|58|112
-2890|304|62|105
-2891|273|58|85
-2892|256|58|77
-2893|256|58|91
-2894|256|58|115
-2895|256|58|131
-2896|247|49|103
-2897|-76|20|56
-2898|-95|20|56
-2899|167|20|51
-2900|205|28|6
-2901|206|36|32
-2902|209|41|51
-2903|217|41|49
-2904|216|41|55
-2905|234|41|55
-2906|217|48|27
-2907|217|54|9
-2908|217|61|-14
-2909|217|68|-37
-2910|217|68|-60
-2911|236|49|27
-2912|237|54|8
-2913|238|62|-16
-2914|239|68|-38
-2915|241|68|-63
-2916|217|68|-81
-2917|250|68|-36
-2918|251|68|-15
-2919|251|68|14
-2920|251|75|24
-2921|251|71|35
-2922|256|67|52
-2923|250|64|62
-2924|262|70|66
-2925|275|70|66
-2926|289|70|66
-2927|303|70|66
-2928|317|70|66
-2929|317|84|80
-2930|303|83|80
-2931|289|83|80
-2932|275|83|80
-2933|262|83|80
-2934|275|92|93
-2935|289|92|93
-2936|303|92|93
-2937|317|92|93
-2938|317|92|116
-2939|303|92|116
-2940|289|92|116
-2941|275|92|116
-2942|262|83|128
-2943|275|83|128
-2944|289|83|128
-2945|303|83|128
-2946|317|83|128
-2947|317|70|142
-2948|303|70|142
-2949|289|70|142
-2950|275|70|142
-2951|251|20|61
-2952|252|20|49
-2953|254|20|37
-2954|258|29|36
-2955|266|29|37
-2956|266|29|49
-2957|279|29|49
-2958|279|29|37
-2959|294|37|49
-2960|294|37|37
-2961|314|37|49
-2962|314|37|37
-2963|-124|20|20
-2964|-106|33|-23
-2965|-115|33|-23
-2966|-122|33|-23
-2967|-130|33|-23
-2968|-129|33|-34
-2969|-122|33|-34
-2970|-115|33|-34
-2971|-106|33|-34
-2972|-129|28|-13
-2973|-118|26|-14
-2974|-112|25|-13
-2975|-113|20|-4
-2976|163|20|50
-2977|107|22|-64
-2978|69|19|48
-2979|62|19|52
-2980|66|19|62
-2981|52|19|56
-2982|72|19|61
-2983|37|19|59
-2984|31|19|53
-2985|284.5|66|-72
-2986|284.5|88|-51
-2987|284.5|88|-46
-2988|284.5|6|-46
-2989|403|6|-37
-2990|166|67|-158
-2991|166|66|-68
-2992|148|66|-68
-2993|223|66|-154
-2994|234|66|-154
-2995|247|66|-154
-2996|260|66|-154
-2997|273|66|-154
-2998|286|66|-154
-2999|299|66|-154
-3000|312|66|-154
-3001|325|66|-154
-3002|338|66|-154
-3003|310|66|-142
-3004|326|66|-142
-3005|342|66|-142
-3006|296|66|-133
-3007|296|66|-120
-3008|296|66|-107
-3009|296|66|-94
-3010|296|66|-81
-3011|296|66|-72
-3012|272|66|-72
-3013|272|66|-62
-3014|279|66|-62
-3015|302|66|-35
-3016|283|66|-35
-3017|261|66|-36
-3018|261|66|-53
-3019|302|66|-62
-3020|293|82|-45
-3021|270|82|-45
-3022|342|66|-126
-3023|342|66|-112
-3024|359|66|-126
-3025|359|66|-112
-3026|374|66|-106
-3027|374|66|-84
-3028|395|66|-71
-3029|418|66|-74
-3030|431|70|-81
-3031|310|74|-120
-3032|326|74|-120
-3033|326|79|-104
-3034|310|79|-104
-3035|310|84|-90
-3036|326|84|-90
-3037|326|89|-75
-3038|310|89|-75
-3039|310|94|-60
-3040|326|94|-60
-3041|326|99|-45
-3042|310|99|-45
-3043|310|103|-28
-3044|326|103|-28
-3045|336|91|-76
-3046|336|91|-90
-3047|349|92|-84
-3048|364|91|-76
-3049|363|92|-90
-3050|349|91|-98
-3051|326|103|-18
-3052|310|103|-18
-3053|310|103|-5
-3054|326|103|-5
-3055|287|103|-25
-3056|287|103|-14
-3057|287|103|-2
-3058|275|103|0
-3059|263|103|0
-3060|285|103|12
-3061|275|103|12
-3062|263|103|12
-3063|284|103|26
-3064|275|103|26
-3065|263|103|26
-3066|275|109|-10
-3067|275|110|-30
-3068|264|110|-30
-3069|265|109|-11
-3070|264|110|-21
-3071|314|133|4
-3072|314|135|31
-3073|296|122|12
-3074|296|122|39
-3075|329|69|-184
-3076|329|72|-199
-3077|365|93|-215
-3078|370|85|-240
-3079|372|88|-250
-3080|374|88|-269
-3081|392|88|-271
-3082|411|88|-273
-3083|430|88|-275
-3084|447|88|-276
-3085|394|88|-259
-3086|413|88|-259
-3087|436|88|-259
-3088|478|88|-253
-3089|487|88|-240
-3090|443|101|-288
-3091|421|101|-286
-3092|400|101|-284
-3093|387|101|-283
-3094|402|101|-302
-3095|384|101|-323
-3096|404|117|-316
-3097|389|116|-331
-3098|384|115|-340
-3099|401|116|-358
-3100|417|117|-374
-3101|432|117|-389
-3102|448|117|-405
-3103|455|123|-413
-3104|461|130|-408
-3105|462|130|-381
-3106|402|130|-334
-3107|417|130|-353
-3108|432|130|-372
-3109|447|130|-391
-3110|417|130|-323
-3111|423|131|-333
-3112|431|130|-314
-3113|485|130|-406
-3114|457|130|-356
-3115|445|133|-303
-3116|444|130|-338
-3117|447|130|-332
-3118|460|137|-320
-3119|461|137|-313
-3120|494|138|-345
-3121|504|138|-324
-3122|496|138|-365
-3123|523|138|-316
-3124|554|142|-363
-3125|535|138|-384
-3126|464|130|-295
-3127|475|130|-289
-3128|514|130|-276
-3129|562|130|-300
-3130|609|130|-324
-3131|613|123|-332
-3132|609|112|-340
-3133|600|104|-352
-3134|599|104|-362
-3135|617|104|-372
-3136|603|104|-382
-3137|-304|66|-65
-3138|-396|66|-107
-3139|-402|66|-96
-3140|-447|68|-103
-3141|-422|68|-91
-3142|-405|79|-110
-3143|-411|79|-110
-3144|-424|79|-110
-3145|-437|79|-110
-3146|-416|79|-102
-3147|-407|88|-206
-3148|-418|88|-206
-3149|-407|88|-219
-3150|-418|88|-219
-3151|-428|89|-225
-3152|-417|89|-233
-3153|-415|89|-246
-3154|-423|96|-247
-3155|-424|96|-235
-3156|-431|96|-236
-3157|-433|96|-245
-3158|-441|103|-233
-3159|-436|103|-206
-3160|-432|110|-196
-3161|-406|110|-196
-3162|-194|87|-224
-3163|-141|110|-224
-3164|-116|118|-224
-3165|-117|118|-186
-3166|-117|118|-169
-3167|-95|118|-166
-3168|-87|118|-147
-3169|-87|118|-95
-3170|-79|118|-86
-3171|-103|119|-81
-3172|17|148|-83
-3173|84|176|-81
-3174|99|177|-71
-3175|45|161|-71
-3176|17|148|-71
-3177|-34|125|-71
-3178|17|148|-60
-3179|17|88|-60
-3180|-88|118|-125
-3181|-97|127|-103
-3182|-97|127|-122
-3183|-105|128|-114
-3184|-118|127|-114
-3185|-113|119|-81
-3186|-113|119|-71
-3187|-103|119|-71
-3188|-454|66|-8
-3189|-454|66|6
-3190|-365|68|-66
-3191|-360|68|-55
-3192|-358|68|55
-3193|-358|68|73
-3194|-378|68|70
-3195|-414|63|81
-3196|-327|68|-70
-3197|-351|68|-69
-3198|-317|68|-65
-3199|-328|54|-26
-3200|-328|36|21
-3201|-328|20|77
-3202|-350|54|-26
-3203|-350|36|21
-3204|-350|20|77
-3205|-445|42|111
-3206|-392|20|111
-3207|-392|20|97
-3208|-419|25|103
-3209|-420|23|154
-3210|-420|25|140
-3211|-435|41|131
-3212|-436|37|157
-3213|-460|41|132
-3214|-472|47|130
-3215|-474|60|112
-3216|-449|41|143
-3217|-477|48|143
-3218|-446|37|160
-3219|-462|37|158
-3220|-483|37|162
-3221|-446|30|172
-3222|-464|30|168
-3223|-491|30|172
-3224|-456|30|165
-3225|-429|30|95
-3226|-439|37|91
-3227|-450|37|86
-3228|-464|37|86
-3229|-483|37|83
-3230|-426|30|85
-3231|-414|26|90
-3232|-407|26|126
-3233|-438|30|79
-3234|-458|30|81
-3235|-468|30|81
-3236|-263|18|159
-3237|-263|18|174
-3238|-278|18|174
-3239|-263|18|189
-3240|-278|18|189
-3241|-263|18|204
-3242|-278|18|204
-3243|-263|18|219
-3244|-278|18|219
-3245|-263|18|234
-3246|-278|18|234
-3247|-285|18|189.5
-3248|-285|18|204
-3249|-285|18|221
-3250|-268|18|247
-3251|-262|18|245
-3252|-268|27|262
-3253|-249|27|270
-3254|-251|27|253
-3255|-282|20|245
-3256|-263|30|134
-3257|-263|50|88
-3258|-238|34|77
-3259|-206|34|77
-3260|-194|29|63
-3261|-269|51|70
-3262|-275|51|58
-3263|-293|51|52
-3264|-312|51|52
-3265|-312|69|36
-3266|-315|68|5
-3267|-308|68|5
-3268|-280|74|0
-3269|-268|74|0
-3270|-251|55|-1
-3271|-228|55|-1
-3272|-260|45|-52
-3273|-260|45|-23
-3274|-260|45|3
-3275|-259|45|23
-3276|-267|51|81
-3277|-276|51|74
-3278|-287|51|73
-3279|-298|51|80
-3280|-311|51|80
-3281|-306|68|-13
-3282|-298|74|4
-3283|-285|74|22
-3284|-317|68|-26
-3285|-339|44|271
-3286|-321|44|271
-3287|-339|66|253
-3288|-397|28|128
-3289|-353|73|222
-3290|-353|73|213
-3291|-353|73|204
-3292|-184|28|53
-3293|-229|35|50
-3294|-227|68|-54
-3295|-318|51|45
-3296|-307|51|44
-3297|-304|52|52
-3298|-340|46|256
-3299|-331|46|259
-3300|-350|46|259
-3301|-467|47|125
-3302|-471|47|125
-3303|-483|47|125
-3304|-483|47|130
-3305|-477|47|133
-3306|-468|47|134
-3307|-471|116|-71
-3308|-456|116|-71
-3309|-441|116|-71
-3310|-426|116|-71
-3311|-411|116|-71
-3312|-396|116|-71
-3315|-471|116|-56
-3316|-456|116|-56
-3317|-441|116|-56
-3318|-426|116|-56
-3319|-411|116|-56
-3320|-396|116|-56
-3321|-381|116|-56
-3323|-471|116|-41
-3324|-456|116|-41
-3325|-441|116|-41
-3326|-426|116|-41
-3327|-411|116|-41
-3328|-396|116|-41
-3329|-381|116|-41
-3330|-366|116|-41
-3331|-471|116|-26
-3332|-456|116|-26
-3333|-441|116|-26
-3334|-426|116|-26
-3335|-411|116|-26
-3336|-396|116|-26
-3337|-381|116|-26
-3338|-366|116|-26
-3339|-471|116|-11
-3340|-456|116|-11
-3341|-441|116|-11
-3342|-426|116|-11
-3343|-411|116|-11
-3344|-396|116|-11
-3345|-381|116|-11
-3346|-366|116|-11
-3347|-471|116|4
-3348|-456|116|4
-3349|-441|116|4
-3350|-426|116|4
-3351|-411|116|4
-3352|-396|116|4
-3353|-381|116|4
-3354|-366|116|4
-3355|-471|116|19
-3356|-456|116|19
-3357|-441|116|19
-3358|-426|116|19
-3359|-411|116|19
-3360|-396|116|19
-3361|-381|116|19
-3362|-366|116|19
-3363|-471|116|34
-3365|-441|116|34
-3366|-426|116|34
-3367|-411|116|34
-3368|-396|116|34
-3369|-381|116|34
-3370|-366|116|34
-3371|-471|116|49
-3372|-456|116|49
-3373|-441|116|49
-3374|-426|116|49
-3375|-411|116|49
-3376|-396|116|49
-3377|-381|116|49
-3378|-366|116|49
-3379|-471|116|64
-3380|-456|116|64
-3381|-441|116|64
-3382|-426|116|64
-3383|-411|116|64
-3384|-396|116|64
-3385|-381|116|64
-3387|-463|116|40
-3388|-451|116|28
-3389|-457|116|33
-3390|16|176|-88
-3391|-17|176|-179
-3392|-39|177|-189
-3393|-4|176|-189
-3394|-51|184|-210
-3395|-29|184|-210
-3396|-2|184|-210
-3397|-2|184|-224
-3398|-34|184|-227
-3399|-11|184|-238
-3400|-39|194|-241
-3401|-38|206|-250
-3402|-130|232|-250
-3403|-340|134|-250
-3404|-340|132|-265
-3405|-340|132|-292
-3406|-340|132|-301
-3407|-340|132|-338
-3408|-340|132|-349
-3409|-340|132|-380
-3410|-20|176|-188
-3411|-25|176|-198
-3412|10|179|-232
-3413|10|179|-208
-3414|142|182|-219
-3415|125|182|-232
-3416|201.83999633789062|162.27906799316406|-198.20808410644531
-3417|132|170|-178.5
-3418|132|170|-187
-3419|144|169|-182
-3420|153|160|-185
-3421|163|160|-154
-3422|200|160|-162
-3423|225|160|-196
-3424|147|160|-162
-3425|49|229|-408
-3426|44|232|-418
-3427|23|229|-409
-3428|21|232|-418
-3429|94|229|-424
-3430|140|229|-455
-3431|152|231|-450
-3432|163|231|-444
-3433|173|241|-429
-3434|182|241|-422
-3435|187|248|-398
-3436|187|248|-387
-3437|186|256|-368
-3438|185|256|-354
-3439|184|263|-340
-3440|179|263|-329
-3441|172|273|-318
-3442|163|273|-309
-3443|154|279|-295
-3444|144|279|-289
-3445|131|285|-277
-3446|119|285|-278
-3447|90|310|-284
-3448|34|304|-298
-3449|-18|310|-283
-3450|-17|313|-270
-3451|34|304|-325
-3452|35|199|-330
-3453|21|192|-300
-3454|11|195|-301
-3455|-46|195|-303
-3456|-86|183|-323
-3457|-92|183|-296
-3458|-60|183|-305
-3459|33|236|-512
-3460|-494|52|410
-3461|-300|17|343
-3462|-324|33|349
-3463|-413|50|412
-3464|-434|50|407
-3465|-380|72|458
-3466|-381|72|446
-3467|-406|50|387
-3468|-320|95|471
-3469|-320|95|481
-3470|-320|95|491
-3471|-320|95|501
-3472|-320|95|511
-3473|-328|95|471
-3474|-328|95|481
-3475|-328|95|491
-3476|-328|95|501
-3477|-328|95|511
-3478|-328|95|521
-3479|-336|95|471
-3480|-336|95|481
-3481|-336|95|491
-3482|-336|95|501
-3483|-336|95|511
-3484|-336|95|521
-3485|-344|95|471
-3486|-344|95|481
-3487|-344|95|491
-3488|-344|95|501
-3489|-344|95|511
-3490|-344|95|521
-3491|-352|95|471
-3492|-352|95|481
-3493|-352|95|491
-3494|-352|95|501
-3495|-352|95|511
-3496|-352|95|521
-3497|-360|95|471
-3498|-360|95|481
-3499|-360|95|491
-3500|-360|95|501
-3501|-360|95|511
-3502|-360|95|521
-3503|-368|95|471
-3504|-368|95|481
-3505|-368|95|491
-3506|-368|95|501
-3507|-368|95|511
-3508|-376|95|471
-3509|-376|95|481
-3510|-376|95|491
-3511|-376|95|501
-3512|-376|95|511
-3513|-384|95|471
-3514|-384|95|481
-3515|-384|95|491
-3516|-384|95|501
-3517|-392|95|471
-3518|-392|95|481
-3519|-392|95|491
-3520|-392|95|501
-3521|-400|95|471
-3522|-400|95|481
-3523|-400|95|491
-3524|-400|95|501
-3525|-408|95|471
-3526|-408|95|481
-3527|-408|95|491
-3528|-416|95|471
-3529|-416|95|481
-3530|-416|95|491
-3531|-424|95|471
-3532|-424|95|481
-3533|-432|95|471
-3534|-432|95|481
-3535|-344|95|528
-3536|-433|109|604
-3537|-433|109|594
-3538|-433|109|584
-3539|-433|109|574
-3540|-433|109|564
-3541|-433|109|554
-3542|-433|109|544
-3543|-433|109|534
-3544|-433|109|524
-3545|-433|109|514
-3546|-433|109|504
-3547|-433|109|494
-3548|-423|109|604
-3549|-423|109|594
-3550|-423|109|584
-3551|-423|109|574
-3552|-423|109|564
-3553|-423|109|554
-3554|-423|109|544
-3555|-423|109|534
-3556|-423|109|524
-3557|-423|109|514
-3558|-423|109|504
-3559|-413|109|594
-3560|-413|109|584
-3561|-413|109|574
-3563|-413|109|554
-3564|-413|109|544
-3565|-413|109|534
-3566|-413|109|524
-3567|-413|109|514
-3568|-403|109|584
-3569|-403|109|574
-3571|-403|109|554
-3572|-403|109|544
-3573|-403|109|534
-3574|-403|109|524
-3575|-403|109|514
-3576|-393|109|574
-3578|-393|109|554
-3579|-393|109|544
-3580|-393|109|534
-3581|-393|109|524
-3582|-393|109|514
-3583|-383|109|564
-3584|-383|109|554
-3585|-383|109|544
-3586|-383|109|534
-3587|-383|109|524
-3588|-373|109|554
-3589|-373|109|544
-3590|-373|109|534
-3591|-373|109|524
-3592|-363|109|544
-3593|-363|109|534
-3594|-353|109|534
-3595|-413|109|504
-3596|-184|72|509
-3597|-137.07096862792969|72.88616943359375|499.71441650390625
-3598|-177.37657165527344|73.637771606445312|533.572509765625
-3599|-368|81|459
-3600|-368|81|449
-3601|-483|142|411
-3602|-543|123|462
-3603|-534|123|462
-3604|-525|123|462
-3605|-516|123|462
-3606|-507|123|462
-3607|-498|123|462
-3608|-489|123|462
-3609|-480|123|462
-3610|-471|123|462
-3611|-462|123|462
-3612|-453|123|462
-3613|-444|123|462
-3614|-204|17|370
-3615|-315|82|415
-3616|-285|79|416
-3617|-370|88|436
-3618|-352|89|431
-3619|-334|89|423
-3620|-335|88|406
-3621|-350|88|411
-3622|-371|87|420
-3623|-378|81|410
-3624|-387|81|395
-3625|-393|81|374
-3626|-398|92|361
-3627|-410|101|349
-3628|-394|91|348
-3629|-394|90|308
-3630|-353|46|350
-3631|-458|122|347
-3632|131|65|281
-3633|142|65|270
-3634|114|65|296
-3635|152|65|259
-3636|121|65|259
-3637|127|65|311
-3638|146|65|297
-3639|129|65|335
-3640|173|66|309
-3641|175|65|329
-3642|157|65|345
-3643|165|71|353
-3644|182|71|338
-3645|192|71|351
-3646|177|71|364
-3647|197|77|357
-3648|183|77|370
-3649|204|77|391
-3650|216|77|381
-3651|221|84|387
-3652|209|84|397
-3653|236|84|407
-3654|228|84|414
-3655|242|89|414
-3656|234|89|420
-3657|252|91|435
-3658|158|65|327]]
-		local loaded = 0
-		for nodeId, x, y, z in string.gmatch(nodeData, "(%d+)|([^|]+)|([^|]+)|([^\n]+)") do
-			nodes[tonumber(nodeId)] = Vector3.new(tonumber(x), tonumber(y), tonumber(z))
-			loaded += 1
-		end
-		if loaded ~= 3439 then error("AERO path node data incomplete: " .. tostring(loaded)) end
+		nodes[1] = Vector3.new(47, 30, 479)
+		nodes[2] = Vector3.new(47, 30, 492)
+		nodes[3] = Vector3.new(47, 30, 505)
+		nodes[4] = Vector3.new(47, 30, 518)
+		nodes[5] = Vector3.new(47, 30, 531)
+		nodes[6] = Vector3.new(47, 30, 544)
+		nodes[7] = Vector3.new(47, 30, 557)
+		nodes[8] = Vector3.new(60, 30, 479)
+		nodes[9] = Vector3.new(60, 30, 492)
+		nodes[10] = Vector3.new(60, 30, 505)
+		nodes[11] = Vector3.new(60, 30, 518)
+		nodes[12] = Vector3.new(60, 30, 531)
+		nodes[13] = Vector3.new(60, 30, 544)
+		nodes[14] = Vector3.new(60, 30, 557)
+		nodes[15] = Vector3.new(73, 30, 479)
+		nodes[16] = Vector3.new(73, 30, 492)
+		nodes[17] = Vector3.new(73, 30, 505)
+		nodes[18] = Vector3.new(73, 30, 518)
+		nodes[19] = Vector3.new(73, 30, 531)
+		nodes[20] = Vector3.new(73, 30, 544)
+		nodes[21] = Vector3.new(73, 30, 557)
+		nodes[22] = Vector3.new(86, 30, 479)
+		nodes[23] = Vector3.new(86, 30, 492)
+		nodes[24] = Vector3.new(86, 30, 505)
+		nodes[25] = Vector3.new(86, 30, 518)
+		nodes[26] = Vector3.new(86, 30, 531)
+		nodes[27] = Vector3.new(86, 30, 544)
+		nodes[28] = Vector3.new(86, 30, 557)
+		nodes[31] = Vector3.new(99, 30, 505)
+		nodes[32] = Vector3.new(99, 30, 518)
+		nodes[33] = Vector3.new(99, 30, 531)
+		nodes[34] = Vector3.new(99, 30, 544)
+		nodes[35] = Vector3.new(99, 30, 557)
+		nodes[38] = Vector3.new(112, 30, 505)
+		nodes[39] = Vector3.new(112, 30, 518)
+		nodes[40] = Vector3.new(112, 30, 531)
+		nodes[41] = Vector3.new(112, 30, 544)
+		nodes[42] = Vector3.new(112, 30, 557)
+		nodes[43] = Vector3.new(89, 18, -61)
+		nodes[44] = Vector3.new(89, 18, -48)
+		nodes[45] = Vector3.new(89, 18, -35)
+		nodes[46] = Vector3.new(89, 18, -22)
+		nodes[47] = Vector3.new(89, 18, -9)
+		nodes[48] = Vector3.new(89, 18, 4)
+		nodes[49] = Vector3.new(102, 18, -61)
+		nodes[50] = Vector3.new(102, 18, -48)
+		nodes[51] = Vector3.new(102, 18, -35)
+		nodes[52] = Vector3.new(102, 18, -22)
+		nodes[53] = Vector3.new(102, 18, -9)
+		nodes[54] = Vector3.new(102, 18, 4)
+		nodes[55] = Vector3.new(115, 18, -61)
+		nodes[56] = Vector3.new(115, 18, -48)
+		nodes[57] = Vector3.new(115, 18, -35)
+		nodes[58] = Vector3.new(115, 18, -22)
+		nodes[59] = Vector3.new(115, 18, -9)
+		nodes[60] = Vector3.new(115, 18, 4)
+		nodes[61] = Vector3.new(128, 18, -61)
+		nodes[62] = Vector3.new(128, 18, -48)
+		nodes[63] = Vector3.new(128, 18, -35)
+		nodes[64] = Vector3.new(128, 18, -22)
+		nodes[65] = Vector3.new(128, 18, -9)
+		nodes[66] = Vector3.new(128, 18, 4)
+		nodes[67] = Vector3.new(141, 18, -61)
+		nodes[68] = Vector3.new(141, 18, -48)
+		nodes[69] = Vector3.new(141, 18, -35)
+		nodes[70] = Vector3.new(141, 18, -22)
+		nodes[71] = Vector3.new(141, 18, -9)
+		nodes[72] = Vector3.new(141, 18, 4)
+		nodes[73] = Vector3.new(154, 18, -61)
+		nodes[74] = Vector3.new(154, 18, -48)
+		nodes[75] = Vector3.new(154, 18, -35)
+		nodes[76] = Vector3.new(154, 18, -22)
+		nodes[77] = Vector3.new(154, 18, -9)
+		nodes[78] = Vector3.new(154, 18, 4)
+		nodes[79] = Vector3.new(167, 18, -61)
+		nodes[80] = Vector3.new(167, 18, -48)
+		nodes[81] = Vector3.new(167, 18, -35)
+		nodes[82] = Vector3.new(167, 18, -22)
+		nodes[83] = Vector3.new(167, 18, -9)
+		nodes[84] = Vector3.new(167, 18, 4)
+		nodes[85] = Vector3.new(180, 18, -61)
+		nodes[86] = Vector3.new(180, 18, -48)
+		nodes[87] = Vector3.new(180, 18, -35)
+		nodes[88] = Vector3.new(180, 18, -22)
+		nodes[89] = Vector3.new(180, 18, -9)
+		nodes[90] = Vector3.new(180, 18, 4)
+		nodes[91] = Vector3.new(193, 18, -61)
+		nodes[92] = Vector3.new(193, 18, -48)
+		nodes[93] = Vector3.new(193, 18, -35)
+		nodes[94] = Vector3.new(193, 18, -22)
+		nodes[95] = Vector3.new(193, 18, -9)
+		nodes[96] = Vector3.new(193, 18, 4)
+		nodes[97] = Vector3.new(206, 18, -61)
+		nodes[98] = Vector3.new(206, 18, -48)
+		nodes[99] = Vector3.new(206, 18, -35)
+		nodes[100] = Vector3.new(206, 18, -22)
+		nodes[101] = Vector3.new(206, 18, -9)
+		nodes[102] = Vector3.new(206, 18, 4)
+		nodes[103] = Vector3.new(29, 18, -48)
+		nodes[104] = Vector3.new(29, 18, -35)
+		nodes[105] = Vector3.new(29, 18, -22)
+		nodes[106] = Vector3.new(29, 18, -9)
+		nodes[107] = Vector3.new(29, 18, 4)
+		nodes[108] = Vector3.new(29, 18, 17)
+		nodes[109] = Vector3.new(29, 18, 30)
+		nodes[110] = Vector3.new(29, 18, 43)
+		nodes[112] = Vector3.new(42, 18, -48)
+		nodes[113] = Vector3.new(42, 18, -35)
+		nodes[114] = Vector3.new(42, 18, -22)
+		nodes[115] = Vector3.new(42, 18, -9)
+		nodes[116] = Vector3.new(42, 18, 4)
+		nodes[117] = Vector3.new(42, 18, 17)
+		nodes[118] = Vector3.new(42, 18, 30)
+		nodes[119] = Vector3.new(42, 18, 43)
+		nodes[121] = Vector3.new(55, 18, -48)
+		nodes[122] = Vector3.new(55, 18, -35)
+		nodes[123] = Vector3.new(55, 18, -22)
+		nodes[124] = Vector3.new(55, 18, -9)
+		nodes[125] = Vector3.new(55, 18, 4)
+		nodes[126] = Vector3.new(55, 18, 17)
+		nodes[127] = Vector3.new(55, 18, 30)
+		nodes[128] = Vector3.new(55, 18, 43)
+		nodes[130] = Vector3.new(68, 18, -48)
+		nodes[131] = Vector3.new(68, 18, -35)
+		nodes[132] = Vector3.new(68, 18, -22)
+		nodes[133] = Vector3.new(68, 18, -9)
+		nodes[134] = Vector3.new(68, 18, 4)
+		nodes[135] = Vector3.new(68, 18, 17)
+		nodes[136] = Vector3.new(68, 18, 30)
+		nodes[137] = Vector3.new(68, 18, 43)
+		nodes[139] = Vector3.new(81, 18, -48)
+		nodes[140] = Vector3.new(81, 18, -35)
+		nodes[141] = Vector3.new(81, 18, -22)
+		nodes[142] = Vector3.new(81, 18, -9)
+		nodes[143] = Vector3.new(81, 18, 4)
+		nodes[144] = Vector3.new(81, 18, 17)
+		nodes[146] = Vector3.new(81, 18, 43)
+		nodes[147] = Vector3.new(81, 18, 56)
+		nodes[148] = Vector3.new(-132, 18, 4)
+		nodes[149] = Vector3.new(-132, 18, 17)
+		nodes[151] = Vector3.new(-132, 18, 43)
+		nodes[152] = Vector3.new(-132, 18, 56)
+		nodes[153] = Vector3.new(-119, 18, 4)
+		nodes[154] = Vector3.new(-119, 18, 17)
+		nodes[155] = Vector3.new(-119, 18, 30)
+		nodes[156] = Vector3.new(-119, 18, 43)
+		nodes[157] = Vector3.new(-119, 18, 56)
+		nodes[158] = Vector3.new(-106, 18, 4)
+		nodes[159] = Vector3.new(-106, 18, 17)
+		nodes[160] = Vector3.new(-106, 18, 30)
+		nodes[161] = Vector3.new(-106, 18, 43)
+		nodes[162] = Vector3.new(-106, 18, 56)
+		nodes[163] = Vector3.new(169, 18, 20)
+		nodes[164] = Vector3.new(169, 18, 33)
+		nodes[165] = Vector3.new(169, 18, 46)
+		nodes[166] = Vector3.new(169, 18, 59)
+		nodes[167] = Vector3.new(182, 18, 20)
+		nodes[168] = Vector3.new(182, 18, 33)
+		nodes[169] = Vector3.new(182, 18, 46)
+		nodes[171] = Vector3.new(195, 18, 20)
+		nodes[172] = Vector3.new(195, 18, 33)
+		nodes[173] = Vector3.new(195, 18, 46)
+		nodes[174] = Vector3.new(195, 18, 59)
+		nodes[176] = Vector3.new(92, 34, 36)
+		nodes[177] = Vector3.new(92, 34, 49)
+		nodes[178] = Vector3.new(92, 34, 62)
+		nodes[179] = Vector3.new(105, 34, 23)
+		nodes[180] = Vector3.new(105, 34, 36)
+		nodes[181] = Vector3.new(105, 34, 49)
+		nodes[182] = Vector3.new(105, 34, 62)
+		nodes[183] = Vector3.new(118, 34, 23)
+		nodes[184] = Vector3.new(118, 34, 36)
+		nodes[185] = Vector3.new(118, 34, 49)
+		nodes[186] = Vector3.new(118, 34, 62)
+		nodes[188] = Vector3.new(131, 34, 36)
+		nodes[189] = Vector3.new(131, 34, 49)
+		nodes[190] = Vector3.new(131, 34, 62)
+		nodes[192] = Vector3.new(144, 34, 36)
+		nodes[193] = Vector3.new(144, 34, 49)
+		nodes[194] = Vector3.new(144, 34, 62)
+		nodes[195] = Vector3.new(157, 34, 23)
+		nodes[196] = Vector3.new(157, 34, 36)
+		nodes[197] = Vector3.new(157, 34, 49)
+		nodes[198] = Vector3.new(157, 34, 62)
+		nodes[199] = Vector3.new(121, 2, 149)
+		nodes[200] = Vector3.new(121, 2, 162)
+		nodes[201] = Vector3.new(121, 2, 175)
+		nodes[202] = Vector3.new(121, 2, 188)
+		nodes[203] = Vector3.new(121, 2, 201)
+		nodes[204] = Vector3.new(121, 2, 214)
+		nodes[205] = Vector3.new(121, 2, 227)
+		nodes[206] = Vector3.new(121, 2, 240)
+		nodes[207] = Vector3.new(134, 2, 149)
+		nodes[208] = Vector3.new(134, 2, 162)
+		nodes[209] = Vector3.new(134, 2, 175)
+		nodes[210] = Vector3.new(134, 2, 188)
+		nodes[211] = Vector3.new(134, 2, 201)
+		nodes[212] = Vector3.new(134, 2, 214)
+		nodes[213] = Vector3.new(134, 2, 227)
+		nodes[214] = Vector3.new(134, 2, 240)
+		nodes[215] = Vector3.new(147, 2, 149)
+		nodes[216] = Vector3.new(147, 2, 162)
+		nodes[217] = Vector3.new(147, 2, 175)
+		nodes[218] = Vector3.new(147, 2, 188)
+		nodes[219] = Vector3.new(147, 2, 201)
+		nodes[220] = Vector3.new(147, 2, 214)
+		nodes[221] = Vector3.new(147, 2, 227)
+		nodes[222] = Vector3.new(147, 2, 240)
+		nodes[223] = Vector3.new(160, 2, 149)
+		nodes[224] = Vector3.new(160, 2, 162)
+		nodes[225] = Vector3.new(160, 2, 175)
+		nodes[226] = Vector3.new(160, 2, 188)
+		nodes[227] = Vector3.new(160, 2, 201)
+		nodes[228] = Vector3.new(160, 2, 214)
+		nodes[229] = Vector3.new(160, 2, 227)
+		nodes[230] = Vector3.new(160, 2, 240)
+		nodes[231] = Vector3.new(173, 2, 149)
+		nodes[232] = Vector3.new(173, 2, 162)
+		nodes[233] = Vector3.new(173, 2, 175)
+		nodes[234] = Vector3.new(173, 2, 188)
+		nodes[235] = Vector3.new(173, 2, 201)
+		nodes[236] = Vector3.new(173, 2, 214)
+		nodes[237] = Vector3.new(173, 2, 227)
+		nodes[238] = Vector3.new(173, 2, 240)
+		nodes[239] = Vector3.new(186, 2, 149)
+		nodes[240] = Vector3.new(186, 2, 162)
+		nodes[241] = Vector3.new(186, 2, 175)
+		nodes[242] = Vector3.new(186, 2, 188)
+		nodes[243] = Vector3.new(186, 2, 201)
+		nodes[244] = Vector3.new(186, 2, 214)
+		nodes[245] = Vector3.new(186, 2, 227)
+		nodes[246] = Vector3.new(186, 2, 240)
+		nodes[247] = Vector3.new(199, 2, 149)
+		nodes[248] = Vector3.new(199, 2, 162)
+		nodes[249] = Vector3.new(199, 2, 175)
+		nodes[250] = Vector3.new(199, 2, 188)
+		nodes[251] = Vector3.new(199, 2, 201)
+		nodes[252] = Vector3.new(199, 2, 214)
+		nodes[253] = Vector3.new(199, 2, 227)
+		nodes[254] = Vector3.new(199, 2, 240)
+		nodes[255] = Vector3.new(212, 2, 149)
+		nodes[256] = Vector3.new(212, 2, 162)
+		nodes[257] = Vector3.new(212, 2, 175)
+		nodes[258] = Vector3.new(212, 2, 188)
+		nodes[259] = Vector3.new(212, 2, 201)
+		nodes[260] = Vector3.new(212, 2, 214)
+		nodes[261] = Vector3.new(212, 2, 227)
+		nodes[262] = Vector3.new(212, 2, 240)
+		nodes[263] = Vector3.new(225, 2, 149)
+		nodes[264] = Vector3.new(225, 2, 162)
+		nodes[265] = Vector3.new(225, 2, 175)
+		nodes[266] = Vector3.new(225, 2, 188)
+		nodes[267] = Vector3.new(225, 2, 201)
+		nodes[268] = Vector3.new(225, 2, 214)
+		nodes[269] = Vector3.new(225, 2, 227)
+		nodes[270] = Vector3.new(225, 2, 240)
+		nodes[271] = Vector3.new(238, 2, 149)
+		nodes[272] = Vector3.new(238, 2, 162)
+		nodes[273] = Vector3.new(238, 2, 175)
+		nodes[274] = Vector3.new(238, 2, 188)
+		nodes[275] = Vector3.new(238, 2, 201)
+		nodes[276] = Vector3.new(238, 2, 214)
+		nodes[277] = Vector3.new(238, 2, 227)
+		nodes[278] = Vector3.new(238, 2, 240)
+		nodes[279] = Vector3.new(29, 2, 68)
+		nodes[280] = Vector3.new(29, 2, 81)
+		nodes[281] = Vector3.new(29, 2, 94)
+		nodes[282] = Vector3.new(29, 2, 107)
+		nodes[283] = Vector3.new(29, 2, 120)
+		nodes[284] = Vector3.new(42, 2, 68)
+		nodes[285] = Vector3.new(42, 2, 81)
+		nodes[286] = Vector3.new(42, 2, 94)
+		nodes[287] = Vector3.new(42, 2, 107)
+		nodes[288] = Vector3.new(42, 2, 120)
+		nodes[289] = Vector3.new(55, 2, 68)
+		nodes[290] = Vector3.new(55, 2, 81)
+		nodes[291] = Vector3.new(55, 2, 94)
+		nodes[292] = Vector3.new(55, 2, 107)
+		nodes[293] = Vector3.new(55, 2, 120)
+		nodes[294] = Vector3.new(68, 2, 68)
+		nodes[295] = Vector3.new(68, 2, 81)
+		nodes[296] = Vector3.new(68, 2, 94)
+		nodes[297] = Vector3.new(68, 2, 107)
+		nodes[298] = Vector3.new(68, 2, 120)
+		nodes[299] = Vector3.new(81, 2, 68)
+		nodes[300] = Vector3.new(81, 2, 81)
+		nodes[301] = Vector3.new(81, 2, 94)
+		nodes[302] = Vector3.new(81, 2, 107)
+		nodes[303] = Vector3.new(81, 2, 120)
+		nodes[304] = Vector3.new(94, 2, 68)
+		nodes[305] = Vector3.new(94, 2, 81)
+		nodes[306] = Vector3.new(94, 2, 94)
+		nodes[307] = Vector3.new(94, 2, 107)
+		nodes[308] = Vector3.new(94, 2, 120)
+		nodes[309] = Vector3.new(107, 2, 68)
+		nodes[310] = Vector3.new(107, 2, 81)
+		nodes[311] = Vector3.new(107, 2, 94)
+		nodes[312] = Vector3.new(107, 2, 107)
+		nodes[313] = Vector3.new(107, 2, 120)
+		nodes[314] = Vector3.new(120, 2, 68)
+		nodes[315] = Vector3.new(120, 2, 81)
+		nodes[316] = Vector3.new(120, 2, 94)
+		nodes[317] = Vector3.new(120, 2, 107)
+		nodes[318] = Vector3.new(120, 2, 120)
+		nodes[319] = Vector3.new(133, 2, 68)
+		nodes[320] = Vector3.new(133, 2, 81)
+		nodes[321] = Vector3.new(133, 2, 94)
+		nodes[322] = Vector3.new(133, 2, 107)
+		nodes[323] = Vector3.new(133, 2, 120)
+		nodes[324] = Vector3.new(146, 2, 68)
+		nodes[325] = Vector3.new(146, 2, 81)
+		nodes[326] = Vector3.new(146, 2, 94)
+		nodes[327] = Vector3.new(146, 2, 107)
+		nodes[328] = Vector3.new(146, 2, 120)
+		nodes[329] = Vector3.new(159, 2, 68)
+		nodes[330] = Vector3.new(159, 2, 81)
+		nodes[331] = Vector3.new(159, 2, 94)
+		nodes[332] = Vector3.new(159, 2, 107)
+		nodes[333] = Vector3.new(159, 2, 120)
+		nodes[334] = Vector3.new(172, 2, 68)
+		nodes[335] = Vector3.new(172, 2, 81)
+		nodes[336] = Vector3.new(172, 2, 94)
+		nodes[337] = Vector3.new(172, 2, 107)
+		nodes[338] = Vector3.new(172, 2, 120)
+		nodes[339] = Vector3.new(185, 2, 68)
+		nodes[340] = Vector3.new(185, 2, 81)
+		nodes[341] = Vector3.new(185, 2, 94)
+		nodes[342] = Vector3.new(185, 2, 107)
+		nodes[343] = Vector3.new(185, 2, 120)
+		nodes[344] = Vector3.new(198, 2, 68)
+		nodes[345] = Vector3.new(198, 2, 81)
+		nodes[346] = Vector3.new(198, 2, 94)
+		nodes[347] = Vector3.new(198, 2, 107)
+		nodes[348] = Vector3.new(198, 2, 120)
+		nodes[349] = Vector3.new(211, 2, 68)
+		nodes[350] = Vector3.new(211, 2, 81)
+		nodes[351] = Vector3.new(211, 2, 94)
+		nodes[352] = Vector3.new(211, 2, 107)
+		nodes[353] = Vector3.new(211, 2, 120)
+		nodes[354] = Vector3.new(224, 2, 68)
+		nodes[355] = Vector3.new(224, 2, 81)
+		nodes[356] = Vector3.new(224, 2, 94)
+		nodes[357] = Vector3.new(224, 2, 107)
+		nodes[358] = Vector3.new(224, 2, 120)
+		nodes[359] = Vector3.new(237, 2, 68)
+		nodes[360] = Vector3.new(237, 2, 81)
+		nodes[361] = Vector3.new(237, 2, 94)
+		nodes[362] = Vector3.new(237, 2, 107)
+		nodes[363] = Vector3.new(237, 2, 120)
+		nodes[364] = Vector3.new(272, 2, 82)
+		nodes[365] = Vector3.new(272, 2, 95)
+		nodes[366] = Vector3.new(272, 2, 108)
+		nodes[367] = Vector3.new(272, 2, 121)
+		nodes[368] = Vector3.new(285, 2, 82)
+		nodes[369] = Vector3.new(285, 2, 95)
+		nodes[370] = Vector3.new(285, 2, 108)
+		nodes[371] = Vector3.new(285, 2, 121)
+		nodes[372] = Vector3.new(298, 2, 82)
+		nodes[373] = Vector3.new(298, 2, 95)
+		nodes[374] = Vector3.new(298, 2, 108)
+		nodes[375] = Vector3.new(298, 2, 121)
+		nodes[376] = Vector3.new(311, 2, 82)
+		nodes[377] = Vector3.new(311, 2, 95)
+		nodes[378] = Vector3.new(311, 2, 108)
+		nodes[379] = Vector3.new(311, 2, 121)
+		nodes[380] = Vector3.new(324, 2, 82)
+		nodes[381] = Vector3.new(324, 2, 95)
+		nodes[382] = Vector3.new(324, 2, 108)
+		nodes[383] = Vector3.new(324, 2, 121)
+		nodes[384] = Vector3.new(337, 2, 82)
+		nodes[385] = Vector3.new(337, 2, 95)
+		nodes[386] = Vector3.new(337, 2, 108)
+		nodes[387] = Vector3.new(337, 2, 121)
+		nodes[388] = Vector3.new(287, 56, 63)
+		nodes[389] = Vector3.new(287, 56, 76)
+		nodes[390] = Vector3.new(287, 56, 89)
+		nodes[391] = Vector3.new(300, 56, 63)
+		nodes[392] = Vector3.new(300, 56, 76)
+		nodes[393] = Vector3.new(300, 56, 89)
+		nodes[394] = Vector3.new(313, 56, 63)
+		nodes[395] = Vector3.new(313, 56, 76)
+		nodes[396] = Vector3.new(313, 56, 89)
+		nodes[397] = Vector3.new(326, 56, 63)
+		nodes[398] = Vector3.new(326, 56, 76)
+		nodes[399] = Vector3.new(326, 56, 89)
+		nodes[400] = Vector3.new(-372, 66, -214)
+		nodes[401] = Vector3.new(-372, 66, -201)
+		nodes[402] = Vector3.new(-372, 66, -188)
+		nodes[403] = Vector3.new(-372, 66, -175)
+		nodes[404] = Vector3.new(-372, 66, -162)
+		nodes[405] = Vector3.new(-372, 66, -149)
+		nodes[406] = Vector3.new(-372, 66, -136)
+		nodes[407] = Vector3.new(-372, 66, -123)
+		nodes[408] = Vector3.new(-372, 66, -110)
+		nodes[409] = Vector3.new(-372, 66, -97)
+		nodes[410] = Vector3.new(-372, 66, -84)
+		nodes[411] = Vector3.new(-372, 66, -71)
+		nodes[412] = Vector3.new(-359, 66, -214)
+		nodes[413] = Vector3.new(-359, 66, -201)
+		nodes[414] = Vector3.new(-359, 66, -188)
+		nodes[415] = Vector3.new(-359, 66, -175)
+		nodes[416] = Vector3.new(-359, 66, -162)
+		nodes[417] = Vector3.new(-359, 66, -149)
+		nodes[418] = Vector3.new(-359, 66, -136)
+		nodes[419] = Vector3.new(-359, 66, -123)
+		nodes[420] = Vector3.new(-359, 66, -110)
+		nodes[421] = Vector3.new(-359, 66, -97)
+		nodes[422] = Vector3.new(-359, 66, -84)
+		nodes[423] = Vector3.new(-359, 66, -71)
+		nodes[424] = Vector3.new(-346, 66, -214)
+		nodes[425] = Vector3.new(-346, 66, -201)
+		nodes[426] = Vector3.new(-346, 66, -188)
+		nodes[427] = Vector3.new(-346, 66, -175)
+		nodes[428] = Vector3.new(-346, 66, -162)
+		nodes[429] = Vector3.new(-346, 66, -149)
+		nodes[430] = Vector3.new(-346, 66, -136)
+		nodes[431] = Vector3.new(-346, 66, -123)
+		nodes[432] = Vector3.new(-346, 66, -110)
+		nodes[433] = Vector3.new(-346, 66, -97)
+		nodes[434] = Vector3.new(-346, 66, -84)
+		nodes[435] = Vector3.new(-346, 66, -71)
+		nodes[436] = Vector3.new(-333, 66, -214)
+		nodes[437] = Vector3.new(-333, 66, -201)
+		nodes[438] = Vector3.new(-333, 66, -188)
+		nodes[439] = Vector3.new(-333, 66, -175)
+		nodes[440] = Vector3.new(-333, 66, -162)
+		nodes[441] = Vector3.new(-333, 66, -149)
+		nodes[442] = Vector3.new(-333, 66, -136)
+		nodes[443] = Vector3.new(-333, 66, -123)
+		nodes[444] = Vector3.new(-333, 66, -110)
+		nodes[445] = Vector3.new(-333, 66, -97)
+		nodes[446] = Vector3.new(-333, 66, -84)
+		nodes[447] = Vector3.new(-333, 66, -71)
+		nodes[448] = Vector3.new(-320, 66, -214)
+		nodes[449] = Vector3.new(-320, 66, -201)
+		nodes[450] = Vector3.new(-320, 66, -188)
+		nodes[451] = Vector3.new(-320, 66, -175)
+		nodes[452] = Vector3.new(-320, 66, -162)
+		nodes[453] = Vector3.new(-320, 66, -149)
+		nodes[454] = Vector3.new(-320, 66, -136)
+		nodes[455] = Vector3.new(-320, 66, -123)
+		nodes[456] = Vector3.new(-320, 66, -110)
+		nodes[457] = Vector3.new(-320, 66, -97)
+		nodes[458] = Vector3.new(-320, 66, -84)
+		nodes[459] = Vector3.new(-320, 66, -71)
+		nodes[460] = Vector3.new(-307, 66, -214)
+		nodes[461] = Vector3.new(-307, 66, -201)
+		nodes[462] = Vector3.new(-307, 66, -188)
+		nodes[463] = Vector3.new(-307, 66, -175)
+		nodes[464] = Vector3.new(-307, 66, -162)
+		nodes[465] = Vector3.new(-307, 66, -149)
+		nodes[466] = Vector3.new(-307, 66, -136)
+		nodes[467] = Vector3.new(-307, 66, -123)
+		nodes[468] = Vector3.new(-307, 66, -110)
+		nodes[469] = Vector3.new(-307, 66, -97)
+		nodes[470] = Vector3.new(-307, 66, -84)
+		nodes[471] = Vector3.new(-307, 66, -71)
+		nodes[472] = Vector3.new(-294, 66, -214)
+		nodes[473] = Vector3.new(-294, 66, -201)
+		nodes[474] = Vector3.new(-294, 66, -188)
+		nodes[475] = Vector3.new(-294, 66, -175)
+		nodes[476] = Vector3.new(-294, 66, -162)
+		nodes[477] = Vector3.new(-294, 66, -149)
+		nodes[478] = Vector3.new(-294, 66, -136)
+		nodes[479] = Vector3.new(-294, 66, -123)
+		nodes[480] = Vector3.new(-294, 66, -110)
+		nodes[481] = Vector3.new(-294, 66, -97)
+		nodes[482] = Vector3.new(-294, 66, -84)
+		nodes[483] = Vector3.new(-294, 66, -71)
+		nodes[484] = Vector3.new(-281, 66, -214)
+		nodes[485] = Vector3.new(-281, 66, -201)
+		nodes[486] = Vector3.new(-281, 66, -188)
+		nodes[487] = Vector3.new(-281, 66, -175)
+		nodes[488] = Vector3.new(-281, 66, -162)
+		nodes[489] = Vector3.new(-281, 66, -149)
+		nodes[490] = Vector3.new(-281, 66, -136)
+		nodes[491] = Vector3.new(-281, 66, -123)
+		nodes[492] = Vector3.new(-281, 66, -110)
+		nodes[493] = Vector3.new(-281, 66, -97)
+		nodes[494] = Vector3.new(-281, 66, -84)
+		nodes[495] = Vector3.new(-281, 66, -71)
+		nodes[496] = Vector3.new(-268, 66, -214)
+		nodes[497] = Vector3.new(-268, 66, -201)
+		nodes[498] = Vector3.new(-268, 66, -188)
+		nodes[499] = Vector3.new(-268, 66, -175)
+		nodes[500] = Vector3.new(-268, 66, -162)
+		nodes[501] = Vector3.new(-268, 66, -149)
+		nodes[502] = Vector3.new(-268, 66, -136)
+		nodes[503] = Vector3.new(-268, 66, -123)
+		nodes[504] = Vector3.new(-268, 66, -110)
+		nodes[505] = Vector3.new(-268, 66, -97)
+		nodes[506] = Vector3.new(-268, 66, -84)
+		nodes[507] = Vector3.new(-268, 66, -71)
+		nodes[509] = Vector3.new(-255, 66, -201)
+		nodes[510] = Vector3.new(-255, 66, -188)
+		nodes[511] = Vector3.new(-255, 66, -175)
+		nodes[512] = Vector3.new(-255, 66, -162)
+		nodes[514] = Vector3.new(-255, 66, -136)
+		nodes[515] = Vector3.new(-255, 66, -123)
+		nodes[516] = Vector3.new(-255, 66, -110)
+		nodes[517] = Vector3.new(-255, 66, -97)
+		nodes[518] = Vector3.new(-255, 66, -84)
+		nodes[519] = Vector3.new(-255, 66, -71)
+		nodes[520] = Vector3.new(-242, 66, -214)
+		nodes[521] = Vector3.new(-242, 66, -201)
+		nodes[522] = Vector3.new(-242, 66, -188)
+		nodes[523] = Vector3.new(-242, 66, -175)
+		nodes[524] = Vector3.new(-242, 66, -162)
+		nodes[525] = Vector3.new(-242, 66, -149)
+		nodes[526] = Vector3.new(-242, 66, -136)
+		nodes[527] = Vector3.new(-242, 66, -123)
+		nodes[528] = Vector3.new(-242, 66, -110)
+		nodes[529] = Vector3.new(-242, 66, -97)
+		nodes[530] = Vector3.new(-242, 66, -84)
+		nodes[531] = Vector3.new(-242, 66, -71)
+		nodes[532] = Vector3.new(-229, 66, -214)
+		nodes[533] = Vector3.new(-229, 66, -201)
+		nodes[534] = Vector3.new(-229, 66, -188)
+		nodes[535] = Vector3.new(-229, 66, -175)
+		nodes[536] = Vector3.new(-229, 66, -162)
+		nodes[537] = Vector3.new(-229, 66, -149)
+		nodes[538] = Vector3.new(-229, 66, -136)
+		nodes[539] = Vector3.new(-229, 66, -123)
+		nodes[540] = Vector3.new(-229, 66, -110)
+		nodes[541] = Vector3.new(-229, 66, -97)
+		nodes[542] = Vector3.new(-229, 66, -84)
+		nodes[543] = Vector3.new(-229, 66, -71)
+		nodes[544] = Vector3.new(-216, 66, -214)
+		nodes[545] = Vector3.new(-216, 66, -201)
+		nodes[546] = Vector3.new(-216, 66, -188)
+		nodes[547] = Vector3.new(-216, 66, -175)
+		nodes[548] = Vector3.new(-216, 66, -162)
+		nodes[549] = Vector3.new(-216, 66, -149)
+		nodes[550] = Vector3.new(-216, 66, -136)
+		nodes[551] = Vector3.new(-216, 66, -123)
+		nodes[552] = Vector3.new(-216, 66, -110)
+		nodes[553] = Vector3.new(-216, 66, -97)
+		nodes[554] = Vector3.new(-216, 66, -84)
+		nodes[555] = Vector3.new(-216, 66, -71)
+		nodes[556] = Vector3.new(-203, 66, -214)
+		nodes[557] = Vector3.new(-203, 66, -201)
+		nodes[558] = Vector3.new(-203, 66, -188)
+		nodes[559] = Vector3.new(-203, 66, -175)
+		nodes[560] = Vector3.new(-203, 66, -162)
+		nodes[561] = Vector3.new(-203, 66, -149)
+		nodes[562] = Vector3.new(-203, 66, -136)
+		nodes[563] = Vector3.new(-203, 66, -123)
+		nodes[564] = Vector3.new(-203, 66, -110)
+		nodes[565] = Vector3.new(-203, 66, -97)
+		nodes[566] = Vector3.new(-203, 66, -84)
+		nodes[568] = Vector3.new(-190, 66, -214)
+		nodes[569] = Vector3.new(-190, 66, -201)
+		nodes[570] = Vector3.new(-190, 66, -188)
+		nodes[571] = Vector3.new(-190, 66, -175)
+		nodes[572] = Vector3.new(-190, 66, -162)
+		nodes[573] = Vector3.new(-190, 66, -149)
+		nodes[574] = Vector3.new(-190, 66, -136)
+		nodes[575] = Vector3.new(-190, 66, -123)
+		nodes[576] = Vector3.new(-190, 66, -110)
+		nodes[577] = Vector3.new(-190, 66, -97)
+		nodes[578] = Vector3.new(-190, 66, -84)
+		nodes[579] = Vector3.new(-190, 66, -71)
+		nodes[580] = Vector3.new(-177, 66, -214)
+		nodes[581] = Vector3.new(-177, 66, -201)
+		nodes[582] = Vector3.new(-177, 66, -188)
+		nodes[583] = Vector3.new(-177, 66, -175)
+		nodes[584] = Vector3.new(-177, 66, -162)
+		nodes[585] = Vector3.new(-177, 66, -149)
+		nodes[586] = Vector3.new(-177, 66, -136)
+		nodes[587] = Vector3.new(-177, 66, -123)
+		nodes[588] = Vector3.new(-177, 66, -110)
+		nodes[589] = Vector3.new(-177, 66, -97)
+		nodes[590] = Vector3.new(-177, 66, -84)
+		nodes[591] = Vector3.new(-177, 66, -71)
+		nodes[592] = Vector3.new(-164, 66, -214)
+		nodes[593] = Vector3.new(-164, 66, -201)
+		nodes[594] = Vector3.new(-164, 66, -188)
+		nodes[595] = Vector3.new(-164, 66, -175)
+		nodes[596] = Vector3.new(-164, 66, -162)
+		nodes[597] = Vector3.new(-164, 66, -149)
+		nodes[598] = Vector3.new(-164, 66, -136)
+		nodes[599] = Vector3.new(-164, 66, -123)
+		nodes[600] = Vector3.new(-164, 66, -110)
+		nodes[601] = Vector3.new(-164, 66, -97)
+		nodes[602] = Vector3.new(-164, 66, -84)
+		nodes[603] = Vector3.new(-164, 66, -71)
+		nodes[604] = Vector3.new(-151, 66, -214)
+		nodes[605] = Vector3.new(-151, 66, -201)
+		nodes[606] = Vector3.new(-151, 66, -188)
+		nodes[607] = Vector3.new(-151, 66, -175)
+		nodes[608] = Vector3.new(-151, 66, -162)
+		nodes[609] = Vector3.new(-151, 66, -149)
+		nodes[610] = Vector3.new(-151, 66, -136)
+		nodes[611] = Vector3.new(-151, 66, -123)
+		nodes[612] = Vector3.new(-151, 66, -110)
+		nodes[613] = Vector3.new(-151, 66, -97)
+		nodes[614] = Vector3.new(-151, 66, -84)
+		nodes[615] = Vector3.new(-151, 66, -71)
+		nodes[616] = Vector3.new(-138, 66, -214)
+		nodes[617] = Vector3.new(-138, 66, -201)
+		nodes[618] = Vector3.new(-138, 66, -188)
+		nodes[619] = Vector3.new(-138, 66, -175)
+		nodes[620] = Vector3.new(-138, 66, -162)
+		nodes[621] = Vector3.new(-138, 66, -149)
+		nodes[622] = Vector3.new(-138, 66, -136)
+		nodes[623] = Vector3.new(-138, 66, -123)
+		nodes[624] = Vector3.new(-138, 66, -110)
+		nodes[625] = Vector3.new(-138, 66, -97)
+		nodes[626] = Vector3.new(-138, 66, -84)
+		nodes[627] = Vector3.new(-138, 66, -71)
+		nodes[628] = Vector3.new(-125, 66, -214)
+		nodes[629] = Vector3.new(-125, 66, -201)
+		nodes[630] = Vector3.new(-125, 66, -188)
+		nodes[631] = Vector3.new(-125, 66, -175)
+		nodes[632] = Vector3.new(-125, 66, -162)
+		nodes[633] = Vector3.new(-125, 66, -149)
+		nodes[634] = Vector3.new(-125, 66, -136)
+		nodes[635] = Vector3.new(-125, 66, -123)
+		nodes[637] = Vector3.new(-125, 66, -97)
+		nodes[638] = Vector3.new(-125, 66, -84)
+		nodes[640] = Vector3.new(108, 31, 137)
+		nodes[641] = Vector3.new(108, 31, 150)
+		nodes[642] = Vector3.new(108, 31, 163)
+		nodes[643] = Vector3.new(108, 31, 176)
+		nodes[644] = Vector3.new(108, 31, 189)
+		nodes[645] = Vector3.new(108, 31, 202)
+		nodes[646] = Vector3.new(108, 31, 215)
+		nodes[647] = Vector3.new(108, 31, 228)
+		nodes[648] = Vector3.new(108, 31, 241)
+		nodes[649] = Vector3.new(108, 31, 254)
+		nodes[650] = Vector3.new(121, 31, 137)
+		nodes[651] = Vector3.new(121, 31, 150)
+		nodes[652] = Vector3.new(121, 31, 163)
+		nodes[653] = Vector3.new(121, 31, 176)
+		nodes[654] = Vector3.new(121, 31, 189)
+		nodes[655] = Vector3.new(121, 31, 202)
+		nodes[656] = Vector3.new(121, 31, 215)
+		nodes[657] = Vector3.new(121, 31, 228)
+		nodes[658] = Vector3.new(121, 31, 241)
+		nodes[659] = Vector3.new(121, 31, 254)
+		nodes[660] = Vector3.new(134, 31, 137)
+		nodes[661] = Vector3.new(134, 31, 150)
+		nodes[662] = Vector3.new(134, 31, 163)
+		nodes[663] = Vector3.new(134, 31, 176)
+		nodes[664] = Vector3.new(134, 31, 189)
+		nodes[665] = Vector3.new(134, 31, 202)
+		nodes[666] = Vector3.new(134, 31, 215)
+		nodes[667] = Vector3.new(134, 31, 228)
+		nodes[668] = Vector3.new(134, 31, 241)
+		nodes[669] = Vector3.new(134, 31, 254)
+		nodes[670] = Vector3.new(147, 31, 137)
+		nodes[671] = Vector3.new(147, 31, 150)
+		nodes[672] = Vector3.new(147, 31, 163)
+		nodes[673] = Vector3.new(147, 31, 176)
+		nodes[674] = Vector3.new(147, 31, 189)
+		nodes[675] = Vector3.new(147, 31, 202)
+		nodes[676] = Vector3.new(147, 31, 215)
+		nodes[677] = Vector3.new(147, 31, 228)
+		nodes[678] = Vector3.new(147, 31, 241)
+		nodes[679] = Vector3.new(147, 31, 254)
+		nodes[680] = Vector3.new(160, 31, 137)
+		nodes[681] = Vector3.new(160, 31, 150)
+		nodes[682] = Vector3.new(160, 31, 163)
+		nodes[683] = Vector3.new(160, 31, 176)
+		nodes[684] = Vector3.new(160, 31, 189)
+		nodes[685] = Vector3.new(160, 31, 202)
+		nodes[686] = Vector3.new(160, 31, 215)
+		nodes[687] = Vector3.new(160, 31, 228)
+		nodes[688] = Vector3.new(160, 31, 241)
+		nodes[689] = Vector3.new(160, 31, 254)
+		nodes[690] = Vector3.new(173, 31, 137)
+		nodes[691] = Vector3.new(173, 31, 150)
+		nodes[692] = Vector3.new(173, 31, 163)
+		nodes[693] = Vector3.new(173, 31, 176)
+		nodes[694] = Vector3.new(173, 31, 189)
+		nodes[695] = Vector3.new(173, 31, 202)
+		nodes[696] = Vector3.new(173, 31, 215)
+		nodes[697] = Vector3.new(173, 31, 228)
+		nodes[698] = Vector3.new(173, 31, 241)
+		nodes[699] = Vector3.new(173, 31, 254)
+		nodes[700] = Vector3.new(186, 31, 137)
+		nodes[701] = Vector3.new(186, 31, 150)
+		nodes[702] = Vector3.new(186, 31, 163)
+		nodes[703] = Vector3.new(186, 31, 176)
+		nodes[704] = Vector3.new(186, 31, 189)
+		nodes[705] = Vector3.new(186, 31, 202)
+		nodes[706] = Vector3.new(186, 31, 215)
+		nodes[707] = Vector3.new(186, 31, 228)
+		nodes[708] = Vector3.new(186, 31, 241)
+		nodes[709] = Vector3.new(186, 31, 254)
+		nodes[710] = Vector3.new(199, 31, 137)
+		nodes[711] = Vector3.new(199, 31, 150)
+		nodes[712] = Vector3.new(199, 31, 163)
+		nodes[713] = Vector3.new(199, 31, 176)
+		nodes[714] = Vector3.new(199, 31, 189)
+		nodes[715] = Vector3.new(199, 31, 202)
+		nodes[716] = Vector3.new(199, 31, 215)
+		nodes[717] = Vector3.new(199, 31, 228)
+		nodes[718] = Vector3.new(199, 31, 241)
+		nodes[719] = Vector3.new(199, 31, 254)
+		nodes[720] = Vector3.new(212, 31, 137)
+		nodes[721] = Vector3.new(212, 31, 150)
+		nodes[722] = Vector3.new(212, 31, 163)
+		nodes[723] = Vector3.new(212, 31, 176)
+		nodes[724] = Vector3.new(212, 31, 189)
+		nodes[725] = Vector3.new(212, 31, 202)
+		nodes[726] = Vector3.new(212, 31, 215)
+		nodes[727] = Vector3.new(212, 31, 228)
+		nodes[728] = Vector3.new(212, 31, 241)
+		nodes[729] = Vector3.new(212, 31, 254)
+		nodes[730] = Vector3.new(225, 31, 137)
+		nodes[731] = Vector3.new(225, 31, 150)
+		nodes[732] = Vector3.new(225, 31, 163)
+		nodes[733] = Vector3.new(225, 31, 176)
+		nodes[734] = Vector3.new(225, 31, 189)
+		nodes[735] = Vector3.new(225, 31, 202)
+		nodes[736] = Vector3.new(225, 31, 215)
+		nodes[737] = Vector3.new(225, 31, 228)
+		nodes[738] = Vector3.new(225, 31, 241)
+		nodes[740] = Vector3.new(238, 31, 137)
+		nodes[741] = Vector3.new(238, 31, 150)
+		nodes[742] = Vector3.new(238, 31, 163)
+		nodes[743] = Vector3.new(238, 31, 176)
+		nodes[744] = Vector3.new(238, 31, 189)
+		nodes[745] = Vector3.new(238, 31, 202)
+		nodes[746] = Vector3.new(238, 31, 215)
+		nodes[747] = Vector3.new(238, 31, 228)
+		nodes[748] = Vector3.new(238, 31, 241)
+		nodes[750] = Vector3.new(251, 31, 137)
+		nodes[751] = Vector3.new(251, 31, 150)
+		nodes[752] = Vector3.new(251, 31, 163)
+		nodes[753] = Vector3.new(251, 31, 176)
+		nodes[754] = Vector3.new(251, 31, 189)
+		nodes[755] = Vector3.new(251, 31, 202)
+		nodes[756] = Vector3.new(251, 31, 215)
+		nodes[757] = Vector3.new(251, 31, 228)
+		nodes[758] = Vector3.new(251, 31, 241)
+		nodes[760] = Vector3.new(272, 31, 159)
+		nodes[761] = Vector3.new(272, 31, 172)
+		nodes[762] = Vector3.new(285, 31, 159)
+		nodes[763] = Vector3.new(285, 31, 172)
+		nodes[764] = Vector3.new(298, 31, 159)
+		nodes[765] = Vector3.new(298, 31, 172)
+		nodes[766] = Vector3.new(311, 31, 159)
+		nodes[767] = Vector3.new(311, 31, 172)
+		nodes[768] = Vector3.new(324, 31, 159)
+		nodes[769] = Vector3.new(324, 31, 172)
+		nodes[770] = Vector3.new(337, 31, 159)
+		nodes[771] = Vector3.new(337, 31, 172)
+		nodes[772] = Vector3.new(350, 31, 159)
+		nodes[773] = Vector3.new(350, 31, 172)
+		nodes[774] = Vector3.new(363, 31, 159)
+		nodes[775] = Vector3.new(363, 31, 172)
+		nodes[776] = Vector3.new(291, 49, 185)
+		nodes[777] = Vector3.new(291, 49, 198)
+		nodes[778] = Vector3.new(304, 49, 185)
+		nodes[779] = Vector3.new(304, 49, 198)
+		nodes[780] = Vector3.new(317, 49, 185)
+		nodes[781] = Vector3.new(317, 49, 198)
+		nodes[782] = Vector3.new(330, 49, 185)
+		nodes[783] = Vector3.new(330, 49, 198)
+		nodes[786] = Vector3.new(300, 59, 209)
+		nodes[787] = Vector3.new(300, 59, 222)
+		nodes[788] = Vector3.new(313, 59, 209)
+		nodes[789] = Vector3.new(313, 59, 222)
+		nodes[790] = Vector3.new(326, 59, 209)
+		nodes[791] = Vector3.new(326, 59, 222)
+		nodes[792] = Vector3.new(339, 59, 209)
+		nodes[793] = Vector3.new(339, 59, 222)
+		nodes[794] = Vector3.new(308, 71, 228)
+		nodes[795] = Vector3.new(308, 71, 241)
+		nodes[796] = Vector3.new(308, 71, 254)
+		nodes[797] = Vector3.new(321, 71, 228)
+		nodes[798] = Vector3.new(321, 71, 241)
+		nodes[799] = Vector3.new(321, 71, 254)
+		nodes[800] = Vector3.new(334, 71, 228)
+		nodes[802] = Vector3.new(334, 71, 254)
+		nodes[803] = Vector3.new(347, 71, 228)
+		nodes[804] = Vector3.new(347, 71, 241)
+		nodes[805] = Vector3.new(347, 71, 254)
+		nodes[806] = Vector3.new(-310, 69, 430)
+		nodes[807] = Vector3.new(-310, 69, 443)
+		nodes[808] = Vector3.new(-310, 69, 456)
+		nodes[809] = Vector3.new(-310, 69, 469)
+		nodes[810] = Vector3.new(-310, 69, 482)
+		nodes[811] = Vector3.new(-310, 69, 495)
+		nodes[812] = Vector3.new(-310, 69, 508)
+		nodes[813] = Vector3.new(-297, 69, 430)
+		nodes[814] = Vector3.new(-297, 69, 443)
+		nodes[815] = Vector3.new(-297, 69, 456)
+		nodes[816] = Vector3.new(-297, 69, 469)
+		nodes[817] = Vector3.new(-297, 69, 482)
+		nodes[818] = Vector3.new(-297, 69, 495)
+		nodes[819] = Vector3.new(-297, 69, 508)
+		nodes[820] = Vector3.new(-284, 69, 430)
+		nodes[821] = Vector3.new(-284, 69, 443)
+		nodes[822] = Vector3.new(-284, 69, 456)
+		nodes[823] = Vector3.new(-284, 69, 469)
+		nodes[824] = Vector3.new(-284, 69, 482)
+		nodes[825] = Vector3.new(-284, 69, 495)
+		nodes[826] = Vector3.new(-284, 69, 508)
+		nodes[827] = Vector3.new(-271, 69, 430)
+		nodes[828] = Vector3.new(-271, 69, 443)
+		nodes[829] = Vector3.new(-271, 69, 456)
+		nodes[830] = Vector3.new(-271, 69, 469)
+		nodes[831] = Vector3.new(-271, 69, 482)
+		nodes[832] = Vector3.new(-271, 69, 495)
+		nodes[833] = Vector3.new(-271, 69, 508)
+		nodes[834] = Vector3.new(-258, 69, 430)
+		nodes[835] = Vector3.new(-258, 69, 443)
+		nodes[836] = Vector3.new(-258, 69, 456)
+		nodes[837] = Vector3.new(-258, 69, 469)
+		nodes[838] = Vector3.new(-258, 69, 482)
+		nodes[839] = Vector3.new(-258, 69, 495)
+		nodes[840] = Vector3.new(-258, 69, 508)
+		nodes[841] = Vector3.new(-245, 69, 430)
+		nodes[842] = Vector3.new(-245, 69, 443)
+		nodes[843] = Vector3.new(-245, 69, 456)
+		nodes[844] = Vector3.new(-245, 69, 469)
+		nodes[845] = Vector3.new(-245, 69, 482)
+		nodes[846] = Vector3.new(-245, 69, 495)
+		nodes[847] = Vector3.new(-245, 69, 508)
+		nodes[848] = Vector3.new(-232, 69, 430)
+		nodes[849] = Vector3.new(-232, 69, 443)
+		nodes[850] = Vector3.new(-232, 69, 456)
+		nodes[851] = Vector3.new(-232, 69, 469)
+		nodes[852] = Vector3.new(-232, 69, 482)
+		nodes[853] = Vector3.new(-232, 69, 495)
+		nodes[854] = Vector3.new(-232, 69, 508)
+		nodes[855] = Vector3.new(-219, 69, 430)
+		nodes[856] = Vector3.new(-219, 69, 443)
+		nodes[857] = Vector3.new(-219, 69, 456)
+		nodes[858] = Vector3.new(-219, 69, 469)
+		nodes[859] = Vector3.new(-219, 69, 482)
+		nodes[860] = Vector3.new(-219, 69, 495)
+		nodes[861] = Vector3.new(-219, 69, 508)
+		nodes[862] = Vector3.new(-206, 69, 430)
+		nodes[863] = Vector3.new(-206, 69, 443)
+		nodes[864] = Vector3.new(-206, 69, 456)
+		nodes[865] = Vector3.new(-206, 69, 469)
+		nodes[866] = Vector3.new(-206, 69, 482)
+		nodes[867] = Vector3.new(-206, 69, 495)
+		nodes[868] = Vector3.new(-206, 69, 508)
+		nodes[869] = Vector3.new(-118, 2, 214)
+		nodes[870] = Vector3.new(-118, 2, 227)
+		nodes[871] = Vector3.new(-118, 2, 240)
+		nodes[872] = Vector3.new(-118, 2, 253)
+		nodes[873] = Vector3.new(-105, 2, 214)
+		nodes[874] = Vector3.new(-105, 2, 227)
+		nodes[875] = Vector3.new(-105, 2, 240)
+		nodes[876] = Vector3.new(-105, 2, 253)
+		nodes[877] = Vector3.new(-92, 2, 214)
+		nodes[878] = Vector3.new(-92, 2, 227)
+		nodes[879] = Vector3.new(-92, 2, 240)
+		nodes[880] = Vector3.new(-92, 2, 253)
+		nodes[881] = Vector3.new(-79, 2, 214)
+		nodes[882] = Vector3.new(-79, 2, 227)
+		nodes[883] = Vector3.new(-79, 2, 240)
+		nodes[884] = Vector3.new(-79, 2, 253)
+		nodes[885] = Vector3.new(-66, 2, 214)
+		nodes[886] = Vector3.new(-66, 2, 227)
+		nodes[887] = Vector3.new(-66, 2, 240)
+		nodes[888] = Vector3.new(-66, 2, 253)
+		nodes[889] = Vector3.new(-53, 2, 214)
+		nodes[890] = Vector3.new(-53, 2, 227)
+		nodes[891] = Vector3.new(-53, 2, 240)
+		nodes[892] = Vector3.new(-53, 2, 253)
+		nodes[893] = Vector3.new(-40, 2, 214)
+		nodes[894] = Vector3.new(-40, 2, 227)
+		nodes[895] = Vector3.new(-40, 2, 240)
+		nodes[896] = Vector3.new(-40, 2, 253)
+		nodes[897] = Vector3.new(-27, 2, 214)
+		nodes[898] = Vector3.new(-27, 2, 227)
+		nodes[899] = Vector3.new(-27, 2, 240)
+		nodes[900] = Vector3.new(-27, 2, 253)
+		nodes[901] = Vector3.new(-14, 2, 214)
+		nodes[902] = Vector3.new(-14, 2, 227)
+		nodes[903] = Vector3.new(-14, 2, 240)
+		nodes[904] = Vector3.new(-14, 2, 253)
+		nodes[905] = Vector3.new(-1, 2, 214)
+		nodes[906] = Vector3.new(-1, 2, 227)
+		nodes[907] = Vector3.new(-1, 2, 240)
+		nodes[908] = Vector3.new(-1, 2, 253)
+		nodes[909] = Vector3.new(12, 2, 214)
+		nodes[910] = Vector3.new(12, 2, 227)
+		nodes[911] = Vector3.new(12, 2, 240)
+		nodes[912] = Vector3.new(12, 2, 253)
+		nodes[913] = Vector3.new(25, 2, 214)
+		nodes[914] = Vector3.new(25, 2, 227)
+		nodes[915] = Vector3.new(25, 2, 240)
+		nodes[916] = Vector3.new(25, 2, 253)
+		nodes[917] = Vector3.new(38, 2, 214)
+		nodes[918] = Vector3.new(38, 2, 227)
+		nodes[919] = Vector3.new(38, 2, 240)
+		nodes[920] = Vector3.new(38, 2, 253)
+		nodes[921] = Vector3.new(51, 2, 214)
+		nodes[922] = Vector3.new(51, 2, 227)
+		nodes[923] = Vector3.new(51, 2, 240)
+		nodes[924] = Vector3.new(51, 2, 253)
+		nodes[925] = Vector3.new(20, 174, -241)
+		nodes[929] = Vector3.new(20, 174, -189)
+		nodes[930] = Vector3.new(20, 174, -176)
+		nodes[931] = Vector3.new(20, 174, -163)
+		nodes[932] = Vector3.new(20, 174, -150)
+		nodes[933] = Vector3.new(20, 174, -137)
+		nodes[934] = Vector3.new(20, 174, -124)
+		nodes[935] = Vector3.new(20, 174, -111)
+		nodes[936] = Vector3.new(33, 174, -241)
+		nodes[937] = Vector3.new(33, 174, -228)
+		nodes[938] = Vector3.new(33, 174, -215)
+		nodes[939] = Vector3.new(33, 174, -202)
+		nodes[940] = Vector3.new(33, 174, -189)
+		nodes[941] = Vector3.new(33, 174, -176)
+		nodes[942] = Vector3.new(33, 174, -163)
+		nodes[943] = Vector3.new(33, 174, -150)
+		nodes[944] = Vector3.new(33, 174, -137)
+		nodes[945] = Vector3.new(33, 174, -124)
+		nodes[946] = Vector3.new(33, 174, -111)
+		nodes[947] = Vector3.new(46, 174, -241)
+		nodes[948] = Vector3.new(46, 174, -228)
+		nodes[949] = Vector3.new(46, 174, -215)
+		nodes[950] = Vector3.new(46, 174, -202)
+		nodes[951] = Vector3.new(46, 174, -189)
+		nodes[952] = Vector3.new(46, 174, -176)
+		nodes[953] = Vector3.new(46, 174, -163)
+		nodes[954] = Vector3.new(46, 174, -150)
+		nodes[955] = Vector3.new(46, 174, -137)
+		nodes[956] = Vector3.new(46, 174, -124)
+		nodes[957] = Vector3.new(46, 174, -111)
+		nodes[958] = Vector3.new(59, 174, -241)
+		nodes[959] = Vector3.new(59, 174, -228)
+		nodes[960] = Vector3.new(59, 174, -215)
+		nodes[961] = Vector3.new(59, 174, -202)
+		nodes[962] = Vector3.new(59, 174, -189)
+		nodes[963] = Vector3.new(59, 174, -176)
+		nodes[964] = Vector3.new(59, 174, -163)
+		nodes[965] = Vector3.new(59, 174, -150)
+		nodes[966] = Vector3.new(59, 174, -137)
+		nodes[967] = Vector3.new(59, 174, -124)
+		nodes[968] = Vector3.new(59, 174, -111)
+		nodes[969] = Vector3.new(72, 174, -241)
+		nodes[970] = Vector3.new(72, 174, -228)
+		nodes[971] = Vector3.new(72, 174, -215)
+		nodes[972] = Vector3.new(72, 174, -202)
+		nodes[973] = Vector3.new(72, 174, -189)
+		nodes[974] = Vector3.new(72, 174, -176)
+		nodes[975] = Vector3.new(72, 174, -163)
+		nodes[976] = Vector3.new(72, 174, -150)
+		nodes[977] = Vector3.new(72, 174, -137)
+		nodes[978] = Vector3.new(72, 174, -124)
+		nodes[979] = Vector3.new(72, 174, -111)
+		nodes[980] = Vector3.new(85, 174, -241)
+		nodes[981] = Vector3.new(85, 174, -228)
+		nodes[982] = Vector3.new(85, 174, -215)
+		nodes[983] = Vector3.new(85, 174, -202)
+		nodes[984] = Vector3.new(85, 174, -189)
+		nodes[985] = Vector3.new(85, 174, -176)
+		nodes[986] = Vector3.new(85, 174, -163)
+		nodes[987] = Vector3.new(85, 174, -150)
+		nodes[988] = Vector3.new(85, 174, -137)
+		nodes[989] = Vector3.new(85, 174, -124)
+		nodes[990] = Vector3.new(85, 174, -111)
+		nodes[991] = Vector3.new(98, 174, -241)
+		nodes[992] = Vector3.new(98, 174, -228)
+		nodes[993] = Vector3.new(98, 174, -215)
+		nodes[994] = Vector3.new(98, 174, -202)
+		nodes[995] = Vector3.new(98, 174, -189)
+		nodes[996] = Vector3.new(98, 174, -176)
+		nodes[997] = Vector3.new(98, 174, -163)
+		nodes[998] = Vector3.new(98, 174, -150)
+		nodes[999] = Vector3.new(98, 174, -137)
+		nodes[1000] = Vector3.new(98, 174, -124)
+		nodes[1001] = Vector3.new(98, 174, -111)
+		nodes[1003] = Vector3.new(111, 174, -228)
+		nodes[1004] = Vector3.new(111, 174, -215)
+		nodes[1005] = Vector3.new(111, 174, -202)
+		nodes[1006] = Vector3.new(111, 174, -189)
+		nodes[1007] = Vector3.new(111, 174, -176)
+		nodes[1008] = Vector3.new(111, 174, -163)
+		nodes[1009] = Vector3.new(111, 174, -150)
+		nodes[1010] = Vector3.new(111, 174, -137)
+		nodes[1011] = Vector3.new(111, 174, -124)
+		nodes[1012] = Vector3.new(111, 174, -111)
+		nodes[1015] = Vector3.new(124, 174, -215)
+		nodes[1016] = Vector3.new(124, 174, -202)
+		nodes[1017] = Vector3.new(124, 174, -189)
+		nodes[1018] = Vector3.new(124, 174, -176)
+		nodes[1019] = Vector3.new(124, 174, -163)
+		nodes[1020] = Vector3.new(124, 174, -150)
+		nodes[1021] = Vector3.new(124, 174, -137)
+		nodes[1022] = Vector3.new(124, 174, -124)
+		nodes[1023] = Vector3.new(124, 174, -111)
+		nodes[1027] = Vector3.new(-44, 174, -129)
+		nodes[1028] = Vector3.new(-44, 174, -116)
+		nodes[1029] = Vector3.new(-44, 174, -103)
+		nodes[1030] = Vector3.new(-31, 174, -168)
+		nodes[1031] = Vector3.new(-31, 174, -155)
+		nodes[1032] = Vector3.new(-31, 174, -142)
+		nodes[1033] = Vector3.new(-31, 174, -129)
+		nodes[1034] = Vector3.new(-31, 174, -116)
+		nodes[1035] = Vector3.new(-31, 174, -103)
+		nodes[1036] = Vector3.new(-18, 174, -168)
+		nodes[1037] = Vector3.new(-18, 174, -155)
+		nodes[1038] = Vector3.new(-18, 174, -142)
+		nodes[1039] = Vector3.new(-18, 174, -129)
+		nodes[1040] = Vector3.new(-18, 174, -116)
+		nodes[1041] = Vector3.new(-18, 174, -103)
+		nodes[1048] = Vector3.new(-50, 230, -591)
+		nodes[1049] = Vector3.new(-50, 230, -578)
+		nodes[1050] = Vector3.new(-50, 230, -565)
+		nodes[1051] = Vector3.new(-50, 230, -552)
+		nodes[1052] = Vector3.new(-50, 230, -539)
+		nodes[1053] = Vector3.new(-50, 230, -526)
+		nodes[1054] = Vector3.new(-50, 230, -513)
+		nodes[1055] = Vector3.new(-50, 230, -500)
+		nodes[1056] = Vector3.new(-50, 230, -487)
+		nodes[1057] = Vector3.new(-50, 230, -474)
+		nodes[1058] = Vector3.new(-50, 230, -461)
+		nodes[1059] = Vector3.new(-37, 230, -591)
+		nodes[1060] = Vector3.new(-37, 230, -578)
+		nodes[1061] = Vector3.new(-37, 230, -565)
+		nodes[1062] = Vector3.new(-37, 230, -552)
+		nodes[1063] = Vector3.new(-37, 230, -539)
+		nodes[1064] = Vector3.new(-37, 230, -526)
+		nodes[1065] = Vector3.new(-37, 230, -513)
+		nodes[1066] = Vector3.new(-37, 230, -500)
+		nodes[1067] = Vector3.new(-37, 230, -487)
+		nodes[1068] = Vector3.new(-37, 230, -474)
+		nodes[1069] = Vector3.new(-37, 230, -461)
+		nodes[1070] = Vector3.new(-24, 230, -591)
+		nodes[1071] = Vector3.new(-24, 230, -578)
+		nodes[1072] = Vector3.new(-24, 230, -565)
+		nodes[1073] = Vector3.new(-24, 230, -552)
+		nodes[1074] = Vector3.new(-24, 230, -539)
+		nodes[1075] = Vector3.new(-24, 230, -526)
+		nodes[1076] = Vector3.new(-24, 230, -513)
+		nodes[1077] = Vector3.new(-24, 230, -500)
+		nodes[1078] = Vector3.new(-24, 230, -487)
+		nodes[1079] = Vector3.new(-24, 230, -474)
+		nodes[1080] = Vector3.new(-24, 230, -461)
+		nodes[1081] = Vector3.new(-11, 230, -591)
+		nodes[1082] = Vector3.new(-11, 230, -578)
+		nodes[1083] = Vector3.new(-11, 230, -565)
+		nodes[1084] = Vector3.new(-11, 230, -552)
+		nodes[1085] = Vector3.new(-11, 230, -539)
+		nodes[1086] = Vector3.new(-11, 230, -526)
+		nodes[1087] = Vector3.new(-11, 230, -513)
+		nodes[1088] = Vector3.new(-11, 230, -500)
+		nodes[1089] = Vector3.new(-11, 230, -487)
+		nodes[1090] = Vector3.new(-11, 230, -474)
+		nodes[1091] = Vector3.new(-11, 230, -461)
+		nodes[1092] = Vector3.new(2, 230, -591)
+		nodes[1093] = Vector3.new(2, 230, -578)
+		nodes[1094] = Vector3.new(2, 230, -565)
+		nodes[1095] = Vector3.new(2, 230, -552)
+		nodes[1096] = Vector3.new(2, 230, -539)
+		nodes[1097] = Vector3.new(2, 230, -526)
+		nodes[1098] = Vector3.new(2, 230, -513)
+		nodes[1099] = Vector3.new(2, 230, -500)
+		nodes[1100] = Vector3.new(2, 230, -487)
+		nodes[1101] = Vector3.new(2, 230, -474)
+		nodes[1102] = Vector3.new(2, 230, -461)
+		nodes[1110] = Vector3.new(15, 230, -500)
+		nodes[1111] = Vector3.new(15, 230, -487)
+		nodes[1112] = Vector3.new(15, 230, -474)
+		nodes[1113] = Vector3.new(15, 230, -461)
+		nodes[1121] = Vector3.new(28, 230, -500)
+		nodes[1122] = Vector3.new(28, 230, -487)
+		nodes[1123] = Vector3.new(28, 230, -474)
+		nodes[1124] = Vector3.new(28, 230, -461)
+		nodes[1132] = Vector3.new(41, 230, -500)
+		nodes[1133] = Vector3.new(41, 230, -487)
+		nodes[1134] = Vector3.new(41, 230, -474)
+		nodes[1135] = Vector3.new(41, 230, -461)
+		nodes[1143] = Vector3.new(54, 230, -500)
+		nodes[1144] = Vector3.new(54, 230, -487)
+		nodes[1145] = Vector3.new(54, 230, -474)
+		nodes[1146] = Vector3.new(54, 230, -461)
+		nodes[1147] = Vector3.new(67, 230, -591)
+		nodes[1148] = Vector3.new(67, 230, -578)
+		nodes[1149] = Vector3.new(67, 230, -565)
+		nodes[1150] = Vector3.new(67, 230, -552)
+		nodes[1151] = Vector3.new(67, 230, -539)
+		nodes[1152] = Vector3.new(67, 230, -526)
+		nodes[1153] = Vector3.new(67, 230, -513)
+		nodes[1154] = Vector3.new(67, 230, -500)
+		nodes[1155] = Vector3.new(67, 230, -487)
+		nodes[1156] = Vector3.new(67, 230, -474)
+		nodes[1157] = Vector3.new(67, 230, -461)
+		nodes[1158] = Vector3.new(80, 230, -591)
+		nodes[1159] = Vector3.new(80, 230, -578)
+		nodes[1160] = Vector3.new(80, 230, -565)
+		nodes[1161] = Vector3.new(80, 230, -552)
+		nodes[1162] = Vector3.new(80, 230, -539)
+		nodes[1163] = Vector3.new(80, 230, -526)
+		nodes[1164] = Vector3.new(80, 230, -513)
+		nodes[1165] = Vector3.new(80, 230, -500)
+		nodes[1166] = Vector3.new(80, 230, -487)
+		nodes[1167] = Vector3.new(80, 230, -474)
+		nodes[1168] = Vector3.new(80, 230, -461)
+		nodes[1169] = Vector3.new(93, 230, -591)
+		nodes[1170] = Vector3.new(93, 230, -578)
+		nodes[1171] = Vector3.new(93, 230, -565)
+		nodes[1172] = Vector3.new(93, 230, -552)
+		nodes[1173] = Vector3.new(93, 230, -539)
+		nodes[1174] = Vector3.new(93, 230, -526)
+		nodes[1175] = Vector3.new(93, 230, -513)
+		nodes[1176] = Vector3.new(93, 230, -500)
+		nodes[1177] = Vector3.new(93, 230, -487)
+		nodes[1178] = Vector3.new(93, 230, -474)
+		nodes[1179] = Vector3.new(93, 230, -461)
+		nodes[1180] = Vector3.new(106, 230, -591)
+		nodes[1181] = Vector3.new(106, 230, -578)
+		nodes[1182] = Vector3.new(106, 230, -565)
+		nodes[1183] = Vector3.new(106, 230, -552)
+		nodes[1184] = Vector3.new(106, 230, -539)
+		nodes[1185] = Vector3.new(106, 230, -526)
+		nodes[1186] = Vector3.new(106, 230, -513)
+		nodes[1187] = Vector3.new(106, 230, -500)
+		nodes[1188] = Vector3.new(106, 230, -487)
+		nodes[1189] = Vector3.new(106, 230, -474)
+		nodes[1190] = Vector3.new(106, 230, -461)
+		nodes[1191] = Vector3.new(119, 230, -591)
+		nodes[1192] = Vector3.new(119, 230, -578)
+		nodes[1193] = Vector3.new(119, 230, -565)
+		nodes[1194] = Vector3.new(119, 230, -552)
+		nodes[1195] = Vector3.new(119, 230, -539)
+		nodes[1196] = Vector3.new(119, 230, -526)
+		nodes[1197] = Vector3.new(119, 230, -513)
+		nodes[1198] = Vector3.new(119, 230, -500)
+		nodes[1199] = Vector3.new(119, 230, -487)
+		nodes[1200] = Vector3.new(119, 230, -474)
+		nodes[1201] = Vector3.new(119, 230, -461)
+		nodes[1202] = Vector3.new(-157, 1, 71)
+		nodes[1203] = Vector3.new(-157, 1, 84)
+		nodes[1204] = Vector3.new(-157, 1, 97)
+		nodes[1205] = Vector3.new(-157, 1, 110)
+		nodes[1206] = Vector3.new(-157, 1, 123)
+		nodes[1207] = Vector3.new(-157, 1, 136)
+		nodes[1208] = Vector3.new(-157, 1, 149)
+		nodes[1209] = Vector3.new(-157, 1, 162)
+		nodes[1210] = Vector3.new(-157, 1, 175)
+		nodes[1211] = Vector3.new(-157, 1, 188)
+		nodes[1213] = Vector3.new(-144, 1, 71)
+		nodes[1214] = Vector3.new(-144, 1, 84)
+		nodes[1215] = Vector3.new(-144, 1, 97)
+		nodes[1216] = Vector3.new(-144, 1, 110)
+		nodes[1217] = Vector3.new(-144, 1, 123)
+		nodes[1218] = Vector3.new(-144, 1, 136)
+		nodes[1219] = Vector3.new(-144, 1, 149)
+		nodes[1220] = Vector3.new(-144, 1, 162)
+		nodes[1221] = Vector3.new(-144, 1, 175)
+		nodes[1222] = Vector3.new(-144, 1, 188)
+		nodes[1223] = Vector3.new(-144, 1, 201)
+		nodes[1224] = Vector3.new(-131, 1, 71)
+		nodes[1225] = Vector3.new(-131, 1, 84)
+		nodes[1226] = Vector3.new(-131, 1, 97)
+		nodes[1227] = Vector3.new(-131, 1, 110)
+		nodes[1228] = Vector3.new(-131, 1, 123)
+		nodes[1231] = Vector3.new(-131, 1, 162)
+		nodes[1232] = Vector3.new(-131, 1, 175)
+		nodes[1233] = Vector3.new(-131, 1, 188)
+		nodes[1234] = Vector3.new(-131, 1, 201)
+		nodes[1235] = Vector3.new(-118, 1, 71)
+		nodes[1236] = Vector3.new(-118, 1, 84)
+		nodes[1237] = Vector3.new(-118, 1, 97)
+		nodes[1238] = Vector3.new(-118, 1, 110)
+		nodes[1239] = Vector3.new(-118, 1, 123)
+		nodes[1240] = Vector3.new(-118, 1, 136)
+		nodes[1241] = Vector3.new(-118, 1, 149)
+		nodes[1242] = Vector3.new(-118, 1, 162)
+		nodes[1243] = Vector3.new(-118, 1, 175)
+		nodes[1244] = Vector3.new(-118, 1, 188)
+		nodes[1245] = Vector3.new(-118, 1, 201)
+		nodes[1246] = Vector3.new(-105, 1, 71)
+		nodes[1247] = Vector3.new(-105, 1, 84)
+		nodes[1248] = Vector3.new(-105, 1, 97)
+		nodes[1249] = Vector3.new(-105, 1, 110)
+		nodes[1250] = Vector3.new(-105, 1, 123)
+		nodes[1251] = Vector3.new(-105, 1, 136)
+		nodes[1252] = Vector3.new(-105, 1, 149)
+		nodes[1253] = Vector3.new(-105, 1, 162)
+		nodes[1254] = Vector3.new(-105, 1, 175)
+		nodes[1255] = Vector3.new(-105, 1, 188)
+		nodes[1256] = Vector3.new(-105, 1, 201)
+		nodes[1257] = Vector3.new(-92, 1, 71)
+		nodes[1258] = Vector3.new(-92, 1, 84)
+		nodes[1259] = Vector3.new(-92, 1, 97)
+		nodes[1260] = Vector3.new(-92, 1, 110)
+		nodes[1261] = Vector3.new(-92, 1, 123)
+		nodes[1262] = Vector3.new(-92, 1, 136)
+		nodes[1263] = Vector3.new(-92, 1, 149)
+		nodes[1264] = Vector3.new(-92, 1, 162)
+		nodes[1265] = Vector3.new(-92, 1, 175)
+		nodes[1266] = Vector3.new(-92, 1, 188)
+		nodes[1267] = Vector3.new(-92, 1, 201)
+		nodes[1268] = Vector3.new(-79, 1, 71)
+		nodes[1269] = Vector3.new(-79, 1, 84)
+		nodes[1270] = Vector3.new(-79, 1, 97)
+		nodes[1271] = Vector3.new(-79, 1, 110)
+		nodes[1272] = Vector3.new(-79, 1, 123)
+		nodes[1273] = Vector3.new(-79, 1, 136)
+		nodes[1274] = Vector3.new(-79, 1, 149)
+		nodes[1275] = Vector3.new(-79, 1, 162)
+		nodes[1276] = Vector3.new(-79, 1, 175)
+		nodes[1277] = Vector3.new(-79, 1, 188)
+		nodes[1278] = Vector3.new(-79, 1, 201)
+		nodes[1279] = Vector3.new(-66, 1, 71)
+		nodes[1280] = Vector3.new(-66, 1, 84)
+		nodes[1281] = Vector3.new(-66, 1, 97)
+		nodes[1282] = Vector3.new(-66, 1, 110)
+		nodes[1283] = Vector3.new(-66, 1, 123)
+		nodes[1284] = Vector3.new(-66, 1, 136)
+		nodes[1285] = Vector3.new(-66, 1, 149)
+		nodes[1286] = Vector3.new(-66, 1, 162)
+		nodes[1287] = Vector3.new(-66, 1, 175)
+		nodes[1288] = Vector3.new(-66, 1, 188)
+		nodes[1289] = Vector3.new(-66, 1, 201)
+		nodes[1290] = Vector3.new(-53, 1, 71)
+		nodes[1291] = Vector3.new(-53, 1, 84)
+		nodes[1292] = Vector3.new(-53, 1, 97)
+		nodes[1294] = Vector3.new(-53, 1, 123)
+		nodes[1295] = Vector3.new(-53, 1, 136)
+		nodes[1296] = Vector3.new(-53, 1, 149)
+		nodes[1297] = Vector3.new(-53, 1, 162)
+		nodes[1298] = Vector3.new(-53, 1, 175)
+		nodes[1299] = Vector3.new(-53, 1, 188)
+		nodes[1300] = Vector3.new(-53, 1, 201)
+		nodes[1301] = Vector3.new(-40, 1, 71)
+		nodes[1302] = Vector3.new(-40, 1, 84)
+		nodes[1303] = Vector3.new(-40, 1, 97)
+		nodes[1304] = Vector3.new(-40, 1, 110)
+		nodes[1305] = Vector3.new(-40, 1, 123)
+		nodes[1306] = Vector3.new(-40, 1, 136)
+		nodes[1307] = Vector3.new(-40, 1, 149)
+		nodes[1308] = Vector3.new(-40, 1, 162)
+		nodes[1309] = Vector3.new(-40, 1, 175)
+		nodes[1310] = Vector3.new(-40, 1, 188)
+		nodes[1311] = Vector3.new(-40, 1, 201)
+		nodes[1312] = Vector3.new(-27, 1, 71)
+		nodes[1313] = Vector3.new(-27, 1, 84)
+		nodes[1314] = Vector3.new(-27, 1, 97)
+		nodes[1315] = Vector3.new(-27, 1, 110)
+		nodes[1316] = Vector3.new(-27, 1, 123)
+		nodes[1317] = Vector3.new(-27, 1, 136)
+		nodes[1318] = Vector3.new(-27, 1, 149)
+		nodes[1319] = Vector3.new(-27, 1, 162)
+		nodes[1320] = Vector3.new(-27, 1, 175)
+		nodes[1321] = Vector3.new(-27, 1, 188)
+		nodes[1322] = Vector3.new(-27, 1, 201)
+		nodes[1323] = Vector3.new(-535, 121, 470)
+		nodes[1324] = Vector3.new(-535, 121, 483)
+		nodes[1325] = Vector3.new(-535, 121, 496)
+		nodes[1326] = Vector3.new(-535, 121, 509)
+		nodes[1327] = Vector3.new(-535, 121, 522)
+		nodes[1328] = Vector3.new(-535, 121, 535)
+		nodes[1329] = Vector3.new(-535, 121, 548)
+		nodes[1330] = Vector3.new(-535, 121, 561)
+		nodes[1331] = Vector3.new(-535, 121, 574)
+		nodes[1332] = Vector3.new(-535, 121, 587)
+		nodes[1333] = Vector3.new(-535, 121, 600)
+		nodes[1334] = Vector3.new(-522, 121, 470)
+		nodes[1335] = Vector3.new(-522, 121, 483)
+		nodes[1336] = Vector3.new(-522, 121, 496)
+		nodes[1337] = Vector3.new(-522, 121, 509)
+		nodes[1338] = Vector3.new(-522, 121, 522)
+		nodes[1339] = Vector3.new(-522, 121, 535)
+		nodes[1340] = Vector3.new(-522, 121, 548)
+		nodes[1341] = Vector3.new(-522, 121, 561)
+		nodes[1342] = Vector3.new(-522, 121, 574)
+		nodes[1343] = Vector3.new(-522, 121, 587)
+		nodes[1344] = Vector3.new(-522, 121, 600)
+		nodes[1345] = Vector3.new(-509, 121, 470)
+		nodes[1346] = Vector3.new(-509, 121, 483)
+		nodes[1347] = Vector3.new(-509, 121, 496)
+		nodes[1348] = Vector3.new(-509, 121, 509)
+		nodes[1349] = Vector3.new(-509, 121, 522)
+		nodes[1350] = Vector3.new(-509, 121, 535)
+		nodes[1351] = Vector3.new(-509, 121, 548)
+		nodes[1352] = Vector3.new(-509, 121, 561)
+		nodes[1353] = Vector3.new(-509, 121, 574)
+		nodes[1354] = Vector3.new(-509, 121, 587)
+		nodes[1355] = Vector3.new(-509, 121, 600)
+		nodes[1356] = Vector3.new(-496, 121, 470)
+		nodes[1357] = Vector3.new(-496, 121, 483)
+		nodes[1358] = Vector3.new(-496, 121, 496)
+		nodes[1359] = Vector3.new(-496, 121, 509)
+		nodes[1360] = Vector3.new(-496, 121, 522)
+		nodes[1361] = Vector3.new(-496, 121, 535)
+		nodes[1362] = Vector3.new(-496, 121, 548)
+		nodes[1363] = Vector3.new(-496, 121, 561)
+		nodes[1364] = Vector3.new(-496, 121, 574)
+		nodes[1365] = Vector3.new(-496, 121, 587)
+		nodes[1366] = Vector3.new(-496, 121, 600)
+		nodes[1367] = Vector3.new(-483, 121, 470)
+		nodes[1368] = Vector3.new(-483, 121, 483)
+		nodes[1369] = Vector3.new(-483, 121, 496)
+		nodes[1370] = Vector3.new(-483, 121, 509)
+		nodes[1371] = Vector3.new(-483, 121, 522)
+		nodes[1372] = Vector3.new(-483, 121, 535)
+		nodes[1373] = Vector3.new(-483, 121, 548)
+		nodes[1374] = Vector3.new(-483, 121, 561)
+		nodes[1375] = Vector3.new(-483, 121, 574)
+		nodes[1376] = Vector3.new(-483, 121, 587)
+		nodes[1377] = Vector3.new(-483, 121, 600)
+		nodes[1378] = Vector3.new(-470, 121, 470)
+		nodes[1379] = Vector3.new(-470, 121, 483)
+		nodes[1380] = Vector3.new(-470, 121, 496)
+		nodes[1381] = Vector3.new(-470, 121, 509)
+		nodes[1382] = Vector3.new(-470, 121, 522)
+		nodes[1383] = Vector3.new(-470, 121, 535)
+		nodes[1384] = Vector3.new(-470, 121, 548)
+		nodes[1385] = Vector3.new(-470, 121, 561)
+		nodes[1386] = Vector3.new(-470, 121, 574)
+		nodes[1387] = Vector3.new(-470, 121, 587)
+		nodes[1388] = Vector3.new(-470, 121, 600)
+		nodes[1389] = Vector3.new(-457, 121, 470)
+		nodes[1390] = Vector3.new(-457, 121, 483)
+		nodes[1391] = Vector3.new(-457, 121, 496)
+		nodes[1392] = Vector3.new(-457, 121, 509)
+		nodes[1393] = Vector3.new(-457, 121, 522)
+		nodes[1394] = Vector3.new(-457, 121, 535)
+		nodes[1395] = Vector3.new(-457, 121, 548)
+		nodes[1396] = Vector3.new(-457, 121, 561)
+		nodes[1397] = Vector3.new(-457, 121, 574)
+		nodes[1398] = Vector3.new(-457, 121, 587)
+		nodes[1399] = Vector3.new(-457, 121, 600)
+		nodes[1400] = Vector3.new(-444, 121, 470)
+		nodes[1401] = Vector3.new(-444, 121, 483)
+		nodes[1402] = Vector3.new(-444, 121, 496)
+		nodes[1403] = Vector3.new(-444, 121, 509)
+		nodes[1404] = Vector3.new(-444, 121, 522)
+		nodes[1405] = Vector3.new(-444, 121, 535)
+		nodes[1406] = Vector3.new(-444, 121, 548)
+		nodes[1407] = Vector3.new(-444, 121, 561)
+		nodes[1408] = Vector3.new(-444, 121, 574)
+		nodes[1409] = Vector3.new(-444, 121, 587)
+		nodes[1410] = Vector3.new(-444, 121, 600)
+		nodes[1411] = Vector3.new(-544, 136, 369)
+		nodes[1412] = Vector3.new(-544, 136, 382)
+		nodes[1413] = Vector3.new(-544, 136, 395)
+		nodes[1414] = Vector3.new(-544, 136, 408)
+		nodes[1415] = Vector3.new(-544, 136, 421)
+		nodes[1416] = Vector3.new(-544, 136, 434)
+		nodes[1417] = Vector3.new(-544, 136, 447)
+		nodes[1418] = Vector3.new(-544, 136, 460)
+		nodes[1419] = Vector3.new(-531, 136, 369)
+		nodes[1420] = Vector3.new(-531, 136, 382)
+		nodes[1421] = Vector3.new(-531, 136, 395)
+		nodes[1422] = Vector3.new(-531, 136, 408)
+		nodes[1423] = Vector3.new(-531, 136, 421)
+		nodes[1424] = Vector3.new(-531, 136, 434)
+		nodes[1425] = Vector3.new(-531, 136, 447)
+		nodes[1426] = Vector3.new(-531, 136, 460)
+		nodes[1427] = Vector3.new(-518, 136, 369)
+		nodes[1428] = Vector3.new(-518, 136, 382)
+		nodes[1429] = Vector3.new(-518, 136, 395)
+		nodes[1430] = Vector3.new(-518, 136, 408)
+		nodes[1431] = Vector3.new(-518, 136, 421)
+		nodes[1432] = Vector3.new(-518, 136, 434)
+		nodes[1433] = Vector3.new(-518, 136, 447)
+		nodes[1434] = Vector3.new(-518, 136, 460)
+		nodes[1435] = Vector3.new(-505, 136, 369)
+		nodes[1437] = Vector3.new(-505, 136, 395)
+		nodes[1438] = Vector3.new(-505, 136, 408)
+		nodes[1439] = Vector3.new(-505, 136, 421)
+		nodes[1442] = Vector3.new(-505, 136, 460)
+		nodes[1443] = Vector3.new(-492, 136, 369)
+		nodes[1444] = Vector3.new(-492, 136, 382)
+		nodes[1445] = Vector3.new(-492, 136, 395)
+		nodes[1448] = Vector3.new(-492, 136, 434)
+		nodes[1449] = Vector3.new(-492, 136, 447)
+		nodes[1450] = Vector3.new(-492, 136, 460)
+		nodes[1451] = Vector3.new(-479, 136, 369)
+		nodes[1452] = Vector3.new(-479, 136, 382)
+		nodes[1453] = Vector3.new(-479, 136, 395)
+		nodes[1456] = Vector3.new(-479, 136, 434)
+		nodes[1457] = Vector3.new(-479, 136, 447)
+		nodes[1458] = Vector3.new(-479, 136, 460)
+		nodes[1459] = Vector3.new(-466, 136, 369)
+		nodes[1460] = Vector3.new(-466, 136, 382)
+		nodes[1461] = Vector3.new(-466, 136, 395)
+		nodes[1462] = Vector3.new(-466, 136, 408)
+		nodes[1463] = Vector3.new(-466, 136, 421)
+		nodes[1464] = Vector3.new(-466, 136, 434)
+		nodes[1465] = Vector3.new(-466, 136, 447)
+		nodes[1466] = Vector3.new(-466, 136, 460)
+		nodes[1467] = Vector3.new(-453, 136, 369)
+		nodes[1468] = Vector3.new(-453, 136, 382)
+		nodes[1469] = Vector3.new(-453, 136, 395)
+		nodes[1470] = Vector3.new(-453, 136, 408)
+		nodes[1471] = Vector3.new(-453, 136, 421)
+		nodes[1472] = Vector3.new(-453, 136, 434)
+		nodes[1473] = Vector3.new(-453, 136, 447)
+		nodes[1474] = Vector3.new(-453, 136, 460)
+		nodes[1475] = Vector3.new(-440, 136, 369)
+		nodes[1476] = Vector3.new(-440, 136, 382)
+		nodes[1477] = Vector3.new(-440, 136, 395)
+		nodes[1478] = Vector3.new(-440, 136, 408)
+		nodes[1479] = Vector3.new(-440, 136, 421)
+		nodes[1480] = Vector3.new(-440, 136, 434)
+		nodes[1481] = Vector3.new(-440, 136, 447)
+		nodes[1482] = Vector3.new(-440, 136, 460)
+		nodes[1483] = Vector3.new(-372, 66, -252)
+		nodes[1484] = Vector3.new(-372, 66, -239)
+		nodes[1485] = Vector3.new(-372, 66, -226)
+		nodes[1486] = Vector3.new(-359, 66, -252)
+		nodes[1487] = Vector3.new(-359, 66, -239)
+		nodes[1488] = Vector3.new(-359, 66, -226)
+		nodes[1489] = Vector3.new(-346, 66, -252)
+		nodes[1490] = Vector3.new(-346, 66, -239)
+		nodes[1491] = Vector3.new(-346, 66, -226)
+		nodes[1492] = Vector3.new(-333, 66, -252)
+		nodes[1493] = Vector3.new(-333, 66, -239)
+		nodes[1494] = Vector3.new(-333, 66, -226)
+		nodes[1495] = Vector3.new(-320, 66, -252)
+		nodes[1496] = Vector3.new(-320, 66, -239)
+		nodes[1497] = Vector3.new(-320, 66, -226)
+		nodes[1498] = Vector3.new(-307, 66, -252)
+		nodes[1499] = Vector3.new(-307, 66, -239)
+		nodes[1500] = Vector3.new(-307, 66, -226)
+		nodes[1501] = Vector3.new(-294, 66, -252)
+		nodes[1502] = Vector3.new(-294, 66, -239)
+		nodes[1503] = Vector3.new(-294, 66, -226)
+		nodes[1504] = Vector3.new(-281, 66, -252)
+		nodes[1505] = Vector3.new(-281, 66, -239)
+		nodes[1506] = Vector3.new(-281, 66, -226)
+		nodes[1507] = Vector3.new(-268, 66, -252)
+		nodes[1508] = Vector3.new(-268, 66, -239)
+		nodes[1509] = Vector3.new(-268, 66, -226)
+		nodes[1510] = Vector3.new(-255, 66, -252)
+		nodes[1511] = Vector3.new(-255, 66, -239)
+		nodes[1512] = Vector3.new(-255, 66, -226)
+		nodes[1513] = Vector3.new(-242, 66, -252)
+		nodes[1514] = Vector3.new(-242, 66, -239)
+		nodes[1515] = Vector3.new(-242, 66, -226)
+		nodes[1517] = Vector3.new(-435, 66, -48)
+		nodes[1518] = Vector3.new(-435, 66, -35)
+		nodes[1519] = Vector3.new(-435, 66, -22)
+		nodes[1520] = Vector3.new(-435, 66, -9)
+		nodes[1521] = Vector3.new(-435, 66, 4)
+		nodes[1522] = Vector3.new(-435, 66, 17)
+		nodes[1523] = Vector3.new(-435, 66, 30)
+		nodes[1526] = Vector3.new(-422, 66, -61)
+		nodes[1527] = Vector3.new(-422, 66, -48)
+		nodes[1528] = Vector3.new(-422, 66, -35)
+		nodes[1529] = Vector3.new(-422, 66, -22)
+		nodes[1530] = Vector3.new(-422, 66, -9)
+		nodes[1531] = Vector3.new(-422, 66, 4)
+		nodes[1532] = Vector3.new(-422, 66, 17)
+		nodes[1533] = Vector3.new(-422, 66, 30)
+		nodes[1534] = Vector3.new(-422, 66, 43)
+		nodes[1536] = Vector3.new(-409, 66, -61)
+		nodes[1537] = Vector3.new(-409, 66, -48)
+		nodes[1538] = Vector3.new(-409, 66, -35)
+		nodes[1539] = Vector3.new(-409, 66, -22)
+		nodes[1540] = Vector3.new(-409, 66, -9)
+		nodes[1541] = Vector3.new(-409, 66, 4)
+		nodes[1542] = Vector3.new(-409, 66, 17)
+		nodes[1543] = Vector3.new(-409, 66, 30)
+		nodes[1544] = Vector3.new(-409, 66, 43)
+		nodes[1545] = Vector3.new(-409, 66, 56)
+		nodes[1546] = Vector3.new(-396, 66, -61)
+		nodes[1547] = Vector3.new(-396, 66, -48)
+		nodes[1548] = Vector3.new(-396, 66, -35)
+		nodes[1549] = Vector3.new(-396, 66, -22)
+		nodes[1550] = Vector3.new(-396, 66, -9)
+		nodes[1551] = Vector3.new(-396, 66, 4)
+		nodes[1552] = Vector3.new(-396, 66, 17)
+		nodes[1553] = Vector3.new(-396, 66, 30)
+		nodes[1554] = Vector3.new(-396, 66, 43)
+		nodes[1555] = Vector3.new(-396, 66, 56)
+		nodes[1556] = Vector3.new(-383, 66, -61)
+		nodes[1557] = Vector3.new(-383, 66, -48)
+		nodes[1558] = Vector3.new(-383, 66, -35)
+		nodes[1559] = Vector3.new(-383, 66, -22)
+		nodes[1560] = Vector3.new(-383, 66, -9)
+		nodes[1561] = Vector3.new(-383, 66, 4)
+		nodes[1562] = Vector3.new(-383, 66, 17)
+		nodes[1563] = Vector3.new(-383, 66, 30)
+		nodes[1564] = Vector3.new(-383, 66, 43)
+		nodes[1565] = Vector3.new(-383, 66, 56)
+		nodes[1566] = Vector3.new(-474, 66, -110)
+		nodes[1567] = Vector3.new(-474, 66, -97)
+		nodes[1568] = Vector3.new(-474, 66, -84)
+		nodes[1569] = Vector3.new(-461, 66, -110)
+		nodes[1570] = Vector3.new(-461, 66, -97)
+		nodes[1571] = Vector3.new(-461, 66, -84)
+		nodes[1573] = Vector3.new(-448, 66, -97)
+		nodes[1574] = Vector3.new(-448, 66, -84)
+		nodes[1576] = Vector3.new(-435, 66, -97)
+		nodes[1577] = Vector3.new(-435, 66, -84)
+		nodes[1580] = Vector3.new(-422, 66, -84)
+		nodes[1583] = Vector3.new(-409, 66, -84)
+		nodes[1585] = Vector3.new(-396, 66, -97)
+		nodes[1586] = Vector3.new(-396, 66, -84)
+		nodes[1587] = Vector3.new(-383, 66, -110)
+		nodes[1588] = Vector3.new(-383, 66, -97)
+		nodes[1589] = Vector3.new(-383, 66, -84)
+		nodes[1590] = Vector3.new(-474, 88, -129)
+		nodes[1591] = Vector3.new(-474, 88, -116)
+		nodes[1592] = Vector3.new(-461, 88, -129)
+		nodes[1593] = Vector3.new(-461, 88, -116)
+		nodes[1594] = Vector3.new(-448, 88, -129)
+		nodes[1595] = Vector3.new(-448, 88, -116)
+		nodes[1596] = Vector3.new(-435, 88, -129)
+		nodes[1597] = Vector3.new(-435, 88, -116)
+		nodes[1598] = Vector3.new(-422, 88, -129)
+		nodes[1599] = Vector3.new(-422, 88, -116)
+		nodes[1600] = Vector3.new(-409, 88, -129)
+		nodes[1601] = Vector3.new(-409, 88, -116)
+		nodes[1602] = Vector3.new(-396, 88, -129)
+		nodes[1603] = Vector3.new(-396, 88, -116)
+		nodes[1604] = Vector3.new(-383, 88, -129)
+		nodes[1605] = Vector3.new(-383, 88, -116)
+		nodes[1606] = Vector3.new(-396, 88, -245)
+		nodes[1607] = Vector3.new(-396, 88, -232)
+		nodes[1608] = Vector3.new(-396, 88, -219)
+		nodes[1609] = Vector3.new(-396, 88, -206)
+		nodes[1610] = Vector3.new(-396, 88, -193)
+		nodes[1611] = Vector3.new(-396, 88, -180)
+		nodes[1612] = Vector3.new(-396, 88, -167)
+		nodes[1613] = Vector3.new(-396, 88, -154)
+		nodes[1614] = Vector3.new(-396, 88, -141)
+		nodes[1615] = Vector3.new(-383, 88, -245)
+		nodes[1616] = Vector3.new(-383, 88, -232)
+		nodes[1617] = Vector3.new(-383, 88, -219)
+		nodes[1618] = Vector3.new(-383, 88, -206)
+		nodes[1619] = Vector3.new(-383, 88, -193)
+		nodes[1620] = Vector3.new(-383, 88, -180)
+		nodes[1621] = Vector3.new(-383, 88, -167)
+		nodes[1622] = Vector3.new(-383, 88, -154)
+		nodes[1623] = Vector3.new(-383, 88, -141)
+		nodes[1624] = Vector3.new(-472, 102, -247)
+		nodes[1625] = Vector3.new(-472, 102, -234)
+		nodes[1626] = Vector3.new(-472, 102, -221)
+		nodes[1627] = Vector3.new(-472, 102, -208)
+		nodes[1628] = Vector3.new(-459, 102, -247)
+		nodes[1629] = Vector3.new(-459, 102, -234)
+		nodes[1630] = Vector3.new(-459, 102, -221)
+		nodes[1631] = Vector3.new(-459, 102, -208)
+		nodes[1632] = Vector3.new(-446, 102, -247)
+		nodes[1633] = Vector3.new(-446, 102, -234)
+		nodes[1634] = Vector3.new(-446, 102, -221)
+		nodes[1635] = Vector3.new(-446, 102, -208)
+		nodes[1636] = Vector3.new(-470, 109, -188)
+		nodes[1637] = Vector3.new(-470, 109, -175)
+		nodes[1638] = Vector3.new(-470, 109, -162)
+		nodes[1639] = Vector3.new(-470, 109, -149)
+		nodes[1640] = Vector3.new(-470, 109, -136)
+		nodes[1641] = Vector3.new(-457, 109, -188)
+		nodes[1644] = Vector3.new(-457, 109, -149)
+		nodes[1645] = Vector3.new(-457, 109, -136)
+		nodes[1646] = Vector3.new(-444, 109, -188)
+		nodes[1649] = Vector3.new(-444, 109, -149)
+		nodes[1650] = Vector3.new(-444, 109, -136)
+		nodes[1651] = Vector3.new(-431, 109, -188)
+		nodes[1652] = Vector3.new(-431, 109, -175)
+		nodes[1655] = Vector3.new(-431, 109, -136)
+		nodes[1656] = Vector3.new(-418, 109, -188)
+		nodes[1657] = Vector3.new(-418, 109, -175)
+		nodes[1658] = Vector3.new(-418, 109, -162)
+		nodes[1659] = Vector3.new(-418, 109, -149)
+		nodes[1660] = Vector3.new(-418, 109, -136)
+		nodes[1661] = Vector3.new(-405, 109, -188)
+		nodes[1662] = Vector3.new(-405, 109, -175)
+		nodes[1663] = Vector3.new(-405, 109, -162)
+		nodes[1664] = Vector3.new(-405, 109, -149)
+		nodes[1665] = Vector3.new(-405, 109, -136)
+		nodes[1667] = Vector3.new(-531, 66, -10)
+		nodes[1668] = Vector3.new(-531, 66, 3)
+		nodes[1669] = Vector3.new(-531, 66, 16)
+		nodes[1671] = Vector3.new(-518, 66, -23)
+		nodes[1675] = Vector3.new(-518, 66, 29)
+		nodes[1676] = Vector3.new(-505, 66, -23)
+		nodes[1680] = Vector3.new(-505, 66, 29)
+		nodes[1681] = Vector3.new(-492, 66, -23)
+		nodes[1682] = Vector3.new(-492, 66, -10)
+		nodes[1683] = Vector3.new(-492, 66, 3)
+		nodes[1684] = Vector3.new(-492, 66, 16)
+		nodes[1685] = Vector3.new(-492, 66, 29)
+		nodes[1686] = Vector3.new(-479, 66, -23)
+		nodes[1687] = Vector3.new(-479, 66, -10)
+		nodes[1688] = Vector3.new(-479, 66, 3)
+		nodes[1689] = Vector3.new(-479, 66, 16)
+		nodes[1690] = Vector3.new(-479, 66, 29)
+		nodes[1691] = Vector3.new(-466, 66, -23)
+		nodes[1692] = Vector3.new(-466, 66, -10)
+		nodes[1693] = Vector3.new(-466, 66, 3)
+		nodes[1694] = Vector3.new(-466, 66, 16)
+		nodes[1695] = Vector3.new(-466, 66, 29)
+		nodes[1696] = Vector3.new(197, 66, -247)
+		nodes[1697] = Vector3.new(197, 66, -234)
+		nodes[1698] = Vector3.new(197, 66, -221)
+		nodes[1699] = Vector3.new(197, 66, -208)
+		nodes[1700] = Vector3.new(197, 66, -195)
+		nodes[1701] = Vector3.new(197, 66, -182)
+		nodes[1702] = Vector3.new(197, 66, -169)
+		nodes[1703] = Vector3.new(210, 66, -247)
+		nodes[1704] = Vector3.new(210, 66, -234)
+		nodes[1705] = Vector3.new(210, 66, -221)
+		nodes[1706] = Vector3.new(210, 66, -208)
+		nodes[1707] = Vector3.new(210, 66, -195)
+		nodes[1708] = Vector3.new(210, 66, -182)
+		nodes[1709] = Vector3.new(210, 66, -169)
+		nodes[1710] = Vector3.new(223, 66, -247)
+		nodes[1711] = Vector3.new(223, 66, -234)
+		nodes[1712] = Vector3.new(223, 66, -221)
+		nodes[1713] = Vector3.new(223, 66, -208)
+		nodes[1714] = Vector3.new(223, 66, -195)
+		nodes[1715] = Vector3.new(223, 66, -182)
+		nodes[1716] = Vector3.new(223, 66, -169)
+		nodes[1717] = Vector3.new(236, 66, -247)
+		nodes[1718] = Vector3.new(236, 66, -234)
+		nodes[1719] = Vector3.new(236, 66, -221)
+		nodes[1720] = Vector3.new(236, 66, -208)
+		nodes[1721] = Vector3.new(236, 66, -195)
+		nodes[1722] = Vector3.new(236, 66, -182)
+		nodes[1723] = Vector3.new(236, 66, -169)
+		nodes[1724] = Vector3.new(249, 66, -247)
+		nodes[1725] = Vector3.new(249, 66, -234)
+		nodes[1726] = Vector3.new(249, 66, -221)
+		nodes[1727] = Vector3.new(249, 66, -208)
+		nodes[1728] = Vector3.new(249, 66, -195)
+		nodes[1729] = Vector3.new(249, 66, -182)
+		nodes[1730] = Vector3.new(249, 66, -169)
+		nodes[1731] = Vector3.new(262, 66, -247)
+		nodes[1732] = Vector3.new(262, 66, -234)
+		nodes[1733] = Vector3.new(262, 66, -221)
+		nodes[1734] = Vector3.new(262, 66, -208)
+		nodes[1735] = Vector3.new(262, 66, -195)
+		nodes[1736] = Vector3.new(262, 66, -182)
+		nodes[1737] = Vector3.new(262, 66, -169)
+		nodes[1738] = Vector3.new(275, 66, -247)
+		nodes[1739] = Vector3.new(275, 66, -234)
+		nodes[1740] = Vector3.new(275, 66, -221)
+		nodes[1741] = Vector3.new(275, 66, -208)
+		nodes[1742] = Vector3.new(275, 66, -195)
+		nodes[1743] = Vector3.new(275, 66, -182)
+		nodes[1744] = Vector3.new(275, 66, -169)
+		nodes[1745] = Vector3.new(288, 66, -247)
+		nodes[1746] = Vector3.new(288, 66, -234)
+		nodes[1747] = Vector3.new(288, 66, -221)
+		nodes[1748] = Vector3.new(288, 66, -208)
+		nodes[1749] = Vector3.new(288, 66, -195)
+		nodes[1750] = Vector3.new(288, 66, -182)
+		nodes[1751] = Vector3.new(288, 66, -169)
+		nodes[1752] = Vector3.new(301, 66, -247)
+		nodes[1753] = Vector3.new(301, 66, -234)
+		nodes[1754] = Vector3.new(301, 66, -221)
+		nodes[1755] = Vector3.new(301, 66, -208)
+		nodes[1756] = Vector3.new(301, 66, -195)
+		nodes[1757] = Vector3.new(301, 66, -182)
+		nodes[1758] = Vector3.new(301, 66, -169)
+		nodes[1759] = Vector3.new(314, 66, -247)
+		nodes[1760] = Vector3.new(314, 66, -234)
+		nodes[1761] = Vector3.new(314, 66, -221)
+		nodes[1762] = Vector3.new(314, 66, -208)
+		nodes[1763] = Vector3.new(314, 66, -195)
+		nodes[1764] = Vector3.new(314, 66, -182)
+		nodes[1765] = Vector3.new(314, 66, -169)
+		nodes[1766] = Vector3.new(130, 66, -139)
+		nodes[1767] = Vector3.new(130, 66, -126)
+		nodes[1768] = Vector3.new(130, 66, -113)
+		nodes[1769] = Vector3.new(130, 66, -100)
+		nodes[1770] = Vector3.new(130, 66, -87)
+		nodes[1771] = Vector3.new(143, 66, -139)
+		nodes[1772] = Vector3.new(143, 66, -126)
+		nodes[1773] = Vector3.new(143, 66, -113)
+		nodes[1774] = Vector3.new(143, 66, -100)
+		nodes[1775] = Vector3.new(143, 66, -87)
+		nodes[1776] = Vector3.new(156, 66, -139)
+		nodes[1777] = Vector3.new(156, 66, -126)
+		nodes[1778] = Vector3.new(156, 66, -113)
+		nodes[1779] = Vector3.new(156, 66, -100)
+		nodes[1780] = Vector3.new(156, 66, -87)
+		nodes[1781] = Vector3.new(169, 66, -139)
+		nodes[1782] = Vector3.new(169, 66, -126)
+		nodes[1783] = Vector3.new(169, 66, -113)
+		nodes[1784] = Vector3.new(169, 66, -100)
+		nodes[1785] = Vector3.new(169, 66, -87)
+		nodes[1786] = Vector3.new(182, 66, -139)
+		nodes[1787] = Vector3.new(182, 66, -126)
+		nodes[1788] = Vector3.new(182, 66, -113)
+		nodes[1789] = Vector3.new(182, 66, -100)
+		nodes[1790] = Vector3.new(182, 66, -87)
+		nodes[1792] = Vector3.new(195, 66, -126)
+		nodes[1793] = Vector3.new(195, 66, -113)
+		nodes[1794] = Vector3.new(195, 66, -100)
+		nodes[1795] = Vector3.new(195, 66, -87)
+		nodes[1797] = Vector3.new(208, 66, -126)
+		nodes[1798] = Vector3.new(208, 66, -113)
+		nodes[1799] = Vector3.new(208, 66, -100)
+		nodes[1800] = Vector3.new(208, 66, -87)
+		nodes[1801] = Vector3.new(221, 66, -139)
+		nodes[1802] = Vector3.new(221, 66, -126)
+		nodes[1803] = Vector3.new(221, 66, -113)
+		nodes[1804] = Vector3.new(221, 66, -100)
+		nodes[1805] = Vector3.new(221, 66, -87)
+		nodes[1806] = Vector3.new(234, 66, -139)
+		nodes[1807] = Vector3.new(234, 66, -126)
+		nodes[1808] = Vector3.new(234, 66, -113)
+		nodes[1809] = Vector3.new(234, 66, -100)
+		nodes[1810] = Vector3.new(234, 66, -87)
+		nodes[1811] = Vector3.new(247, 66, -139)
+		nodes[1812] = Vector3.new(247, 66, -126)
+		nodes[1813] = Vector3.new(247, 66, -113)
+		nodes[1814] = Vector3.new(247, 66, -100)
+		nodes[1815] = Vector3.new(247, 66, -87)
+		nodes[1816] = Vector3.new(260, 66, -139)
+		nodes[1817] = Vector3.new(260, 66, -126)
+		nodes[1818] = Vector3.new(260, 66, -113)
+		nodes[1819] = Vector3.new(260, 66, -100)
+		nodes[1820] = Vector3.new(260, 66, -87)
+		nodes[1821] = Vector3.new(273, 66, -139)
+		nodes[1822] = Vector3.new(273, 66, -126)
+		nodes[1823] = Vector3.new(273, 66, -113)
+		nodes[1824] = Vector3.new(273, 66, -100)
+		nodes[1825] = Vector3.new(273, 66, -87)
+		nodes[1826] = Vector3.new(286, 66, -139)
+		nodes[1827] = Vector3.new(286, 66, -126)
+		nodes[1828] = Vector3.new(286, 66, -113)
+		nodes[1829] = Vector3.new(286, 66, -100)
+		nodes[1830] = Vector3.new(286, 66, -87)
+		nodes[1831] = Vector3.new(-389, 18, 90)
+		nodes[1832] = Vector3.new(-389, 18, 103)
+		nodes[1833] = Vector3.new(-389, 18, 116)
+		nodes[1838] = Vector3.new(-376, 18, 90)
+		nodes[1839] = Vector3.new(-376, 18, 103)
+		nodes[1840] = Vector3.new(-376, 18, 116)
+		nodes[1841] = Vector3.new(-376, 18, 129)
+		nodes[1842] = Vector3.new(-376, 18, 142)
+		nodes[1843] = Vector3.new(-376, 18, 155)
+		nodes[1844] = Vector3.new(-376, 18, 168)
+		nodes[1845] = Vector3.new(-363, 18, 90)
+		nodes[1846] = Vector3.new(-363, 18, 103)
+		nodes[1847] = Vector3.new(-363, 18, 116)
+		nodes[1848] = Vector3.new(-363, 18, 129)
+		nodes[1849] = Vector3.new(-363, 18, 142)
+		nodes[1850] = Vector3.new(-363, 18, 155)
+		nodes[1851] = Vector3.new(-363, 18, 168)
+		nodes[1852] = Vector3.new(-350, 18, 90)
+		nodes[1853] = Vector3.new(-350, 18, 103)
+		nodes[1854] = Vector3.new(-350, 18, 116)
+		nodes[1855] = Vector3.new(-350, 18, 129)
+		nodes[1856] = Vector3.new(-350, 18, 142)
+		nodes[1857] = Vector3.new(-350, 18, 155)
+		nodes[1858] = Vector3.new(-350, 18, 168)
+		nodes[1859] = Vector3.new(-337, 18, 90)
+		nodes[1860] = Vector3.new(-337, 18, 103)
+		nodes[1861] = Vector3.new(-337, 18, 116)
+		nodes[1862] = Vector3.new(-337, 18, 129)
+		nodes[1863] = Vector3.new(-337, 18, 142)
+		nodes[1864] = Vector3.new(-337, 18, 155)
+		nodes[1865] = Vector3.new(-337, 18, 168)
+		nodes[1866] = Vector3.new(-324, 18, 90)
+		nodes[1867] = Vector3.new(-324, 18, 103)
+		nodes[1868] = Vector3.new(-324, 18, 116)
+		nodes[1869] = Vector3.new(-324, 18, 129)
+		nodes[1870] = Vector3.new(-324, 18, 142)
+		nodes[1871] = Vector3.new(-324, 18, 155)
+		nodes[1872] = Vector3.new(-324, 18, 168)
+		nodes[1873] = Vector3.new(-311, 18, 90)
+		nodes[1874] = Vector3.new(-311, 18, 103)
+		nodes[1875] = Vector3.new(-311, 18, 116)
+		nodes[1876] = Vector3.new(-311, 18, 129)
+		nodes[1877] = Vector3.new(-311, 18, 142)
+		nodes[1878] = Vector3.new(-311, 18, 155)
+		nodes[1879] = Vector3.new(-311, 18, 168)
+		nodes[1880] = Vector3.new(-298, 18, 90)
+		nodes[1881] = Vector3.new(-298, 18, 103)
+		nodes[1882] = Vector3.new(-298, 18, 116)
+		nodes[1883] = Vector3.new(-298, 18, 129)
+		nodes[1884] = Vector3.new(-298, 18, 142)
+		nodes[1885] = Vector3.new(-298, 18, 155)
+		nodes[1886] = Vector3.new(-298, 18, 168)
+		nodes[1887] = Vector3.new(-285, 18, 90)
+		nodes[1888] = Vector3.new(-285, 18, 103)
+		nodes[1889] = Vector3.new(-285, 18, 116)
+		nodes[1890] = Vector3.new(-285, 18, 129)
+		nodes[1891] = Vector3.new(-285, 18, 142)
+		nodes[1892] = Vector3.new(-285, 18, 155)
+		nodes[1893] = Vector3.new(-285, 18, 168)
+		nodes[1894] = Vector3.new(-272, 18, 90)
+		nodes[1895] = Vector3.new(-272, 18, 103)
+		nodes[1896] = Vector3.new(-272, 18, 116)
+		nodes[1897] = Vector3.new(-272, 18, 129)
+		nodes[1898] = Vector3.new(-272, 18, 142)
+		nodes[1899] = Vector3.new(-272, 18, 155)
+		nodes[1900] = Vector3.new(-272, 18, 168)
+		nodes[1906] = Vector3.new(-379, 18, 188)
+		nodes[1907] = Vector3.new(-379, 18, 201)
+		nodes[1908] = Vector3.new(-379, 18, 214)
+		nodes[1909] = Vector3.new(-379, 18, 227)
+		nodes[1910] = Vector3.new(-379, 18, 240)
+		nodes[1911] = Vector3.new(-366, 18, 188)
+		nodes[1912] = Vector3.new(-366, 18, 201)
+		nodes[1913] = Vector3.new(-366, 18, 214)
+		nodes[1914] = Vector3.new(-366, 18, 227)
+		nodes[1915] = Vector3.new(-366, 18, 240)
+		nodes[1916] = Vector3.new(-353, 18, 188)
+		nodes[1917] = Vector3.new(-353, 18, 201)
+		nodes[1918] = Vector3.new(-353, 18, 214)
+		nodes[1919] = Vector3.new(-353, 18, 227)
+		nodes[1920] = Vector3.new(-353, 18, 240)
+		nodes[1921] = Vector3.new(-340, 18, 188)
+		nodes[1922] = Vector3.new(-340, 18, 201)
+		nodes[1923] = Vector3.new(-340, 18, 214)
+		nodes[1924] = Vector3.new(-340, 18, 227)
+		nodes[1925] = Vector3.new(-340, 18, 240)
+		nodes[1926] = Vector3.new(-327, 18, 188)
+		nodes[1927] = Vector3.new(-327, 18, 201)
+		nodes[1928] = Vector3.new(-327, 18, 214)
+		nodes[1929] = Vector3.new(-327, 18, 227)
+		nodes[1930] = Vector3.new(-327, 18, 240)
+		nodes[1931] = Vector3.new(-314, 18, 188)
+		nodes[1932] = Vector3.new(-314, 18, 201)
+		nodes[1933] = Vector3.new(-314, 18, 214)
+		nodes[1934] = Vector3.new(-314, 18, 227)
+		nodes[1935] = Vector3.new(-314, 18, 240)
+		nodes[1936] = Vector3.new(-423, 44, 264)
+		nodes[1937] = Vector3.new(-423, 44, 277)
+		nodes[1938] = Vector3.new(-423, 44, 290)
+		nodes[1939] = Vector3.new(-423, 44, 303)
+		nodes[1940] = Vector3.new(-410, 44, 264)
+		nodes[1943] = Vector3.new(-410, 44, 303)
+		nodes[1944] = Vector3.new(-397, 44, 264)
+		nodes[1945] = Vector3.new(-397, 44, 277)
+		nodes[1946] = Vector3.new(-397, 44, 290)
+		nodes[1947] = Vector3.new(-397, 44, 303)
+		nodes[1948] = Vector3.new(-384, 44, 264)
+		nodes[1949] = Vector3.new(-384, 44, 277)
+		nodes[1950] = Vector3.new(-384, 44, 290)
+		nodes[1951] = Vector3.new(-384, 44, 303)
+		nodes[1952] = Vector3.new(-371, 44, 264)
+		nodes[1953] = Vector3.new(-371, 44, 277)
+		nodes[1954] = Vector3.new(-371, 44, 290)
+		nodes[1955] = Vector3.new(-371, 44, 303)
+		nodes[1956] = Vector3.new(-358, 44, 264)
+		nodes[1957] = Vector3.new(-358, 44, 277)
+		nodes[1958] = Vector3.new(-358, 44, 290)
+		nodes[1959] = Vector3.new(-358, 44, 303)
+		nodes[1961] = Vector3.new(-345, 44, 277)
+		nodes[1962] = Vector3.new(-345, 44, 290)
+		nodes[1963] = Vector3.new(-345, 44, 303)
+		nodes[1965] = Vector3.new(-332, 44, 277)
+		nodes[1966] = Vector3.new(-332, 44, 290)
+		nodes[1967] = Vector3.new(-332, 44, 303)
+		nodes[1969] = Vector3.new(-319, 44, 277)
+		nodes[1970] = Vector3.new(-319, 44, 290)
+		nodes[1971] = Vector3.new(-319, 44, 303)
+		nodes[1973] = Vector3.new(-306, 44, 277)
+		nodes[1974] = Vector3.new(-306, 44, 290)
+		nodes[1975] = Vector3.new(-306, 44, 303)
+		nodes[1977] = Vector3.new(-293, 44, 277)
+		nodes[1978] = Vector3.new(-293, 44, 290)
+		nodes[1979] = Vector3.new(-293, 44, 303)
+		nodes[1980] = Vector3.new(-385, 18, 317)
+		nodes[1981] = Vector3.new(-385, 18, 330)
+		nodes[1982] = Vector3.new(-372, 18, 317)
+		nodes[1984] = Vector3.new(-359, 18, 317)
+		nodes[1985] = Vector3.new(-359, 18, 330)
+		nodes[1986] = Vector3.new(-346, 18, 317)
+		nodes[1987] = Vector3.new(-346, 18, 330)
+		nodes[1988] = Vector3.new(-333, 18, 317)
+		nodes[1989] = Vector3.new(-333, 18, 330)
+		nodes[1990] = Vector3.new(-320, 18, 317)
+		nodes[1991] = Vector3.new(-320, 18, 330)
+		nodes[1992] = Vector3.new(-307, 18, 317)
+		nodes[1993] = Vector3.new(-307, 18, 330)
+		nodes[1994] = Vector3.new(-294, 18, 317)
+		nodes[1995] = Vector3.new(-294, 18, 330)
+		nodes[1996] = Vector3.new(-281, 18, 317)
+		nodes[1997] = Vector3.new(-281, 18, 330)
+		nodes[1998] = Vector3.new(-382, 66, 175)
+		nodes[1999] = Vector3.new(-382, 66, 188)
+		nodes[2005] = Vector3.new(-369, 66, 175)
+		nodes[2006] = Vector3.new(-369, 66, 188)
+		nodes[2010] = Vector3.new(-369, 66, 240)
+		nodes[2011] = Vector3.new(-369, 66, 253)
+		nodes[2012] = Vector3.new(-356, 66, 175)
+		nodes[2013] = Vector3.new(-356, 66, 188)
+		nodes[2017] = Vector3.new(-356, 66, 240)
+		nodes[2018] = Vector3.new(-356, 66, 253)
+		nodes[2019] = Vector3.new(-343, 66, 175)
+		nodes[2020] = Vector3.new(-343, 66, 188)
+		nodes[2021] = Vector3.new(-343, 66, 201)
+		nodes[2022] = Vector3.new(-343, 66, 214)
+		nodes[2023] = Vector3.new(-343, 66, 227)
+		nodes[2024] = Vector3.new(-343, 66, 240)
+		nodes[2026] = Vector3.new(-330, 66, 175)
+		nodes[2027] = Vector3.new(-330, 66, 188)
+		nodes[2028] = Vector3.new(-330, 66, 201)
+		nodes[2029] = Vector3.new(-330, 66, 214)
+		nodes[2030] = Vector3.new(-330, 66, 227)
+		nodes[2031] = Vector3.new(-330, 66, 240)
+		nodes[2033] = Vector3.new(-317, 66, 175)
+		nodes[2034] = Vector3.new(-317, 66, 188)
+		nodes[2035] = Vector3.new(-317, 66, 201)
+		nodes[2036] = Vector3.new(-317, 66, 214)
+		nodes[2037] = Vector3.new(-317, 66, 227)
+		nodes[2038] = Vector3.new(-317, 66, 240)
+		nodes[2039] = Vector3.new(-317, 66, 253)
+		nodes[2040] = Vector3.new(-304, 66, 175)
+		nodes[2041] = Vector3.new(-304, 66, 188)
+		nodes[2042] = Vector3.new(-304, 66, 201)
+		nodes[2043] = Vector3.new(-304, 66, 214)
+		nodes[2044] = Vector3.new(-304, 66, 227)
+		nodes[2045] = Vector3.new(-304, 66, 240)
+		nodes[2046] = Vector3.new(-304, 66, 253)
+		nodes[2047] = Vector3.new(-379, 48, 359)
+		nodes[2048] = Vector3.new(-379, 48, 372)
+		nodes[2049] = Vector3.new(-379, 48, 385)
+		nodes[2050] = Vector3.new(-379, 48, 398)
+		nodes[2051] = Vector3.new(-366, 48, 359)
+		nodes[2052] = Vector3.new(-366, 48, 372)
+		nodes[2053] = Vector3.new(-366, 48, 385)
+		nodes[2054] = Vector3.new(-366, 48, 398)
+		nodes[2055] = Vector3.new(-353, 48, 359)
+		nodes[2056] = Vector3.new(-353, 48, 372)
+		nodes[2057] = Vector3.new(-353, 48, 385)
+		nodes[2059] = Vector3.new(-340, 48, 359)
+		nodes[2060] = Vector3.new(-340, 48, 372)
+		nodes[2061] = Vector3.new(-340, 48, 385)
+		nodes[2062] = Vector3.new(-340, 48, 398)
+		nodes[2063] = Vector3.new(-327, 48, 359)
+		nodes[2064] = Vector3.new(-327, 48, 372)
+		nodes[2065] = Vector3.new(-327, 48, 385)
+		nodes[2066] = Vector3.new(-327, 48, 398)
+		nodes[2067] = Vector3.new(-314, 48, 359)
+		nodes[2068] = Vector3.new(-314, 48, 372)
+		nodes[2069] = Vector3.new(-314, 48, 385)
+		nodes[2070] = Vector3.new(-314, 48, 398)
+		nodes[2071] = Vector3.new(-301, 48, 359)
+		nodes[2072] = Vector3.new(-301, 48, 372)
+		nodes[2073] = Vector3.new(-301, 48, 385)
+		nodes[2074] = Vector3.new(-301, 48, 398)
+		nodes[2075] = Vector3.new(-523, 48, 384)
+		nodes[2076] = Vector3.new(-523, 48, 397)
+		nodes[2077] = Vector3.new(-523, 48, 410)
+		nodes[2078] = Vector3.new(-510, 48, 384)
+		nodes[2079] = Vector3.new(-510, 48, 397)
+		nodes[2080] = Vector3.new(-510, 48, 410)
+		nodes[2081] = Vector3.new(-497, 48, 384)
+		nodes[2082] = Vector3.new(-497, 48, 397)
+		nodes[2084] = Vector3.new(-484, 48, 384)
+		nodes[2085] = Vector3.new(-484, 48, 397)
+		nodes[2087] = Vector3.new(-471, 48, 384)
+		nodes[2088] = Vector3.new(-471, 48, 397)
+		nodes[2090] = Vector3.new(-458, 48, 384)
+		nodes[2091] = Vector3.new(-458, 48, 397)
+		nodes[2093] = Vector3.new(-445, 48, 384)
+		nodes[2094] = Vector3.new(-445, 48, 397)
+		nodes[2096] = Vector3.new(-432, 48, 384)
+		nodes[2097] = Vector3.new(-432, 48, 397)
+		nodes[2099] = Vector3.new(-419, 48, 384)
+		nodes[2100] = Vector3.new(-419, 48, 397)
+		nodes[2103] = Vector3.new(-406, 48, 397)
+		nodes[2105] = Vector3.new(-393, 48, 384)
+		nodes[2106] = Vector3.new(-393, 48, 397)
+		nodes[2107] = Vector3.new(-393, 48, 410)
+		nodes[2120] = Vector3.new(-496, 48, 427)
+		nodes[2121] = Vector3.new(-496, 48, 440)
+		nodes[2122] = Vector3.new(-496, 48, 453)
+		nodes[2123] = Vector3.new(-496, 48, 466)
+		nodes[2124] = Vector3.new(-496, 48, 479)
+		nodes[2125] = Vector3.new(-496, 48, 492)
+		nodes[2126] = Vector3.new(-496, 48, 505)
+		nodes[2127] = Vector3.new(-496, 48, 518)
+		nodes[2128] = Vector3.new(-496, 48, 531)
+		nodes[2129] = Vector3.new(-496, 48, 544)
+		nodes[2130] = Vector3.new(-496, 48, 557)
+		nodes[2131] = Vector3.new(-496, 48, 570)
+		nodes[2144] = Vector3.new(-432, 70, 426)
+		nodes[2145] = Vector3.new(-432, 70, 439)
+		nodes[2146] = Vector3.new(-432, 70, 452)
+		nodes[2147] = Vector3.new(-432, 70, 465)
+		nodes[2148] = Vector3.new(-419, 70, 426)
+		nodes[2149] = Vector3.new(-419, 70, 439)
+		nodes[2150] = Vector3.new(-419, 70, 452)
+		nodes[2151] = Vector3.new(-419, 70, 465)
+		nodes[2152] = Vector3.new(-406, 70, 426)
+		nodes[2153] = Vector3.new(-406, 70, 439)
+		nodes[2154] = Vector3.new(-406, 70, 452)
+		nodes[2155] = Vector3.new(-406, 70, 465)
+		nodes[2156] = Vector3.new(-393, 70, 426)
+		nodes[2157] = Vector3.new(-393, 70, 439)
+		nodes[2158] = Vector3.new(-393, 70, 452)
+		nodes[2159] = Vector3.new(-393, 70, 465)
+		nodes[2168] = Vector3.new(-358, 80, 449)
+		nodes[2169] = Vector3.new(-358, 80, 462)
+		nodes[2170] = Vector3.new(-345, 80, 436)
+		nodes[2171] = Vector3.new(-345, 80, 449)
+		nodes[2172] = Vector3.new(-345, 80, 462)
+		nodes[2173] = Vector3.new(-332, 80, 436)
+		nodes[2174] = Vector3.new(-332, 80, 449)
+		nodes[2175] = Vector3.new(-332, 80, 462)
+		nodes[2176] = Vector3.new(-319, 80, 436)
+		nodes[2177] = Vector3.new(-319, 80, 449)
+		nodes[2178] = Vector3.new(-319, 80, 462)
+		nodes[2179] = Vector3.new(-14, 2, 162)
+		nodes[2180] = Vector3.new(-14, 2, 175)
+		nodes[2181] = Vector3.new(-14, 2, 188)
+		nodes[2182] = Vector3.new(-14, 2, 201)
+		nodes[2183] = Vector3.new(-1, 2, 162)
+		nodes[2184] = Vector3.new(-1, 2, 175)
+		nodes[2185] = Vector3.new(-1, 2, 188)
+		nodes[2186] = Vector3.new(-1, 2, 201)
+		nodes[2187] = Vector3.new(12, 2, 162)
+		nodes[2188] = Vector3.new(12, 2, 175)
+		nodes[2189] = Vector3.new(12, 2, 188)
+		nodes[2190] = Vector3.new(12, 2, 201)
+		nodes[2191] = Vector3.new(25, 2, 162)
+		nodes[2192] = Vector3.new(25, 2, 175)
+		nodes[2193] = Vector3.new(25, 2, 188)
+		nodes[2194] = Vector3.new(25, 2, 201)
+		nodes[2195] = Vector3.new(38, 2, 162)
+		nodes[2196] = Vector3.new(38, 2, 175)
+		nodes[2197] = Vector3.new(38, 2, 188)
+		nodes[2198] = Vector3.new(38, 2, 201)
+		nodes[2199] = Vector3.new(51, 2, 162)
+		nodes[2200] = Vector3.new(51, 2, 175)
+		nodes[2201] = Vector3.new(51, 2, 188)
+		nodes[2202] = Vector3.new(51, 2, 201)
+		nodes[2203] = Vector3.new(-196, 2, 267)
+		nodes[2204] = Vector3.new(-196, 2, 280)
+		nodes[2205] = Vector3.new(-196, 2, 293)
+		nodes[2206] = Vector3.new(-196, 2, 306)
+		nodes[2207] = Vector3.new(-196, 2, 319)
+		nodes[2208] = Vector3.new(-196, 2, 332)
+		nodes[2210] = Vector3.new(-183, 2, 267)
+		nodes[2211] = Vector3.new(-183, 2, 280)
+		nodes[2212] = Vector3.new(-183, 2, 293)
+		nodes[2213] = Vector3.new(-183, 2, 306)
+		nodes[2214] = Vector3.new(-183, 2, 319)
+		nodes[2215] = Vector3.new(-183, 2, 332)
+		nodes[2217] = Vector3.new(-170, 2, 267)
+		nodes[2218] = Vector3.new(-170, 2, 280)
+		nodes[2219] = Vector3.new(-170, 2, 293)
+		nodes[2220] = Vector3.new(-170, 2, 306)
+		nodes[2221] = Vector3.new(-170, 2, 319)
+		nodes[2222] = Vector3.new(-170, 2, 332)
+		nodes[2224] = Vector3.new(-157, 2, 267)
+		nodes[2225] = Vector3.new(-157, 2, 280)
+		nodes[2226] = Vector3.new(-157, 2, 293)
+		nodes[2227] = Vector3.new(-157, 2, 306)
+		nodes[2228] = Vector3.new(-157, 2, 319)
+		nodes[2229] = Vector3.new(-157, 2, 332)
+		nodes[2231] = Vector3.new(-144, 2, 267)
+		nodes[2232] = Vector3.new(-144, 2, 280)
+		nodes[2233] = Vector3.new(-144, 2, 293)
+		nodes[2234] = Vector3.new(-144, 2, 306)
+		nodes[2235] = Vector3.new(-144, 2, 319)
+		nodes[2236] = Vector3.new(-144, 2, 332)
+		nodes[2238] = Vector3.new(-131, 2, 267)
+		nodes[2239] = Vector3.new(-131, 2, 280)
+		nodes[2240] = Vector3.new(-131, 2, 293)
+		nodes[2241] = Vector3.new(-131, 2, 306)
+		nodes[2242] = Vector3.new(-131, 2, 319)
+		nodes[2243] = Vector3.new(-131, 2, 332)
+		nodes[2245] = Vector3.new(-118, 2, 267)
+		nodes[2246] = Vector3.new(-118, 2, 280)
+		nodes[2247] = Vector3.new(-118, 2, 293)
+		nodes[2248] = Vector3.new(-118, 2, 306)
+		nodes[2249] = Vector3.new(-118, 2, 319)
+		nodes[2250] = Vector3.new(-118, 2, 332)
+		nodes[2252] = Vector3.new(-105, 2, 267)
+		nodes[2253] = Vector3.new(-105, 2, 280)
+		nodes[2254] = Vector3.new(-105, 2, 293)
+		nodes[2255] = Vector3.new(-105, 2, 306)
+		nodes[2256] = Vector3.new(-105, 2, 319)
+		nodes[2257] = Vector3.new(-105, 2, 332)
+		nodes[2259] = Vector3.new(-92, 2, 267)
+		nodes[2260] = Vector3.new(-92, 2, 280)
+		nodes[2261] = Vector3.new(-92, 2, 293)
+		nodes[2262] = Vector3.new(-92, 2, 306)
+		nodes[2263] = Vector3.new(-92, 2, 319)
+		nodes[2264] = Vector3.new(-92, 2, 332)
+		nodes[2267] = Vector3.new(-79, 2, 280)
+		nodes[2268] = Vector3.new(-79, 2, 293)
+		nodes[2269] = Vector3.new(-79, 2, 306)
+		nodes[2270] = Vector3.new(-79, 2, 319)
+		nodes[2271] = Vector3.new(-79, 2, 332)
+		nodes[2273] = Vector3.new(-66, 2, 267)
+		nodes[2274] = Vector3.new(-66, 2, 280)
+		nodes[2275] = Vector3.new(-66, 2, 293)
+		nodes[2276] = Vector3.new(-66, 2, 306)
+		nodes[2277] = Vector3.new(-66, 2, 319)
+		nodes[2278] = Vector3.new(-66, 2, 332)
+		nodes[2280] = Vector3.new(-53, 2, 267)
+		nodes[2282] = Vector3.new(-53, 2, 293)
+		nodes[2283] = Vector3.new(-53, 2, 306)
+		nodes[2284] = Vector3.new(-53, 2, 319)
+		nodes[2285] = Vector3.new(-53, 2, 332)
+		nodes[2287] = Vector3.new(-40, 2, 267)
+		nodes[2289] = Vector3.new(-40, 2, 293)
+		nodes[2290] = Vector3.new(-40, 2, 306)
+		nodes[2291] = Vector3.new(-40, 2, 319)
+		nodes[2292] = Vector3.new(-40, 2, 332)
+		nodes[2294] = Vector3.new(-27, 2, 267)
+		nodes[2295] = Vector3.new(-27, 2, 280)
+		nodes[2296] = Vector3.new(-27, 2, 293)
+		nodes[2297] = Vector3.new(-27, 2, 306)
+		nodes[2298] = Vector3.new(-27, 2, 319)
+		nodes[2299] = Vector3.new(-27, 2, 332)
+		nodes[2302] = Vector3.new(-14, 2, 280)
+		nodes[2303] = Vector3.new(-14, 2, 293)
+		nodes[2304] = Vector3.new(-14, 2, 306)
+		nodes[2305] = Vector3.new(-14, 2, 319)
+		nodes[2306] = Vector3.new(-14, 2, 332)
+		nodes[2309] = Vector3.new(-1, 2, 280)
+		nodes[2310] = Vector3.new(-1, 2, 293)
+		nodes[2311] = Vector3.new(-1, 2, 306)
+		nodes[2312] = Vector3.new(-1, 2, 319)
+		nodes[2313] = Vector3.new(-1, 2, 332)
+		nodes[2315] = Vector3.new(12, 2, 267)
+		nodes[2316] = Vector3.new(12, 2, 280)
+		nodes[2317] = Vector3.new(12, 2, 293)
+		nodes[2318] = Vector3.new(12, 2, 306)
+		nodes[2319] = Vector3.new(12, 2, 319)
+		nodes[2320] = Vector3.new(12, 2, 332)
+		nodes[2321] = Vector3.new(12, 2, 345)
+		nodes[2322] = Vector3.new(25, 2, 267)
+		nodes[2323] = Vector3.new(25, 2, 280)
+		nodes[2324] = Vector3.new(25, 2, 293)
+		nodes[2325] = Vector3.new(25, 2, 306)
+		nodes[2326] = Vector3.new(25, 2, 319)
+		nodes[2329] = Vector3.new(38, 2, 267)
+		nodes[2330] = Vector3.new(38, 2, 280)
+		nodes[2331] = Vector3.new(38, 2, 293)
+		nodes[2332] = Vector3.new(38, 2, 306)
+		nodes[2333] = Vector3.new(38, 2, 319)
+		nodes[2336] = Vector3.new(51, 2, 267)
+		nodes[2337] = Vector3.new(51, 2, 280)
+		nodes[2338] = Vector3.new(51, 2, 293)
+		nodes[2339] = Vector3.new(51, 2, 306)
+		nodes[2340] = Vector3.new(51, 2, 319)
+		nodes[2343] = Vector3.new(-273, 2, 288)
+		nodes[2344] = Vector3.new(-273, 2, 301)
+		nodes[2346] = Vector3.new(-260, 2, 288)
+		nodes[2347] = Vector3.new(-260, 2, 301)
+		nodes[2348] = Vector3.new(-260, 2, 314)
+		nodes[2349] = Vector3.new(-247, 2, 288)
+		nodes[2350] = Vector3.new(-247, 2, 301)
+		nodes[2351] = Vector3.new(-247, 2, 314)
+		nodes[2352] = Vector3.new(-234, 2, 288)
+		nodes[2353] = Vector3.new(-234, 2, 301)
+		nodes[2354] = Vector3.new(-234, 2, 314)
+		nodes[2355] = Vector3.new(-221, 2, 288)
+		nodes[2356] = Vector3.new(-221, 2, 301)
+		nodes[2357] = Vector3.new(-221, 2, 314)
+		nodes[2358] = Vector3.new(-208, 2, 288)
+		nodes[2359] = Vector3.new(-208, 2, 301)
+		nodes[2360] = Vector3.new(-208, 2, 314)
+		nodes[2361] = Vector3.new(25, 2, 133)
+		nodes[2362] = Vector3.new(25, 2, 146)
+		nodes[2363] = Vector3.new(38, 2, 133)
+		nodes[2364] = Vector3.new(38, 2, 146)
+		nodes[2365] = Vector3.new(51, 2, 133)
+		nodes[2366] = Vector3.new(51, 2, 146)
+		nodes[2367] = Vector3.new(67, 17, 167)
+		nodes[2368] = Vector3.new(67, 17, 180)
+		nodes[2369] = Vector3.new(67, 17, 193)
+		nodes[2370] = Vector3.new(67, 17, 206)
+		nodes[2371] = Vector3.new(67, 17, 219)
+		nodes[2372] = Vector3.new(67, 17, 232)
+		nodes[2373] = Vector3.new(67, 17, 245)
+		nodes[2374] = Vector3.new(80, 17, 167)
+		nodes[2375] = Vector3.new(80, 17, 180)
+		nodes[2376] = Vector3.new(80, 17, 193)
+		nodes[2377] = Vector3.new(80, 17, 206)
+		nodes[2378] = Vector3.new(80, 17, 219)
+		nodes[2379] = Vector3.new(80, 17, 232)
+		nodes[2380] = Vector3.new(80, 17, 245)
+		nodes[2381] = Vector3.new(93, 17, 167)
+		nodes[2382] = Vector3.new(93, 17, 180)
+		nodes[2383] = Vector3.new(93, 17, 193)
+		nodes[2384] = Vector3.new(93, 17, 206)
+		nodes[2385] = Vector3.new(93, 17, 219)
+		nodes[2386] = Vector3.new(93, 17, 232)
+		nodes[2388] = Vector3.new(-94, 18, -61)
+		nodes[2389] = Vector3.new(-94, 18, -48)
+		nodes[2390] = Vector3.new(-94, 18, -35)
+		nodes[2391] = Vector3.new(-94, 18, -22)
+		nodes[2392] = Vector3.new(-94, 18, -9)
+		nodes[2393] = Vector3.new(-94, 18, 4)
+		nodes[2394] = Vector3.new(-94, 18, 17)
+		nodes[2395] = Vector3.new(-94, 18, 30)
+		nodes[2396] = Vector3.new(-94, 18, 43)
+		nodes[2397] = Vector3.new(-81, 18, -61)
+		nodes[2398] = Vector3.new(-81, 18, -48)
+		nodes[2399] = Vector3.new(-81, 18, -35)
+		nodes[2400] = Vector3.new(-81, 18, -22)
+		nodes[2401] = Vector3.new(-81, 18, -9)
+		nodes[2402] = Vector3.new(-81, 18, 4)
+		nodes[2403] = Vector3.new(-81, 18, 17)
+		nodes[2404] = Vector3.new(-81, 18, 30)
+		nodes[2405] = Vector3.new(-81, 18, 43)
+		nodes[2406] = Vector3.new(-68, 18, -61)
+		nodes[2407] = Vector3.new(-68, 18, -48)
+		nodes[2408] = Vector3.new(-68, 18, -35)
+		nodes[2409] = Vector3.new(-68, 18, -22)
+		nodes[2410] = Vector3.new(-68, 18, -9)
+		nodes[2411] = Vector3.new(-68, 18, 4)
+		nodes[2412] = Vector3.new(-68, 18, 17)
+		nodes[2413] = Vector3.new(-68, 18, 30)
+		nodes[2414] = Vector3.new(-68, 18, 43)
+		nodes[2415] = Vector3.new(-55, 18, -61)
+		nodes[2416] = Vector3.new(-55, 18, -48)
+		nodes[2417] = Vector3.new(-55, 18, -35)
+		nodes[2418] = Vector3.new(-55, 18, -22)
+		nodes[2419] = Vector3.new(-55, 18, -9)
+		nodes[2420] = Vector3.new(-55, 18, 4)
+		nodes[2421] = Vector3.new(-55, 18, 17)
+		nodes[2422] = Vector3.new(-55, 18, 30)
+		nodes[2423] = Vector3.new(-55, 18, 43)
+		nodes[2424] = Vector3.new(-42, 18, -61)
+		nodes[2425] = Vector3.new(-42, 18, -48)
+		nodes[2426] = Vector3.new(-42, 18, -35)
+		nodes[2427] = Vector3.new(-42, 18, -22)
+		nodes[2428] = Vector3.new(-42, 18, -9)
+		nodes[2429] = Vector3.new(-42, 18, 4)
+		nodes[2430] = Vector3.new(-42, 18, 17)
+		nodes[2431] = Vector3.new(-42, 18, 30)
+		nodes[2432] = Vector3.new(-42, 18, 43)
+		nodes[2433] = Vector3.new(-29, 18, -61)
+		nodes[2434] = Vector3.new(-29, 18, -48)
+		nodes[2435] = Vector3.new(-29, 18, -35)
+		nodes[2436] = Vector3.new(-29, 18, -22)
+		nodes[2437] = Vector3.new(-29, 18, -9)
+		nodes[2438] = Vector3.new(-29, 18, 4)
+		nodes[2439] = Vector3.new(-29, 18, 17)
+		nodes[2440] = Vector3.new(-29, 18, 30)
+		nodes[2441] = Vector3.new(-29, 18, 43)
+		nodes[2442] = Vector3.new(-16, 18, -61)
+		nodes[2443] = Vector3.new(-16, 18, -48)
+		nodes[2444] = Vector3.new(-16, 18, -35)
+		nodes[2445] = Vector3.new(-16, 18, -22)
+		nodes[2446] = Vector3.new(-16, 18, -9)
+		nodes[2447] = Vector3.new(-16, 18, 4)
+		nodes[2448] = Vector3.new(-16, 18, 17)
+		nodes[2449] = Vector3.new(-16, 18, 30)
+		nodes[2450] = Vector3.new(-16, 18, 43)
+		nodes[2451] = Vector3.new(-3, 18, -61)
+		nodes[2452] = Vector3.new(-3, 18, -48)
+		nodes[2453] = Vector3.new(-3, 18, -35)
+		nodes[2454] = Vector3.new(-3, 18, -22)
+		nodes[2455] = Vector3.new(-3, 18, -9)
+		nodes[2456] = Vector3.new(-3, 18, 4)
+		nodes[2457] = Vector3.new(-3, 18, 17)
+		nodes[2458] = Vector3.new(-3, 18, 30)
+		nodes[2459] = Vector3.new(-3, 18, 43)
+		nodes[2460] = Vector3.new(10, 18, -61)
+		nodes[2461] = Vector3.new(10, 18, -48)
+		nodes[2462] = Vector3.new(10, 18, -35)
+		nodes[2463] = Vector3.new(10, 18, -22)
+		nodes[2464] = Vector3.new(10, 18, -9)
+		nodes[2465] = Vector3.new(10, 18, 4)
+		nodes[2466] = Vector3.new(10, 18, 17)
+		nodes[2467] = Vector3.new(10, 18, 30)
+		nodes[2468] = Vector3.new(10, 18, 43)
+		nodes[2470] = Vector3.new(64, 63, 272)
+		nodes[2471] = Vector3.new(64, 63, 285)
+		nodes[2473] = Vector3.new(64, 63, 311)
+		nodes[2474] = Vector3.new(64, 63, 324)
+		nodes[2475] = Vector3.new(77, 63, 259)
+		nodes[2476] = Vector3.new(77, 63, 272)
+		nodes[2477] = Vector3.new(77, 63, 285)
+		nodes[2478] = Vector3.new(77, 63, 298)
+		nodes[2479] = Vector3.new(77, 63, 311)
+		nodes[2480] = Vector3.new(77, 63, 324)
+		nodes[2481] = Vector3.new(90, 63, 259)
+		nodes[2482] = Vector3.new(90, 63, 272)
+		nodes[2483] = Vector3.new(90, 63, 285)
+		nodes[2484] = Vector3.new(90, 63, 298)
+		nodes[2485] = Vector3.new(90, 63, 311)
+		nodes[2486] = Vector3.new(90, 63, 324)
+		nodes[2487] = Vector3.new(103, 63, 259)
+		nodes[2488] = Vector3.new(103, 63, 272)
+		nodes[2489] = Vector3.new(103, 63, 285)
+		nodes[2490] = Vector3.new(103, 63, 298)
+		nodes[2491] = Vector3.new(103, 63, 311)
+		nodes[2493] = Vector3.new(-218, 18, -61)
+		nodes[2494] = Vector3.new(-218, 18, -48)
+		nodes[2495] = Vector3.new(-218, 18, -35)
+		nodes[2496] = Vector3.new(-218, 18, -22)
+		nodes[2497] = Vector3.new(-218, 18, -9)
+		nodes[2498] = Vector3.new(-218, 18, 4)
+		nodes[2499] = Vector3.new(-218, 18, 17)
+		nodes[2500] = Vector3.new(-218, 18, 30)
+		nodes[2501] = Vector3.new(-218, 18, 43)
+		nodes[2502] = Vector3.new(-205, 18, -61)
+		nodes[2503] = Vector3.new(-205, 18, -48)
+		nodes[2504] = Vector3.new(-205, 18, -35)
+		nodes[2505] = Vector3.new(-205, 18, -22)
+		nodes[2506] = Vector3.new(-205, 18, -9)
+		nodes[2507] = Vector3.new(-205, 18, 4)
+		nodes[2508] = Vector3.new(-205, 18, 17)
+		nodes[2509] = Vector3.new(-205, 18, 30)
+		nodes[2510] = Vector3.new(-205, 18, 43)
+		nodes[2511] = Vector3.new(-192, 18, -61)
+		nodes[2512] = Vector3.new(-192, 18, -48)
+		nodes[2513] = Vector3.new(-192, 18, -35)
+		nodes[2514] = Vector3.new(-192, 18, -22)
+		nodes[2515] = Vector3.new(-192, 18, -9)
+		nodes[2516] = Vector3.new(-192, 18, 4)
+		nodes[2517] = Vector3.new(-192, 18, 17)
+		nodes[2518] = Vector3.new(-192, 18, 30)
+		nodes[2519] = Vector3.new(-192, 18, 43)
+		nodes[2520] = Vector3.new(-179, 18, -61)
+		nodes[2521] = Vector3.new(-179, 18, -48)
+		nodes[2522] = Vector3.new(-179, 18, -35)
+		nodes[2523] = Vector3.new(-179, 18, -22)
+		nodes[2524] = Vector3.new(-179, 18, -9)
+		nodes[2525] = Vector3.new(-179, 18, 4)
+		nodes[2526] = Vector3.new(-179, 18, 17)
+		nodes[2527] = Vector3.new(-179, 18, 30)
+		nodes[2528] = Vector3.new(-179, 18, 43)
+		nodes[2529] = Vector3.new(-166, 18, -61)
+		nodes[2530] = Vector3.new(-166, 18, -48)
+		nodes[2531] = Vector3.new(-166, 18, -35)
+		nodes[2532] = Vector3.new(-166, 18, -22)
+		nodes[2533] = Vector3.new(-166, 18, -9)
+		nodes[2534] = Vector3.new(-166, 18, 4)
+		nodes[2535] = Vector3.new(-166, 18, 17)
+		nodes[2536] = Vector3.new(-166, 18, 30)
+		nodes[2537] = Vector3.new(-166, 18, 43)
+		nodes[2538] = Vector3.new(-153, 18, -61)
+		nodes[2539] = Vector3.new(-153, 18, -48)
+		nodes[2540] = Vector3.new(-153, 18, -35)
+		nodes[2541] = Vector3.new(-153, 18, -22)
+		nodes[2542] = Vector3.new(-153, 18, -9)
+		nodes[2543] = Vector3.new(-153, 18, 4)
+		nodes[2544] = Vector3.new(-153, 18, 17)
+		nodes[2545] = Vector3.new(-153, 18, 30)
+		nodes[2546] = Vector3.new(-153, 18, 43)
+		nodes[2547] = Vector3.new(-140, 18, -61)
+		nodes[2548] = Vector3.new(-140, 18, -48)
+		nodes[2549] = Vector3.new(-140, 18, -35)
+		nodes[2550] = Vector3.new(-140, 18, -22)
+		nodes[2551] = Vector3.new(-140, 18, -9)
+		nodes[2552] = Vector3.new(-140, 18, 4)
+		nodes[2553] = Vector3.new(-140, 18, 17)
+		nodes[2554] = Vector3.new(-140, 18, 30)
+		nodes[2555] = Vector3.new(-140, 18, 43)
+		nodes[2556] = Vector3.new(378, 94, -221)
+		nodes[2557] = Vector3.new(378, 94, -208)
+		nodes[2558] = Vector3.new(378, 94, -195)
+		nodes[2559] = Vector3.new(378, 94, -182)
+		nodes[2560] = Vector3.new(378, 94, -169)
+		nodes[2561] = Vector3.new(378, 94, -156)
+		nodes[2562] = Vector3.new(378, 94, -143)
+		nodes[2563] = Vector3.new(378, 94, -130)
+		nodes[2564] = Vector3.new(391, 94, -221)
+		nodes[2565] = Vector3.new(391, 94, -208)
+		nodes[2566] = Vector3.new(391, 94, -195)
+		nodes[2567] = Vector3.new(391, 94, -182)
+		nodes[2568] = Vector3.new(391, 94, -169)
+		nodes[2569] = Vector3.new(391, 94, -156)
+		nodes[2570] = Vector3.new(391, 94, -143)
+		nodes[2571] = Vector3.new(391, 94, -130)
+		nodes[2572] = Vector3.new(404, 94, -221)
+		nodes[2573] = Vector3.new(404, 94, -208)
+		nodes[2574] = Vector3.new(404, 94, -195)
+		nodes[2575] = Vector3.new(404, 94, -182)
+		nodes[2576] = Vector3.new(404, 94, -169)
+		nodes[2577] = Vector3.new(404, 94, -156)
+		nodes[2578] = Vector3.new(404, 94, -143)
+		nodes[2579] = Vector3.new(404, 94, -130)
+		nodes[2580] = Vector3.new(417, 94, -221)
+		nodes[2581] = Vector3.new(417, 94, -208)
+		nodes[2582] = Vector3.new(417, 94, -195)
+		nodes[2583] = Vector3.new(417, 94, -182)
+		nodes[2584] = Vector3.new(417, 94, -169)
+		nodes[2585] = Vector3.new(417, 94, -156)
+		nodes[2586] = Vector3.new(417, 94, -143)
+		nodes[2587] = Vector3.new(417, 94, -130)
+		nodes[2588] = Vector3.new(430, 94, -221)
+		nodes[2589] = Vector3.new(430, 94, -208)
+		nodes[2590] = Vector3.new(430, 94, -195)
+		nodes[2591] = Vector3.new(430, 94, -182)
+		nodes[2592] = Vector3.new(430, 94, -169)
+		nodes[2593] = Vector3.new(430, 94, -156)
+		nodes[2594] = Vector3.new(430, 94, -143)
+		nodes[2595] = Vector3.new(430, 94, -130)
+		nodes[2596] = Vector3.new(443, 94, -221)
+		nodes[2597] = Vector3.new(443, 94, -208)
+		nodes[2598] = Vector3.new(443, 94, -195)
+		nodes[2599] = Vector3.new(443, 94, -182)
+		nodes[2600] = Vector3.new(443, 94, -169)
+		nodes[2601] = Vector3.new(443, 94, -156)
+		nodes[2602] = Vector3.new(443, 94, -143)
+		nodes[2603] = Vector3.new(443, 94, -130)
+		nodes[2604] = Vector3.new(456, 94, -221)
+		nodes[2605] = Vector3.new(456, 94, -208)
+		nodes[2606] = Vector3.new(456, 94, -195)
+		nodes[2607] = Vector3.new(456, 94, -182)
+		nodes[2608] = Vector3.new(456, 94, -169)
+		nodes[2609] = Vector3.new(456, 94, -156)
+		nodes[2610] = Vector3.new(456, 94, -143)
+		nodes[2611] = Vector3.new(456, 94, -130)
+		nodes[2612] = Vector3.new(469, 94, -221)
+		nodes[2613] = Vector3.new(469, 94, -208)
+		nodes[2614] = Vector3.new(469, 94, -195)
+		nodes[2615] = Vector3.new(469, 94, -182)
+		nodes[2616] = Vector3.new(469, 94, -169)
+		nodes[2617] = Vector3.new(469, 94, -156)
+		nodes[2618] = Vector3.new(469, 94, -143)
+		nodes[2619] = Vector3.new(469, 94, -130)
+		nodes[2620] = Vector3.new(-246, 2, 71)
+		nodes[2621] = Vector3.new(-246, 2, 84)
+		nodes[2622] = Vector3.new(-246, 2, 97)
+		nodes[2623] = Vector3.new(-246, 2, 110)
+		nodes[2624] = Vector3.new(-246, 2, 123)
+		nodes[2625] = Vector3.new(-246, 2, 136)
+		nodes[2626] = Vector3.new(-246, 2, 149)
+		nodes[2627] = Vector3.new(-246, 2, 162)
+		nodes[2628] = Vector3.new(-246, 2, 175)
+		nodes[2629] = Vector3.new(-246, 2, 188)
+		nodes[2630] = Vector3.new(-246, 2, 201)
+		nodes[2631] = Vector3.new(-246, 2, 214)
+		nodes[2632] = Vector3.new(-246, 2, 227)
+		nodes[2633] = Vector3.new(-246, 2, 240)
+		nodes[2635] = Vector3.new(-233, 2, 71)
+		nodes[2636] = Vector3.new(-233, 2, 84)
+		nodes[2637] = Vector3.new(-233, 2, 97)
+		nodes[2638] = Vector3.new(-233, 2, 110)
+		nodes[2639] = Vector3.new(-233, 2, 123)
+		nodes[2640] = Vector3.new(-233, 2, 136)
+		nodes[2641] = Vector3.new(-233, 2, 149)
+		nodes[2642] = Vector3.new(-233, 2, 162)
+		nodes[2643] = Vector3.new(-233, 2, 175)
+		nodes[2644] = Vector3.new(-233, 2, 188)
+		nodes[2645] = Vector3.new(-233, 2, 201)
+		nodes[2646] = Vector3.new(-233, 2, 214)
+		nodes[2647] = Vector3.new(-233, 2, 227)
+		nodes[2648] = Vector3.new(-233, 2, 240)
+		nodes[2649] = Vector3.new(-233, 2, 253)
+		nodes[2650] = Vector3.new(-220, 2, 71)
+		nodes[2651] = Vector3.new(-220, 2, 84)
+		nodes[2652] = Vector3.new(-220, 2, 97)
+		nodes[2653] = Vector3.new(-220, 2, 110)
+		nodes[2654] = Vector3.new(-220, 2, 123)
+		nodes[2655] = Vector3.new(-220, 2, 136)
+		nodes[2656] = Vector3.new(-220, 2, 149)
+		nodes[2657] = Vector3.new(-220, 2, 162)
+		nodes[2658] = Vector3.new(-220, 2, 175)
+		nodes[2659] = Vector3.new(-220, 2, 188)
+		nodes[2660] = Vector3.new(-220, 2, 201)
+		nodes[2661] = Vector3.new(-220, 2, 214)
+		nodes[2662] = Vector3.new(-220, 2, 227)
+		nodes[2663] = Vector3.new(-220, 2, 240)
+		nodes[2664] = Vector3.new(-220, 2, 253)
+		nodes[2665] = Vector3.new(-207, 2, 71)
+		nodes[2666] = Vector3.new(-207, 2, 84)
+		nodes[2667] = Vector3.new(-207, 2, 97)
+		nodes[2668] = Vector3.new(-207, 2, 110)
+		nodes[2669] = Vector3.new(-207, 2, 123)
+		nodes[2670] = Vector3.new(-207, 2, 136)
+		nodes[2671] = Vector3.new(-207, 2, 149)
+		nodes[2672] = Vector3.new(-207, 2, 162)
+		nodes[2673] = Vector3.new(-207, 2, 175)
+		nodes[2674] = Vector3.new(-207, 2, 188)
+		nodes[2675] = Vector3.new(-207, 2, 201)
+		nodes[2676] = Vector3.new(-207, 2, 214)
+		nodes[2677] = Vector3.new(-207, 2, 227)
+		nodes[2678] = Vector3.new(-207, 2, 240)
+		nodes[2679] = Vector3.new(-207, 2, 253)
+		nodes[2680] = Vector3.new(-194, 2, 71)
+		nodes[2681] = Vector3.new(-194, 2, 84)
+		nodes[2682] = Vector3.new(-194, 2, 97)
+		nodes[2683] = Vector3.new(-194, 2, 110)
+		nodes[2684] = Vector3.new(-194, 2, 123)
+		nodes[2685] = Vector3.new(-194, 2, 136)
+		nodes[2686] = Vector3.new(-194, 2, 149)
+		nodes[2687] = Vector3.new(-194, 2, 162)
+		nodes[2688] = Vector3.new(-194, 2, 175)
+		nodes[2689] = Vector3.new(-194, 2, 188)
+		nodes[2690] = Vector3.new(-194, 2, 201)
+		nodes[2691] = Vector3.new(-194, 2, 214)
+		nodes[2692] = Vector3.new(-194, 2, 227)
+		nodes[2693] = Vector3.new(-194, 2, 240)
+		nodes[2694] = Vector3.new(-194, 2, 253)
+		nodes[2695] = Vector3.new(-181, 2, 71)
+		nodes[2696] = Vector3.new(-181, 2, 84)
+		nodes[2697] = Vector3.new(-181, 2, 97)
+		nodes[2698] = Vector3.new(-181, 2, 110)
+		nodes[2699] = Vector3.new(-181, 2, 123)
+		nodes[2700] = Vector3.new(-181, 2, 136)
+		nodes[2701] = Vector3.new(-181, 2, 149)
+		nodes[2702] = Vector3.new(-181, 2, 162)
+		nodes[2703] = Vector3.new(-181, 2, 175)
+		nodes[2704] = Vector3.new(-181, 2, 188)
+		nodes[2705] = Vector3.new(-181, 2, 201)
+		nodes[2706] = Vector3.new(-181, 2, 214)
+		nodes[2707] = Vector3.new(-181, 2, 227)
+		nodes[2708] = Vector3.new(-181, 2, 240)
+		nodes[2709] = Vector3.new(-181, 2, 253)
+		nodes[2710] = Vector3.new(-168, 2, 71)
+		nodes[2711] = Vector3.new(-168, 2, 84)
+		nodes[2712] = Vector3.new(-168, 2, 97)
+		nodes[2713] = Vector3.new(-168, 2, 110)
+		nodes[2714] = Vector3.new(-168, 2, 123)
+		nodes[2715] = Vector3.new(-168, 2, 136)
+		nodes[2716] = Vector3.new(-168, 2, 149)
+		nodes[2717] = Vector3.new(-168, 2, 162)
+		nodes[2718] = Vector3.new(-168, 2, 175)
+		nodes[2719] = Vector3.new(-168, 2, 188)
+		nodes[2720] = Vector3.new(-168, 2, 201)
+		nodes[2721] = Vector3.new(-168, 2, 214)
+		nodes[2722] = Vector3.new(-168, 2, 227)
+		nodes[2723] = Vector3.new(-168, 2, 240)
+		nodes[2724] = Vector3.new(-168, 2, 253)
+		nodes[2725] = Vector3.new(-283, 17, 380)
+		nodes[2726] = Vector3.new(314, 134, 20)
+		nodes[2727] = Vector3.new(219, 2, 150)
+		nodes[2728] = Vector3.new(123, 2, 140)
+		nodes[2729] = Vector3.new(34, 6, 336)
+		nodes[2730] = Vector3.new(31, 14, 350)
+		nodes[2731] = Vector3.new(18, 14, 360)
+		nodes[2732] = Vector3.new(87, 12, 332)
+		nodes[2733] = Vector3.new(69, 12, 335)
+		nodes[2734] = Vector3.new(59, 14, 343)
+		nodes[2735] = Vector3.new(61, 14, 357)
+		nodes[2736] = Vector3.new(50, 14, 373)
+		nodes[2737] = Vector3.new(27, 14, 397)
+		nodes[2738] = Vector3.new(5, 14, 406)
+		nodes[2739] = Vector3.new(29, 14, 374)
+		nodes[2740] = Vector3.new(82, 25, 348)
+		nodes[2741] = Vector3.new(74, 26, 367)
+		nodes[2742] = Vector3.new(63, 25, 384)
+		nodes[2743] = Vector3.new(40, 33, 426)
+		nodes[2744] = Vector3.new(3, 32, 418)
+		nodes[2745] = Vector3.new(52, 32, 458)
+		nodes[2746] = Vector3.new(68, 32, 452)
+		nodes[2747] = Vector3.new(226, 45, 481)
+		nodes[2748] = Vector3.new(206, 45, 464)
+		nodes[2749] = Vector3.new(186, 45, 445)
+		nodes[2750] = Vector3.new(152, 45, 443)
+		nodes[2751] = Vector3.new(169, 45, 461)
+		nodes[2752] = Vector3.new(190, 45, 484)
+		nodes[2753] = Vector3.new(169, 45, 503)
+		nodes[2754] = Vector3.new(148, 45, 480)
+		nodes[2755] = Vector3.new(131, 45, 462)
+		nodes[2756] = Vector3.new(140, 32, 405)
+		nodes[2757] = Vector3.new(151, 32, 417)
+		nodes[2758] = Vector3.new(129, 33, 437)
+		nodes[2759] = Vector3.new(114, 33, 426)
+		nodes[2760] = Vector3.new(96, 32, 440)
+		nodes[2761] = Vector3.new(107, 32, 457)
+		nodes[2762] = Vector3.new(95, 32, 468)
+		nodes[2763] = Vector3.new(96, 32, 488)
+		nodes[2764] = Vector3.new(121, 33, 495)
+		nodes[2765] = Vector3.new(137, 33, 512)
+		nodes[2766] = Vector3.new(119, 43, 468)
+		nodes[2767] = Vector3.new(81, 32, 447)
+		nodes[2768] = Vector3.new(76, 32, 466)
+		nodes[2769] = Vector3.new(165, 32, 521)
+		nodes[2770] = Vector3.new(176, 32, 545)
+		nodes[2771] = Vector3.new(170, 32, 573)
+		nodes[2772] = Vector3.new(166, 32, 706)
+		nodes[2773] = Vector3.new(107, 32, 701)
+		nodes[2774] = Vector3.new(19, 32, 692)
+		nodes[2775] = Vector3.new(16, 50, 627)
+		nodes[2776] = Vector3.new(14, 66, 554)
+		nodes[2777] = Vector3.new(14, 66, 535)
+		nodes[2778] = Vector3.new(14, 72, 515)
+		nodes[2779] = Vector3.new(14, 73, 484)
+		nodes[2780] = Vector3.new(8, 72, 461)
+		nodes[2781] = Vector3.new(-7, 63, 460)
+		nodes[2782] = Vector3.new(32, 72, 492)
+		nodes[2783] = Vector3.new(146, 32, 527)
+		nodes[2784] = Vector3.new(150, 32, 557)
+		nodes[2785] = Vector3.new(166, 32, 558)
+		nodes[2786] = Vector3.new(135, 32, 557)
+		nodes[2787] = Vector3.new(123, 32, 556)
+		nodes[2788] = Vector3.new(122, 32, 544)
+		nodes[2789] = Vector3.new(133, 32, 544)
+		nodes[2790] = Vector3.new(122, 33, 530)
+		nodes[2791] = Vector3.new(132, 32, 530)
+		nodes[2792] = Vector3.new(33, 22, 414)
+		nodes[2793] = Vector3.new(27, 11, 348)
+		nodes[2794] = Vector3.new(16, 11, 353)
+		nodes[2795] = Vector3.new(75, 5, 293)
+		nodes[2796] = Vector3.new(-213, 13, 341)
+		nodes[2797] = Vector3.new(-222, 17, 351)
+		nodes[2798] = Vector3.new(-233, 18, 349)
+		nodes[2799] = Vector3.new(-237, 18, 339)
+		nodes[2800] = Vector3.new(-247, 18, 341)
+		nodes[2801] = Vector3.new(-245, 18, 351)
+		nodes[2802] = Vector3.new(-233, 17, 365)
+		nodes[2803] = Vector3.new(-233, 18, 387)
+		nodes[2804] = Vector3.new(-261, 17, 326)
+		nodes[2805] = Vector3.new(-232, 4, 278)
+		nodes[2806] = Vector3.new(-233, 4, 265)
+		nodes[2807] = Vector3.new(-222, 4, 270)
+		nodes[2808] = Vector3.new(-209, 4, 267)
+		nodes[2809] = Vector3.new(-131, 5, 254)
+		nodes[2810] = Vector3.new(-131, 5, 239)
+		nodes[2811] = Vector3.new(-131, 5, 227)
+		nodes[2812] = Vector3.new(-144, 5, 253)
+		nodes[2813] = Vector3.new(-144, 5, 238)
+		nodes[2814] = Vector3.new(-157, 4, 253)
+		nodes[2815] = Vector3.new(-155, 5, 238)
+		nodes[2816] = Vector3.new(-152, 4, 219)
+		nodes[2817] = Vector3.new(-141, 5, 223)
+		nodes[2818] = Vector3.new(11, 8, 146)
+		nodes[2819] = Vector3.new(-1, 8, 146)
+		nodes[2820] = Vector3.new(-14, 8, 146)
+		nodes[2821] = Vector3.new(11, 11, 132)
+		nodes[2822] = Vector3.new(-1, 11, 132)
+		nodes[2823] = Vector3.new(-14, 11, 132)
+		nodes[2824] = Vector3.new(11, 14, 117)
+		nodes[2825] = Vector3.new(-1, 14, 117)
+		nodes[2826] = Vector3.new(-14, 14, 117)
+		nodes[2827] = Vector3.new(11, 17, 102)
+		nodes[2828] = Vector3.new(-1, 17, 102)
+		nodes[2829] = Vector3.new(-14, 17, 102)
+		nodes[2830] = Vector3.new(11, 20, 87)
+		nodes[2831] = Vector3.new(-1, 20, 87)
+		nodes[2832] = Vector3.new(-14, 20, 87)
+		nodes[2833] = Vector3.new(11, 20, 72)
+		nodes[2834] = Vector3.new(-1, 20, 72)
+		nodes[2835] = Vector3.new(-11, 20, 75)
+		nodes[2836] = Vector3.new(10.5, 20, 58)
+		nodes[2837] = Vector3.new(-2, 20, 57)
+		nodes[2838] = Vector3.new(-21, 20, 70)
+		nodes[2839] = Vector3.new(-15, 20, 57)
+		nodes[2840] = Vector3.new(-281, 17, 362)
+		nodes[2841] = Vector3.new(-290, 19, 351)
+		nodes[2842] = Vector3.new(-281, 19, 343)
+		nodes[2843] = Vector3.new(-261, 17, 364)
+		nodes[2844] = Vector3.new(-259, 17, 342)
+		nodes[2845] = Vector3.new(-238, 17, 356)
+		nodes[2846] = Vector3.new(-200, 6, 337)
+		nodes[2847] = Vector3.new(-47, 5, 287)
+		nodes[2848] = Vector3.new(-52, 5, 278)
+		nodes[2849] = Vector3.new(-42, 5, 278)
+		nodes[2850] = Vector3.new(-221, 14, 343)
+		nodes[2851] = Vector3.new(-225, 4, 319)
+		nodes[2852] = Vector3.new(-256, 17, 337)
+		nodes[2853] = Vector3.new(-265, 17, 343)
+		nodes[2854] = Vector3.new(56, 5, 218)
+		nodes[2855] = Vector3.new(104, 34, 180)
+		nodes[2856] = Vector3.new(78, 23, 149)
+		nodes[2857] = Vector3.new(256, 34, 156)
+		nodes[2858] = Vector3.new(259, 33, 184)
+		nodes[2859] = Vector3.new(282, 33, 183)
+		nodes[2860] = Vector3.new(261, 45, 252)
+		nodes[2861] = Vector3.new(261, 45, 240)
+		nodes[2862] = Vector3.new(261, 45, 227)
+		nodes[2863] = Vector3.new(261, 45, 215)
+		nodes[2864] = Vector3.new(261, 40, 202)
+		nodes[2865] = Vector3.new(278, 45, 252)
+		nodes[2866] = Vector3.new(278, 46, 240)
+		nodes[2867] = Vector3.new(278, 46, 227)
+		nodes[2868] = Vector3.new(282, 40, 204)
+		nodes[2869] = Vector3.new(292, 48, 219)
+		nodes[2870] = Vector3.new(102, 19, 173)
+		nodes[2871] = Vector3.new(102, 19, 186)
+		nodes[2872] = Vector3.new(60, 4, 218)
+		nodes[2873] = Vector3.new(288, 47, 202)
+		nodes[2874] = Vector3.new(247, 4, 107)
+		nodes[2875] = Vector3.new(247, 4, 94)
+		nodes[2876] = Vector3.new(262, 4, 94)
+		nodes[2877] = Vector3.new(262, 4, 107)
+		nodes[2878] = Vector3.new(279, 4, 133)
+		nodes[2879] = Vector3.new(291, 4, 133)
+		nodes[2880] = Vector3.new(304, 4, 133)
+		nodes[2881] = Vector3.new(345, 4, 77)
+		nodes[2882] = Vector3.new(331, 4, 66)
+		nodes[2883] = Vector3.new(345, 13, 101)
+		nodes[2884] = Vector3.new(344, 24, 131)
+		nodes[2885] = Vector3.new(289, 48, 132)
+		nodes[2886] = Vector3.new(266, 58, 131)
+		nodes[2887] = Vector3.new(268, 58, 118)
+		nodes[2888] = Vector3.new(319, 58, 133)
+		nodes[2889] = Vector3.new(286, 58, 112)
+		nodes[2890] = Vector3.new(304, 62, 105)
+		nodes[2891] = Vector3.new(273, 58, 85)
+		nodes[2892] = Vector3.new(256, 58, 77)
+		nodes[2893] = Vector3.new(256, 58, 91)
+		nodes[2894] = Vector3.new(256, 58, 115)
+		nodes[2895] = Vector3.new(256, 58, 131)
+		nodes[2896] = Vector3.new(247, 49, 103)
+		nodes[2897] = Vector3.new(-76, 20, 56)
+		nodes[2898] = Vector3.new(-95, 20, 56)
+		nodes[2899] = Vector3.new(167, 20, 51)
+		nodes[2900] = Vector3.new(205, 28, 6)
+		nodes[2901] = Vector3.new(206, 36, 32)
+		nodes[2902] = Vector3.new(209, 41, 51)
+		nodes[2903] = Vector3.new(217, 41, 49)
+		nodes[2904] = Vector3.new(216, 41, 55)
+		nodes[2905] = Vector3.new(234, 41, 55)
+		nodes[2906] = Vector3.new(217, 48, 27)
+		nodes[2907] = Vector3.new(217, 54, 9)
+		nodes[2908] = Vector3.new(217, 61, -14)
+		nodes[2909] = Vector3.new(217, 68, -37)
+		nodes[2910] = Vector3.new(217, 68, -60)
+		nodes[2911] = Vector3.new(236, 49, 27)
+		nodes[2912] = Vector3.new(237, 54, 8)
+		nodes[2913] = Vector3.new(238, 62, -16)
+		nodes[2914] = Vector3.new(239, 68, -38)
+		nodes[2915] = Vector3.new(241, 68, -63)
+		nodes[2916] = Vector3.new(217, 68, -81)
+		nodes[2917] = Vector3.new(250, 68, -36)
+		nodes[2918] = Vector3.new(251, 68, -15)
+		nodes[2919] = Vector3.new(251, 68, 14)
+		nodes[2920] = Vector3.new(251, 75, 24)
+		nodes[2921] = Vector3.new(251, 71, 35)
+		nodes[2922] = Vector3.new(256, 67, 52)
+		nodes[2923] = Vector3.new(250, 64, 62)
+		nodes[2924] = Vector3.new(262, 70, 66)
+		nodes[2925] = Vector3.new(275, 70, 66)
+		nodes[2926] = Vector3.new(289, 70, 66)
+		nodes[2927] = Vector3.new(303, 70, 66)
+		nodes[2928] = Vector3.new(317, 70, 66)
+		nodes[2929] = Vector3.new(317, 84, 80)
+		nodes[2930] = Vector3.new(303, 83, 80)
+		nodes[2931] = Vector3.new(289, 83, 80)
+		nodes[2932] = Vector3.new(275, 83, 80)
+		nodes[2933] = Vector3.new(262, 83, 80)
+		nodes[2934] = Vector3.new(275, 92, 93)
+		nodes[2935] = Vector3.new(289, 92, 93)
+		nodes[2936] = Vector3.new(303, 92, 93)
+		nodes[2937] = Vector3.new(317, 92, 93)
+		nodes[2938] = Vector3.new(317, 92, 116)
+		nodes[2939] = Vector3.new(303, 92, 116)
+		nodes[2940] = Vector3.new(289, 92, 116)
+		nodes[2941] = Vector3.new(275, 92, 116)
+		nodes[2942] = Vector3.new(262, 83, 128)
+		nodes[2943] = Vector3.new(275, 83, 128)
+		nodes[2944] = Vector3.new(289, 83, 128)
+		nodes[2945] = Vector3.new(303, 83, 128)
+		nodes[2946] = Vector3.new(317, 83, 128)
+		nodes[2947] = Vector3.new(317, 70, 142)
+		nodes[2948] = Vector3.new(303, 70, 142)
+		nodes[2949] = Vector3.new(289, 70, 142)
+		nodes[2950] = Vector3.new(275, 70, 142)
+		nodes[2951] = Vector3.new(251, 20, 61)
+		nodes[2952] = Vector3.new(252, 20, 49)
+		nodes[2953] = Vector3.new(254, 20, 37)
+		nodes[2954] = Vector3.new(258, 29, 36)
+		nodes[2955] = Vector3.new(266, 29, 37)
+		nodes[2956] = Vector3.new(266, 29, 49)
+		nodes[2957] = Vector3.new(279, 29, 49)
+		nodes[2958] = Vector3.new(279, 29, 37)
+		nodes[2959] = Vector3.new(294, 37, 49)
+		nodes[2960] = Vector3.new(294, 37, 37)
+		nodes[2961] = Vector3.new(314, 37, 49)
+		nodes[2962] = Vector3.new(314, 37, 37)
+		nodes[2963] = Vector3.new(-124, 20, 20)
+		nodes[2964] = Vector3.new(-106, 33, -23)
+		nodes[2965] = Vector3.new(-115, 33, -23)
+		nodes[2966] = Vector3.new(-122, 33, -23)
+		nodes[2967] = Vector3.new(-130, 33, -23)
+		nodes[2968] = Vector3.new(-129, 33, -34)
+		nodes[2969] = Vector3.new(-122, 33, -34)
+		nodes[2970] = Vector3.new(-115, 33, -34)
+		nodes[2971] = Vector3.new(-106, 33, -34)
+		nodes[2972] = Vector3.new(-129, 28, -13)
+		nodes[2973] = Vector3.new(-118, 26, -14)
+		nodes[2974] = Vector3.new(-112, 25, -13)
+		nodes[2975] = Vector3.new(-113, 20, -4)
+		nodes[2976] = Vector3.new(163, 20, 50)
+		nodes[2977] = Vector3.new(107, 22, -64)
+		nodes[2978] = Vector3.new(69, 19, 48)
+		nodes[2979] = Vector3.new(62, 19, 52)
+		nodes[2980] = Vector3.new(66, 19, 62)
+		nodes[2981] = Vector3.new(52, 19, 56)
+		nodes[2982] = Vector3.new(72, 19, 61)
+		nodes[2983] = Vector3.new(37, 19, 59)
+		nodes[2984] = Vector3.new(31, 19, 53)
+		nodes[2985] = Vector3.new(284.5, 66, -72)
+		nodes[2986] = Vector3.new(284.5, 88, -51)
+		nodes[2987] = Vector3.new(284.5, 88, -46)
+		nodes[2988] = Vector3.new(284.5, 6, -46)
+		nodes[2989] = Vector3.new(403, 6, -37)
+		nodes[2990] = Vector3.new(166, 67, -158)
+		nodes[2991] = Vector3.new(166, 66, -68)
+		nodes[2992] = Vector3.new(148, 66, -68)
+		nodes[2993] = Vector3.new(223, 66, -154)
+		nodes[2994] = Vector3.new(234, 66, -154)
+		nodes[2995] = Vector3.new(247, 66, -154)
+		nodes[2996] = Vector3.new(260, 66, -154)
+		nodes[2997] = Vector3.new(273, 66, -154)
+		nodes[2998] = Vector3.new(286, 66, -154)
+		nodes[2999] = Vector3.new(299, 66, -154)
+		nodes[3000] = Vector3.new(312, 66, -154)
+		nodes[3001] = Vector3.new(325, 66, -154)
+		nodes[3002] = Vector3.new(338, 66, -154)
+		nodes[3003] = Vector3.new(310, 66, -142)
+		nodes[3004] = Vector3.new(326, 66, -142)
+		nodes[3005] = Vector3.new(342, 66, -142)
+		nodes[3006] = Vector3.new(296, 66, -133)
+		nodes[3007] = Vector3.new(296, 66, -120)
+		nodes[3008] = Vector3.new(296, 66, -107)
+		nodes[3009] = Vector3.new(296, 66, -94)
+		nodes[3010] = Vector3.new(296, 66, -81)
+		nodes[3011] = Vector3.new(296, 66, -72)
+		nodes[3012] = Vector3.new(272, 66, -72)
+		nodes[3013] = Vector3.new(272, 66, -62)
+		nodes[3014] = Vector3.new(279, 66, -62)
+		nodes[3015] = Vector3.new(302, 66, -35)
+		nodes[3016] = Vector3.new(283, 66, -35)
+		nodes[3017] = Vector3.new(261, 66, -36)
+		nodes[3018] = Vector3.new(261, 66, -53)
+		nodes[3019] = Vector3.new(302, 66, -62)
+		nodes[3020] = Vector3.new(293, 82, -45)
+		nodes[3021] = Vector3.new(270, 82, -45)
+		nodes[3022] = Vector3.new(342, 66, -126)
+		nodes[3023] = Vector3.new(342, 66, -112)
+		nodes[3024] = Vector3.new(359, 66, -126)
+		nodes[3025] = Vector3.new(359, 66, -112)
+		nodes[3026] = Vector3.new(374, 66, -106)
+		nodes[3027] = Vector3.new(374, 66, -84)
+		nodes[3028] = Vector3.new(395, 66, -71)
+		nodes[3029] = Vector3.new(418, 66, -74)
+		nodes[3030] = Vector3.new(431, 70, -81)
+		nodes[3031] = Vector3.new(310, 74, -120)
+		nodes[3032] = Vector3.new(326, 74, -120)
+		nodes[3033] = Vector3.new(326, 79, -104)
+		nodes[3034] = Vector3.new(310, 79, -104)
+		nodes[3035] = Vector3.new(310, 84, -90)
+		nodes[3036] = Vector3.new(326, 84, -90)
+		nodes[3037] = Vector3.new(326, 89, -75)
+		nodes[3038] = Vector3.new(310, 89, -75)
+		nodes[3039] = Vector3.new(310, 94, -60)
+		nodes[3040] = Vector3.new(326, 94, -60)
+		nodes[3041] = Vector3.new(326, 99, -45)
+		nodes[3042] = Vector3.new(310, 99, -45)
+		nodes[3043] = Vector3.new(310, 103, -28)
+		nodes[3044] = Vector3.new(326, 103, -28)
+		nodes[3045] = Vector3.new(336, 91, -76)
+		nodes[3046] = Vector3.new(336, 91, -90)
+		nodes[3047] = Vector3.new(349, 92, -84)
+		nodes[3048] = Vector3.new(364, 91, -76)
+		nodes[3049] = Vector3.new(363, 92, -90)
+		nodes[3050] = Vector3.new(349, 91, -98)
+		nodes[3051] = Vector3.new(326, 103, -18)
+		nodes[3052] = Vector3.new(310, 103, -18)
+		nodes[3053] = Vector3.new(310, 103, -5)
+		nodes[3054] = Vector3.new(326, 103, -5)
+		nodes[3055] = Vector3.new(287, 103, -25)
+		nodes[3056] = Vector3.new(287, 103, -14)
+		nodes[3057] = Vector3.new(287, 103, -2)
+		nodes[3058] = Vector3.new(275, 103, 0)
+		nodes[3059] = Vector3.new(263, 103, 0)
+		nodes[3060] = Vector3.new(285, 103, 12)
+		nodes[3061] = Vector3.new(275, 103, 12)
+		nodes[3062] = Vector3.new(263, 103, 12)
+		nodes[3063] = Vector3.new(284, 103, 26)
+		nodes[3064] = Vector3.new(275, 103, 26)
+		nodes[3065] = Vector3.new(263, 103, 26)
+		nodes[3066] = Vector3.new(275, 109, -10)
+		nodes[3067] = Vector3.new(275, 110, -30)
+		nodes[3068] = Vector3.new(264, 110, -30)
+		nodes[3069] = Vector3.new(265, 109, -11)
+		nodes[3070] = Vector3.new(264, 110, -21)
+		nodes[3071] = Vector3.new(314, 133, 4)
+		nodes[3072] = Vector3.new(314, 135, 31)
+		nodes[3073] = Vector3.new(296, 122, 12)
+		nodes[3074] = Vector3.new(296, 122, 39)
+		nodes[3075] = Vector3.new(329, 69, -184)
+		nodes[3076] = Vector3.new(329, 72, -199)
+		nodes[3077] = Vector3.new(365, 93, -215)
+		nodes[3078] = Vector3.new(370, 85, -240)
+		nodes[3079] = Vector3.new(372, 88, -250)
+		nodes[3080] = Vector3.new(374, 88, -269)
+		nodes[3081] = Vector3.new(392, 88, -271)
+		nodes[3082] = Vector3.new(411, 88, -273)
+		nodes[3083] = Vector3.new(430, 88, -275)
+		nodes[3084] = Vector3.new(447, 88, -276)
+		nodes[3085] = Vector3.new(394, 88, -259)
+		nodes[3086] = Vector3.new(413, 88, -259)
+		nodes[3087] = Vector3.new(436, 88, -259)
+		nodes[3088] = Vector3.new(478, 88, -253)
+		nodes[3089] = Vector3.new(487, 88, -240)
+		nodes[3090] = Vector3.new(443, 101, -288)
+		nodes[3091] = Vector3.new(421, 101, -286)
+		nodes[3092] = Vector3.new(400, 101, -284)
+		nodes[3093] = Vector3.new(387, 101, -283)
+		nodes[3094] = Vector3.new(402, 101, -302)
+		nodes[3095] = Vector3.new(384, 101, -323)
+		nodes[3096] = Vector3.new(404, 117, -316)
+		nodes[3097] = Vector3.new(389, 116, -331)
+		nodes[3098] = Vector3.new(384, 115, -340)
+		nodes[3099] = Vector3.new(401, 116, -358)
+		nodes[3100] = Vector3.new(417, 117, -374)
+		nodes[3101] = Vector3.new(432, 117, -389)
+		nodes[3102] = Vector3.new(448, 117, -405)
+		nodes[3103] = Vector3.new(455, 123, -413)
+		nodes[3104] = Vector3.new(461, 130, -408)
+		nodes[3105] = Vector3.new(462, 130, -381)
+		nodes[3106] = Vector3.new(402, 130, -334)
+		nodes[3107] = Vector3.new(417, 130, -353)
+		nodes[3108] = Vector3.new(432, 130, -372)
+		nodes[3109] = Vector3.new(447, 130, -391)
+		nodes[3110] = Vector3.new(417, 130, -323)
+		nodes[3111] = Vector3.new(423, 131, -333)
+		nodes[3112] = Vector3.new(431, 130, -314)
+		nodes[3113] = Vector3.new(485, 130, -406)
+		nodes[3114] = Vector3.new(457, 130, -356)
+		nodes[3115] = Vector3.new(445, 133, -303)
+		nodes[3116] = Vector3.new(444, 130, -338)
+		nodes[3117] = Vector3.new(447, 130, -332)
+		nodes[3118] = Vector3.new(460, 137, -320)
+		nodes[3119] = Vector3.new(461, 137, -313)
+		nodes[3120] = Vector3.new(494, 138, -345)
+		nodes[3121] = Vector3.new(504, 138, -324)
+		nodes[3122] = Vector3.new(496, 138, -365)
+		nodes[3123] = Vector3.new(523, 138, -316)
+		nodes[3124] = Vector3.new(554, 142, -363)
+		nodes[3125] = Vector3.new(535, 138, -384)
+		nodes[3126] = Vector3.new(464, 130, -295)
+		nodes[3127] = Vector3.new(475, 130, -289)
+		nodes[3128] = Vector3.new(514, 130, -276)
+		nodes[3129] = Vector3.new(562, 130, -300)
+		nodes[3130] = Vector3.new(609, 130, -324)
+		nodes[3131] = Vector3.new(613, 123, -332)
+		nodes[3132] = Vector3.new(609, 112, -340)
+		nodes[3133] = Vector3.new(600, 104, -352)
+		nodes[3134] = Vector3.new(599, 104, -362)
+		nodes[3135] = Vector3.new(617, 104, -372)
+		nodes[3136] = Vector3.new(603, 104, -382)
+		nodes[3137] = Vector3.new(-304, 66, -65)
+		nodes[3138] = Vector3.new(-396, 66, -107)
+		nodes[3139] = Vector3.new(-402, 66, -96)
+		nodes[3140] = Vector3.new(-447, 68, -103)
+		nodes[3141] = Vector3.new(-422, 68, -91)
+		nodes[3142] = Vector3.new(-405, 79, -110)
+		nodes[3143] = Vector3.new(-411, 79, -110)
+		nodes[3144] = Vector3.new(-424, 79, -110)
+		nodes[3145] = Vector3.new(-437, 79, -110)
+		nodes[3146] = Vector3.new(-416, 79, -102)
+		nodes[3147] = Vector3.new(-407, 88, -206)
+		nodes[3148] = Vector3.new(-418, 88, -206)
+		nodes[3149] = Vector3.new(-407, 88, -219)
+		nodes[3150] = Vector3.new(-418, 88, -219)
+		nodes[3151] = Vector3.new(-428, 89, -225)
+		nodes[3152] = Vector3.new(-417, 89, -233)
+		nodes[3153] = Vector3.new(-415, 89, -246)
+		nodes[3154] = Vector3.new(-423, 96, -247)
+		nodes[3155] = Vector3.new(-424, 96, -235)
+		nodes[3156] = Vector3.new(-431, 96, -236)
+		nodes[3157] = Vector3.new(-433, 96, -245)
+		nodes[3158] = Vector3.new(-441, 103, -233)
+		nodes[3159] = Vector3.new(-436, 103, -206)
+		nodes[3160] = Vector3.new(-432, 110, -196)
+		nodes[3161] = Vector3.new(-406, 110, -196)
+		nodes[3162] = Vector3.new(-194, 87, -224)
+		nodes[3163] = Vector3.new(-141, 110, -224)
+		nodes[3164] = Vector3.new(-116, 118, -224)
+		nodes[3165] = Vector3.new(-117, 118, -186)
+		nodes[3166] = Vector3.new(-117, 118, -169)
+		nodes[3167] = Vector3.new(-95, 118, -166)
+		nodes[3168] = Vector3.new(-87, 118, -147)
+		nodes[3169] = Vector3.new(-87, 118, -95)
+		nodes[3170] = Vector3.new(-79, 118, -86)
+		nodes[3171] = Vector3.new(-103, 119, -81)
+		nodes[3172] = Vector3.new(17, 148, -83)
+		nodes[3173] = Vector3.new(84, 176, -81)
+		nodes[3174] = Vector3.new(99, 177, -71)
+		nodes[3175] = Vector3.new(45, 161, -71)
+		nodes[3176] = Vector3.new(17, 148, -71)
+		nodes[3177] = Vector3.new(-34, 125, -71)
+		nodes[3178] = Vector3.new(17, 148, -60)
+		nodes[3179] = Vector3.new(17, 88, -60)
+		nodes[3180] = Vector3.new(-88, 118, -125)
+		nodes[3181] = Vector3.new(-97, 127, -103)
+		nodes[3182] = Vector3.new(-97, 127, -122)
+		nodes[3183] = Vector3.new(-105, 128, -114)
+		nodes[3184] = Vector3.new(-118, 127, -114)
+		nodes[3185] = Vector3.new(-113, 119, -81)
+		nodes[3186] = Vector3.new(-113, 119, -71)
+		nodes[3187] = Vector3.new(-103, 119, -71)
+		nodes[3188] = Vector3.new(-454, 66, -8)
+		nodes[3189] = Vector3.new(-454, 66, 6)
+		nodes[3190] = Vector3.new(-365, 68, -66)
+		nodes[3191] = Vector3.new(-360, 68, -55)
+		nodes[3192] = Vector3.new(-358, 68, 55)
+		nodes[3193] = Vector3.new(-358, 68, 73)
+		nodes[3194] = Vector3.new(-378, 68, 70)
+		nodes[3195] = Vector3.new(-414, 63, 81)
+		nodes[3196] = Vector3.new(-327, 68, -70)
+		nodes[3197] = Vector3.new(-351, 68, -69)
+		nodes[3198] = Vector3.new(-317, 68, -65)
+		nodes[3199] = Vector3.new(-328, 54, -26)
+		nodes[3200] = Vector3.new(-328, 36, 21)
+		nodes[3201] = Vector3.new(-328, 20, 77)
+		nodes[3202] = Vector3.new(-350, 54, -26)
+		nodes[3203] = Vector3.new(-350, 36, 21)
+		nodes[3204] = Vector3.new(-350, 20, 77)
+		nodes[3205] = Vector3.new(-445, 42, 111)
+		nodes[3206] = Vector3.new(-392, 20, 111)
+		nodes[3207] = Vector3.new(-392, 20, 97)
+		nodes[3208] = Vector3.new(-419, 25, 103)
+		nodes[3209] = Vector3.new(-420, 23, 154)
+		nodes[3210] = Vector3.new(-420, 25, 140)
+		nodes[3211] = Vector3.new(-435, 41, 131)
+		nodes[3212] = Vector3.new(-436, 37, 157)
+		nodes[3213] = Vector3.new(-460, 41, 132)
+		nodes[3214] = Vector3.new(-472, 47, 130)
+		nodes[3215] = Vector3.new(-474, 60, 112)
+		nodes[3216] = Vector3.new(-449, 41, 143)
+		nodes[3217] = Vector3.new(-477, 48, 143)
+		nodes[3218] = Vector3.new(-446, 37, 160)
+		nodes[3219] = Vector3.new(-462, 37, 158)
+		nodes[3220] = Vector3.new(-483, 37, 162)
+		nodes[3221] = Vector3.new(-446, 30, 172)
+		nodes[3222] = Vector3.new(-464, 30, 168)
+		nodes[3223] = Vector3.new(-491, 30, 172)
+		nodes[3224] = Vector3.new(-456, 30, 165)
+		nodes[3225] = Vector3.new(-429, 30, 95)
+		nodes[3226] = Vector3.new(-439, 37, 91)
+		nodes[3227] = Vector3.new(-450, 37, 86)
+		nodes[3228] = Vector3.new(-464, 37, 86)
+		nodes[3229] = Vector3.new(-483, 37, 83)
+		nodes[3230] = Vector3.new(-426, 30, 85)
+		nodes[3231] = Vector3.new(-414, 26, 90)
+		nodes[3232] = Vector3.new(-407, 26, 126)
+		nodes[3233] = Vector3.new(-438, 30, 79)
+		nodes[3234] = Vector3.new(-458, 30, 81)
+		nodes[3235] = Vector3.new(-468, 30, 81)
+		nodes[3236] = Vector3.new(-263, 18, 159)
+		nodes[3237] = Vector3.new(-263, 18, 174)
+		nodes[3238] = Vector3.new(-278, 18, 174)
+		nodes[3239] = Vector3.new(-263, 18, 189)
+		nodes[3240] = Vector3.new(-278, 18, 189)
+		nodes[3241] = Vector3.new(-263, 18, 204)
+		nodes[3242] = Vector3.new(-278, 18, 204)
+		nodes[3243] = Vector3.new(-263, 18, 219)
+		nodes[3244] = Vector3.new(-278, 18, 219)
+		nodes[3245] = Vector3.new(-263, 18, 234)
+		nodes[3246] = Vector3.new(-278, 18, 234)
+		nodes[3247] = Vector3.new(-285, 18, 189.5)
+		nodes[3248] = Vector3.new(-285, 18, 204)
+		nodes[3249] = Vector3.new(-285, 18, 221)
+		nodes[3250] = Vector3.new(-268, 18, 247)
+		nodes[3251] = Vector3.new(-262, 18, 245)
+		nodes[3252] = Vector3.new(-268, 27, 262)
+		nodes[3253] = Vector3.new(-249, 27, 270)
+		nodes[3254] = Vector3.new(-251, 27, 253)
+		nodes[3255] = Vector3.new(-282, 20, 245)
+		nodes[3256] = Vector3.new(-263, 30, 134)
+		nodes[3257] = Vector3.new(-263, 50, 88)
+		nodes[3258] = Vector3.new(-238, 34, 77)
+		nodes[3259] = Vector3.new(-206, 34, 77)
+		nodes[3260] = Vector3.new(-194, 29, 63)
+		nodes[3261] = Vector3.new(-269, 51, 70)
+		nodes[3262] = Vector3.new(-275, 51, 58)
+		nodes[3263] = Vector3.new(-293, 51, 52)
+		nodes[3264] = Vector3.new(-312, 51, 52)
+		nodes[3265] = Vector3.new(-312, 69, 36)
+		nodes[3266] = Vector3.new(-315, 68, 5)
+		nodes[3267] = Vector3.new(-308, 68, 5)
+		nodes[3268] = Vector3.new(-280, 74, 0)
+		nodes[3269] = Vector3.new(-268, 74, 0)
+		nodes[3270] = Vector3.new(-251, 55, -1)
+		nodes[3271] = Vector3.new(-228, 55, -1)
+		nodes[3272] = Vector3.new(-260, 45, -52)
+		nodes[3273] = Vector3.new(-260, 45, -23)
+		nodes[3274] = Vector3.new(-260, 45, 3)
+		nodes[3275] = Vector3.new(-259, 45, 23)
+		nodes[3276] = Vector3.new(-267, 51, 81)
+		nodes[3277] = Vector3.new(-276, 51, 74)
+		nodes[3278] = Vector3.new(-287, 51, 73)
+		nodes[3279] = Vector3.new(-298, 51, 80)
+		nodes[3280] = Vector3.new(-311, 51, 80)
+		nodes[3281] = Vector3.new(-306, 68, -13)
+		nodes[3282] = Vector3.new(-298, 74, 4)
+		nodes[3283] = Vector3.new(-285, 74, 22)
+		nodes[3284] = Vector3.new(-317, 68, -26)
+		nodes[3285] = Vector3.new(-339, 44, 271)
+		nodes[3286] = Vector3.new(-321, 44, 271)
+		nodes[3287] = Vector3.new(-339, 66, 253)
+		nodes[3288] = Vector3.new(-397, 28, 128)
+		nodes[3289] = Vector3.new(-353, 73, 222)
+		nodes[3290] = Vector3.new(-353, 73, 213)
+		nodes[3291] = Vector3.new(-353, 73, 204)
+		nodes[3292] = Vector3.new(-184, 28, 53)
+		nodes[3293] = Vector3.new(-229, 35, 50)
+		nodes[3294] = Vector3.new(-227, 68, -54)
+		nodes[3295] = Vector3.new(-318, 51, 45)
+		nodes[3296] = Vector3.new(-307, 51, 44)
+		nodes[3297] = Vector3.new(-304, 52, 52)
+		nodes[3298] = Vector3.new(-340, 46, 256)
+		nodes[3299] = Vector3.new(-331, 46, 259)
+		nodes[3300] = Vector3.new(-350, 46, 259)
+		nodes[3301] = Vector3.new(-467, 47, 125)
+		nodes[3302] = Vector3.new(-471, 47, 125)
+		nodes[3303] = Vector3.new(-483, 47, 125)
+		nodes[3304] = Vector3.new(-483, 47, 130)
+		nodes[3305] = Vector3.new(-477, 47, 133)
+		nodes[3306] = Vector3.new(-468, 47, 134)
+		nodes[3307] = Vector3.new(-471, 116, -71)
+		nodes[3308] = Vector3.new(-456, 116, -71)
+		nodes[3309] = Vector3.new(-441, 116, -71)
+		nodes[3310] = Vector3.new(-426, 116, -71)
+		nodes[3311] = Vector3.new(-411, 116, -71)
+		nodes[3312] = Vector3.new(-396, 116, -71)
+		nodes[3315] = Vector3.new(-471, 116, -56)
+		nodes[3316] = Vector3.new(-456, 116, -56)
+		nodes[3317] = Vector3.new(-441, 116, -56)
+		nodes[3318] = Vector3.new(-426, 116, -56)
+		nodes[3319] = Vector3.new(-411, 116, -56)
+		nodes[3320] = Vector3.new(-396, 116, -56)
+		nodes[3321] = Vector3.new(-381, 116, -56)
+		nodes[3323] = Vector3.new(-471, 116, -41)
+		nodes[3324] = Vector3.new(-456, 116, -41)
+		nodes[3325] = Vector3.new(-441, 116, -41)
+		nodes[3326] = Vector3.new(-426, 116, -41)
+		nodes[3327] = Vector3.new(-411, 116, -41)
+		nodes[3328] = Vector3.new(-396, 116, -41)
+		nodes[3329] = Vector3.new(-381, 116, -41)
+		nodes[3330] = Vector3.new(-366, 116, -41)
+		nodes[3331] = Vector3.new(-471, 116, -26)
+		nodes[3332] = Vector3.new(-456, 116, -26)
+		nodes[3333] = Vector3.new(-441, 116, -26)
+		nodes[3334] = Vector3.new(-426, 116, -26)
+		nodes[3335] = Vector3.new(-411, 116, -26)
+		nodes[3336] = Vector3.new(-396, 116, -26)
+		nodes[3337] = Vector3.new(-381, 116, -26)
+		nodes[3338] = Vector3.new(-366, 116, -26)
+		nodes[3339] = Vector3.new(-471, 116, -11)
+		nodes[3340] = Vector3.new(-456, 116, -11)
+		nodes[3341] = Vector3.new(-441, 116, -11)
+		nodes[3342] = Vector3.new(-426, 116, -11)
+		nodes[3343] = Vector3.new(-411, 116, -11)
+		nodes[3344] = Vector3.new(-396, 116, -11)
+		nodes[3345] = Vector3.new(-381, 116, -11)
+		nodes[3346] = Vector3.new(-366, 116, -11)
+		nodes[3347] = Vector3.new(-471, 116, 4)
+		nodes[3348] = Vector3.new(-456, 116, 4)
+		nodes[3349] = Vector3.new(-441, 116, 4)
+		nodes[3350] = Vector3.new(-426, 116, 4)
+		nodes[3351] = Vector3.new(-411, 116, 4)
+		nodes[3352] = Vector3.new(-396, 116, 4)
+		nodes[3353] = Vector3.new(-381, 116, 4)
+		nodes[3354] = Vector3.new(-366, 116, 4)
+		nodes[3355] = Vector3.new(-471, 116, 19)
+		nodes[3356] = Vector3.new(-456, 116, 19)
+		nodes[3357] = Vector3.new(-441, 116, 19)
+		nodes[3358] = Vector3.new(-426, 116, 19)
+		nodes[3359] = Vector3.new(-411, 116, 19)
+		nodes[3360] = Vector3.new(-396, 116, 19)
+		nodes[3361] = Vector3.new(-381, 116, 19)
+		nodes[3362] = Vector3.new(-366, 116, 19)
+		nodes[3363] = Vector3.new(-471, 116, 34)
+		nodes[3365] = Vector3.new(-441, 116, 34)
+		nodes[3366] = Vector3.new(-426, 116, 34)
+		nodes[3367] = Vector3.new(-411, 116, 34)
+		nodes[3368] = Vector3.new(-396, 116, 34)
+		nodes[3369] = Vector3.new(-381, 116, 34)
+		nodes[3370] = Vector3.new(-366, 116, 34)
+		nodes[3371] = Vector3.new(-471, 116, 49)
+		nodes[3372] = Vector3.new(-456, 116, 49)
+		nodes[3373] = Vector3.new(-441, 116, 49)
+		nodes[3374] = Vector3.new(-426, 116, 49)
+		nodes[3375] = Vector3.new(-411, 116, 49)
+		nodes[3376] = Vector3.new(-396, 116, 49)
+		nodes[3377] = Vector3.new(-381, 116, 49)
+		nodes[3378] = Vector3.new(-366, 116, 49)
+		nodes[3379] = Vector3.new(-471, 116, 64)
+		nodes[3380] = Vector3.new(-456, 116, 64)
+		nodes[3381] = Vector3.new(-441, 116, 64)
+		nodes[3382] = Vector3.new(-426, 116, 64)
+		nodes[3383] = Vector3.new(-411, 116, 64)
+		nodes[3384] = Vector3.new(-396, 116, 64)
+		nodes[3385] = Vector3.new(-381, 116, 64)
+		nodes[3387] = Vector3.new(-463, 116, 40)
+		nodes[3388] = Vector3.new(-451, 116, 28)
+		nodes[3389] = Vector3.new(-457, 116, 33)
+		nodes[3390] = Vector3.new(16, 176, -88)
+		nodes[3391] = Vector3.new(-17, 176, -179)
+		nodes[3392] = Vector3.new(-39, 177, -189)
+		nodes[3393] = Vector3.new(-4, 176, -189)
+		nodes[3394] = Vector3.new(-51, 184, -210)
+		nodes[3395] = Vector3.new(-29, 184, -210)
+		nodes[3396] = Vector3.new(-2, 184, -210)
+		nodes[3397] = Vector3.new(-2, 184, -224)
+		nodes[3398] = Vector3.new(-34, 184, -227)
+		nodes[3399] = Vector3.new(-11, 184, -238)
+		nodes[3400] = Vector3.new(-39, 194, -241)
+		nodes[3401] = Vector3.new(-38, 206, -250)
+		nodes[3402] = Vector3.new(-130, 232, -250)
+		nodes[3403] = Vector3.new(-340, 134, -250)
+		nodes[3404] = Vector3.new(-340, 132, -265)
+		nodes[3405] = Vector3.new(-340, 132, -292)
+		nodes[3406] = Vector3.new(-340, 132, -301)
+		nodes[3407] = Vector3.new(-340, 132, -338)
+		nodes[3408] = Vector3.new(-340, 132, -349)
+		nodes[3409] = Vector3.new(-340, 132, -380)
+		nodes[3410] = Vector3.new(-20, 176, -188)
+		nodes[3411] = Vector3.new(-25, 176, -198)
+		nodes[3412] = Vector3.new(10, 179, -232)
+		nodes[3413] = Vector3.new(10, 179, -208)
+		nodes[3414] = Vector3.new(142, 182, -219)
+		nodes[3415] = Vector3.new(125, 182, -232)
+		nodes[3416] = Vector3.new(201.83999633789062, 162.27906799316406, -198.20808410644531)
+		nodes[3417] = Vector3.new(132, 170, -178.5)
+		nodes[3418] = Vector3.new(132, 170, -187)
+		nodes[3419] = Vector3.new(144, 169, -182)
+		nodes[3420] = Vector3.new(153, 160, -185)
+		nodes[3421] = Vector3.new(163, 160, -154)
+		nodes[3422] = Vector3.new(200, 160, -162)
+		nodes[3423] = Vector3.new(225, 160, -196)
+		nodes[3424] = Vector3.new(147, 160, -162)
+		nodes[3425] = Vector3.new(49, 229, -408)
+		nodes[3426] = Vector3.new(44, 232, -418)
+		nodes[3427] = Vector3.new(23, 229, -409)
+		nodes[3428] = Vector3.new(21, 232, -418)
+		nodes[3429] = Vector3.new(94, 229, -424)
+		nodes[3430] = Vector3.new(140, 229, -455)
+		nodes[3431] = Vector3.new(152, 231, -450)
+		nodes[3432] = Vector3.new(163, 231, -444)
+		nodes[3433] = Vector3.new(173, 241, -429)
+		nodes[3434] = Vector3.new(182, 241, -422)
+		nodes[3435] = Vector3.new(187, 248, -398)
+		nodes[3436] = Vector3.new(187, 248, -387)
+		nodes[3437] = Vector3.new(186, 256, -368)
+		nodes[3438] = Vector3.new(185, 256, -354)
+		nodes[3439] = Vector3.new(184, 263, -340)
+		nodes[3440] = Vector3.new(179, 263, -329)
+		nodes[3441] = Vector3.new(172, 273, -318)
+		nodes[3442] = Vector3.new(163, 273, -309)
+		nodes[3443] = Vector3.new(154, 279, -295)
+		nodes[3444] = Vector3.new(144, 279, -289)
+		nodes[3445] = Vector3.new(131, 285, -277)
+		nodes[3446] = Vector3.new(119, 285, -278)
+		nodes[3447] = Vector3.new(90, 310, -284)
+		nodes[3448] = Vector3.new(34, 304, -298)
+		nodes[3449] = Vector3.new(-18, 310, -283)
+		nodes[3450] = Vector3.new(-17, 313, -270)
+		nodes[3451] = Vector3.new(34, 304, -325)
+		nodes[3452] = Vector3.new(35, 199, -330)
+		nodes[3453] = Vector3.new(21, 192, -300)
+		nodes[3454] = Vector3.new(11, 195, -301)
+		nodes[3455] = Vector3.new(-46, 195, -303)
+		nodes[3456] = Vector3.new(-86, 183, -323)
+		nodes[3457] = Vector3.new(-92, 183, -296)
+		nodes[3458] = Vector3.new(-60, 183, -305)
+		nodes[3459] = Vector3.new(33, 236, -512)
+		nodes[3460] = Vector3.new(-494, 52, 410)
+		nodes[3461] = Vector3.new(-300, 17, 343)
+		nodes[3462] = Vector3.new(-324, 33, 349)
+		nodes[3463] = Vector3.new(-413, 50, 412)
+		nodes[3464] = Vector3.new(-434, 50, 407)
+		nodes[3465] = Vector3.new(-380, 72, 458)
+		nodes[3466] = Vector3.new(-381, 72, 446)
+		nodes[3467] = Vector3.new(-406, 50, 387)
+		nodes[3468] = Vector3.new(-320, 95, 471)
+		nodes[3469] = Vector3.new(-320, 95, 481)
+		nodes[3470] = Vector3.new(-320, 95, 491)
+		nodes[3471] = Vector3.new(-320, 95, 501)
+		nodes[3472] = Vector3.new(-320, 95, 511)
+		nodes[3473] = Vector3.new(-328, 95, 471)
+		nodes[3474] = Vector3.new(-328, 95, 481)
+		nodes[3475] = Vector3.new(-328, 95, 491)
+		nodes[3476] = Vector3.new(-328, 95, 501)
+		nodes[3477] = Vector3.new(-328, 95, 511)
+		nodes[3478] = Vector3.new(-328, 95, 521)
+		nodes[3479] = Vector3.new(-336, 95, 471)
+		nodes[3480] = Vector3.new(-336, 95, 481)
+		nodes[3481] = Vector3.new(-336, 95, 491)
+		nodes[3482] = Vector3.new(-336, 95, 501)
+		nodes[3483] = Vector3.new(-336, 95, 511)
+		nodes[3484] = Vector3.new(-336, 95, 521)
+		nodes[3485] = Vector3.new(-344, 95, 471)
+		nodes[3486] = Vector3.new(-344, 95, 481)
+		nodes[3487] = Vector3.new(-344, 95, 491)
+		nodes[3488] = Vector3.new(-344, 95, 501)
+		nodes[3489] = Vector3.new(-344, 95, 511)
+		nodes[3490] = Vector3.new(-344, 95, 521)
+		nodes[3491] = Vector3.new(-352, 95, 471)
+		nodes[3492] = Vector3.new(-352, 95, 481)
+		nodes[3493] = Vector3.new(-352, 95, 491)
+		nodes[3494] = Vector3.new(-352, 95, 501)
+		nodes[3495] = Vector3.new(-352, 95, 511)
+		nodes[3496] = Vector3.new(-352, 95, 521)
+		nodes[3497] = Vector3.new(-360, 95, 471)
+		nodes[3498] = Vector3.new(-360, 95, 481)
+		nodes[3499] = Vector3.new(-360, 95, 491)
+		nodes[3500] = Vector3.new(-360, 95, 501)
+		nodes[3501] = Vector3.new(-360, 95, 511)
+		nodes[3502] = Vector3.new(-360, 95, 521)
+		nodes[3503] = Vector3.new(-368, 95, 471)
+		nodes[3504] = Vector3.new(-368, 95, 481)
+		nodes[3505] = Vector3.new(-368, 95, 491)
+		nodes[3506] = Vector3.new(-368, 95, 501)
+		nodes[3507] = Vector3.new(-368, 95, 511)
+		nodes[3508] = Vector3.new(-376, 95, 471)
+		nodes[3509] = Vector3.new(-376, 95, 481)
+		nodes[3510] = Vector3.new(-376, 95, 491)
+		nodes[3511] = Vector3.new(-376, 95, 501)
+		nodes[3512] = Vector3.new(-376, 95, 511)
+		nodes[3513] = Vector3.new(-384, 95, 471)
+		nodes[3514] = Vector3.new(-384, 95, 481)
+		nodes[3515] = Vector3.new(-384, 95, 491)
+		nodes[3516] = Vector3.new(-384, 95, 501)
+		nodes[3517] = Vector3.new(-392, 95, 471)
+		nodes[3518] = Vector3.new(-392, 95, 481)
+		nodes[3519] = Vector3.new(-392, 95, 491)
+		nodes[3520] = Vector3.new(-392, 95, 501)
+		nodes[3521] = Vector3.new(-400, 95, 471)
+		nodes[3522] = Vector3.new(-400, 95, 481)
+		nodes[3523] = Vector3.new(-400, 95, 491)
+		nodes[3524] = Vector3.new(-400, 95, 501)
+		nodes[3525] = Vector3.new(-408, 95, 471)
+		nodes[3526] = Vector3.new(-408, 95, 481)
+		nodes[3527] = Vector3.new(-408, 95, 491)
+		nodes[3528] = Vector3.new(-416, 95, 471)
+		nodes[3529] = Vector3.new(-416, 95, 481)
+		nodes[3530] = Vector3.new(-416, 95, 491)
+		nodes[3531] = Vector3.new(-424, 95, 471)
+		nodes[3532] = Vector3.new(-424, 95, 481)
+		nodes[3533] = Vector3.new(-432, 95, 471)
+		nodes[3534] = Vector3.new(-432, 95, 481)
+		nodes[3535] = Vector3.new(-344, 95, 528)
+		nodes[3536] = Vector3.new(-433, 109, 604)
+		nodes[3537] = Vector3.new(-433, 109, 594)
+		nodes[3538] = Vector3.new(-433, 109, 584)
+		nodes[3539] = Vector3.new(-433, 109, 574)
+		nodes[3540] = Vector3.new(-433, 109, 564)
+		nodes[3541] = Vector3.new(-433, 109, 554)
+		nodes[3542] = Vector3.new(-433, 109, 544)
+		nodes[3543] = Vector3.new(-433, 109, 534)
+		nodes[3544] = Vector3.new(-433, 109, 524)
+		nodes[3545] = Vector3.new(-433, 109, 514)
+		nodes[3546] = Vector3.new(-433, 109, 504)
+		nodes[3547] = Vector3.new(-433, 109, 494)
+		nodes[3548] = Vector3.new(-423, 109, 604)
+		nodes[3549] = Vector3.new(-423, 109, 594)
+		nodes[3550] = Vector3.new(-423, 109, 584)
+		nodes[3551] = Vector3.new(-423, 109, 574)
+		nodes[3552] = Vector3.new(-423, 109, 564)
+		nodes[3553] = Vector3.new(-423, 109, 554)
+		nodes[3554] = Vector3.new(-423, 109, 544)
+		nodes[3555] = Vector3.new(-423, 109, 534)
+		nodes[3556] = Vector3.new(-423, 109, 524)
+		nodes[3557] = Vector3.new(-423, 109, 514)
+		nodes[3558] = Vector3.new(-423, 109, 504)
+		nodes[3559] = Vector3.new(-413, 109, 594)
+		nodes[3560] = Vector3.new(-413, 109, 584)
+		nodes[3561] = Vector3.new(-413, 109, 574)
+		nodes[3563] = Vector3.new(-413, 109, 554)
+		nodes[3564] = Vector3.new(-413, 109, 544)
+		nodes[3565] = Vector3.new(-413, 109, 534)
+		nodes[3566] = Vector3.new(-413, 109, 524)
+		nodes[3567] = Vector3.new(-413, 109, 514)
+		nodes[3568] = Vector3.new(-403, 109, 584)
+		nodes[3569] = Vector3.new(-403, 109, 574)
+		nodes[3571] = Vector3.new(-403, 109, 554)
+		nodes[3572] = Vector3.new(-403, 109, 544)
+		nodes[3573] = Vector3.new(-403, 109, 534)
+		nodes[3574] = Vector3.new(-403, 109, 524)
+		nodes[3575] = Vector3.new(-403, 109, 514)
+		nodes[3576] = Vector3.new(-393, 109, 574)
+		nodes[3578] = Vector3.new(-393, 109, 554)
+		nodes[3579] = Vector3.new(-393, 109, 544)
+		nodes[3580] = Vector3.new(-393, 109, 534)
+		nodes[3581] = Vector3.new(-393, 109, 524)
+		nodes[3582] = Vector3.new(-393, 109, 514)
+		nodes[3583] = Vector3.new(-383, 109, 564)
+		nodes[3584] = Vector3.new(-383, 109, 554)
+		nodes[3585] = Vector3.new(-383, 109, 544)
+		nodes[3586] = Vector3.new(-383, 109, 534)
+		nodes[3587] = Vector3.new(-383, 109, 524)
+		nodes[3588] = Vector3.new(-373, 109, 554)
+		nodes[3589] = Vector3.new(-373, 109, 544)
+		nodes[3590] = Vector3.new(-373, 109, 534)
+		nodes[3591] = Vector3.new(-373, 109, 524)
+		nodes[3592] = Vector3.new(-363, 109, 544)
+		nodes[3593] = Vector3.new(-363, 109, 534)
+		nodes[3594] = Vector3.new(-353, 109, 534)
+		nodes[3595] = Vector3.new(-413, 109, 504)
+		nodes[3596] = Vector3.new(-184, 72, 509)
+		nodes[3597] = Vector3.new(-137.07096862792969, 72.88616943359375, 499.71441650390625)
+		nodes[3598] = Vector3.new(-177.37657165527344, 73.637771606445312, 533.572509765625)
+		nodes[3599] = Vector3.new(-368, 81, 459)
+		nodes[3600] = Vector3.new(-368, 81, 449)
+		nodes[3601] = Vector3.new(-483, 142, 411)
+		nodes[3602] = Vector3.new(-543, 123, 462)
+		nodes[3603] = Vector3.new(-534, 123, 462)
+		nodes[3604] = Vector3.new(-525, 123, 462)
+		nodes[3605] = Vector3.new(-516, 123, 462)
+		nodes[3606] = Vector3.new(-507, 123, 462)
+		nodes[3607] = Vector3.new(-498, 123, 462)
+		nodes[3608] = Vector3.new(-489, 123, 462)
+		nodes[3609] = Vector3.new(-480, 123, 462)
+		nodes[3610] = Vector3.new(-471, 123, 462)
+		nodes[3611] = Vector3.new(-462, 123, 462)
+		nodes[3612] = Vector3.new(-453, 123, 462)
+		nodes[3613] = Vector3.new(-444, 123, 462)
+		nodes[3614] = Vector3.new(-204, 17, 370)
+		nodes[3615] = Vector3.new(-315, 82, 415)
+		nodes[3616] = Vector3.new(-285, 79, 416)
+		nodes[3617] = Vector3.new(-370, 88, 436)
+		nodes[3618] = Vector3.new(-352, 89, 431)
+		nodes[3619] = Vector3.new(-334, 89, 423)
+		nodes[3620] = Vector3.new(-335, 88, 406)
+		nodes[3621] = Vector3.new(-350, 88, 411)
+		nodes[3622] = Vector3.new(-371, 87, 420)
+		nodes[3623] = Vector3.new(-378, 81, 410)
+		nodes[3624] = Vector3.new(-387, 81, 395)
+		nodes[3625] = Vector3.new(-393, 81, 374)
+		nodes[3626] = Vector3.new(-398, 92, 361)
+		nodes[3627] = Vector3.new(-410, 101, 349)
+		nodes[3628] = Vector3.new(-394, 91, 348)
+		nodes[3629] = Vector3.new(-394, 90, 308)
+		nodes[3630] = Vector3.new(-353, 46, 350)
+		nodes[3631] = Vector3.new(-458, 122, 347)
+		nodes[3632] = Vector3.new(131, 65, 281)
+		nodes[3633] = Vector3.new(142, 65, 270)
+		nodes[3634] = Vector3.new(114, 65, 296)
+		nodes[3635] = Vector3.new(152, 65, 259)
+		nodes[3636] = Vector3.new(121, 65, 259)
+		nodes[3637] = Vector3.new(127, 65, 311)
+		nodes[3638] = Vector3.new(146, 65, 297)
+		nodes[3639] = Vector3.new(129, 65, 335)
+		nodes[3640] = Vector3.new(173, 66, 309)
+		nodes[3641] = Vector3.new(175, 65, 329)
+		nodes[3642] = Vector3.new(157, 65, 345)
+		nodes[3643] = Vector3.new(165, 71, 353)
+		nodes[3644] = Vector3.new(182, 71, 338)
+		nodes[3645] = Vector3.new(192, 71, 351)
+		nodes[3646] = Vector3.new(177, 71, 364)
+		nodes[3647] = Vector3.new(197, 77, 357)
+		nodes[3648] = Vector3.new(183, 77, 370)
+		nodes[3649] = Vector3.new(204, 77, 391)
+		nodes[3650] = Vector3.new(216, 77, 381)
+		nodes[3651] = Vector3.new(221, 84, 387)
+		nodes[3652] = Vector3.new(209, 84, 397)
+		nodes[3653] = Vector3.new(236, 84, 407)
+		nodes[3654] = Vector3.new(228, 84, 414)
+		nodes[3655] = Vector3.new(242, 89, 414)
+		nodes[3656] = Vector3.new(234, 89, 420)
+		nodes[3657] = Vector3.new(252, 91, 435)
+		nodes[3658] = Vector3.new(158, 65, 327)
 		return nodes
 	end)()
 
@@ -55084,78 +62982,6 @@ do
 			end
 		end
 
-		local function demonMaskEquipped(refreshCache)
-			if refreshCache then
-				pcall(function()
-					gameApi:CacheUpdate({ "EquippedAccessories", "Hat" })
-				end)
-			end
-
-			local equippedHat = nil
-			local cacheOk = pcall(function()
-				equippedHat = gameApi:Cache({ "EquippedAccessories", "Hat" })
-			end)
-			if cacheOk and equippedHat == "Demon Mask" then
-				return true
-			end
-
-			local character = localPlayer.Character
-			if character then
-				local found = character:FindFirstChild("Demon Mask", true)
-				if found then
-					return true
-				end
-			end
-			return false
-		end
-
-		local function playerOwnsDemonMask()
-			local playerData = gameApi:Cache()
-			local accessoryPackage = gameApi.AccessoryPackage
-			local playerHasFunction = accessoryPackage and accessoryPackage.PlayerHas
-			if type(playerHasFunction) == "function" then
-				local ownedCheckOk, ownedCheck = pcall(secureCall, playerHasFunction, { Type = "Demon Mask" }, playerData)
-				if ownedCheckOk and ownedCheck == true then
-					return true
-				end
-
-				-- Refresh stale client stats once before deciding that the mask is missing.
-				local refreshOk, refreshedData = pcall(function()
-					return gameApi:CacheUpdate()
-				end)
-				if refreshOk and type(refreshedData) == "table" then
-					playerData = refreshedData
-				else
-					playerData = gameApi:Cache()
-				end
-				local refreshedCheckOk, refreshedCheck = pcall(secureCall, playerHasFunction, { Type = "Demon Mask" }, playerData)
-				if refreshedCheckOk and refreshedCheck == true then
-					return true
-				end
-			end
-
-			local accessories = gameApi:Cache("Accessories")
-			if type(accessories) ~= "table" then
-				accessories = type(playerData) == "table" and playerData.Accessories or nil
-			end
-			if type(accessories) == "table" then
-				for key, value in pairs(accessories) do
-					if key == "Demon Mask" or value == "Demon Mask" then
-						return true
-					end
-					if key == "DemonMask" and value then
-						return true
-					end
-					if type(value) == "table" and (value.Type == "Demon Mask" or value.Name == "Demon Mask") then
-						return true
-					end
-				end
-			end
-			return false
-		end
-
-		runtimeFns.isDemonMaskEquipped = demonMaskEquipped
-
 		runtimeFns.equipAccessory = function(label, skipRespawn, skipTravel)
 			if label == "Demon Mask" and cfg.vars.movement ~= "Tween" then
 				return false
@@ -55168,9 +62994,15 @@ do
 			end
 			local isOwned = nil
 
-			if label == "Demon Mask" then
-				isOwned = playerOwnsDemonMask()
-			else
+			if label == "Demon Mask" and gameApi.ItemPackages and type(gameApi.ItemPackages.PlayerHas) == "function" then
+				local playerData = gameApi:Cache()
+				local ownedCheckOk, ownedCheck = pcall(secureCall, gameApi.ItemPackages.PlayerHas, { Type = label, Category = "Accessory" }, playerData)
+				if ownedCheckOk and ownedCheck == true then
+					isOwned = true
+				end
+			end
+
+			if isOwned == nil then
 				for _, ownedItem in ipairs(accessories) do
 					if ownedItem == label then
 						isOwned = true
@@ -55180,20 +63012,32 @@ do
 			end
 
 			if not isOwned then
+				controls["Auto Honey Mask"].Set(false)
+				controls["Auto RBC Mask"].Set(false)
+
 				if label == "Demon Mask" then
-					if controls["Auto Demon Mask"] then
-						controls["Auto Demon Mask"].Set(false)
-					end
-				else
-					controls["Auto Honey Mask"].Set(false)
-					controls["Auto RBC Mask"].Set(false)
+					controls["Auto Demon Mask"].Set(false)
+					logger.warn(label, "is not owned")
+					return false
 				end
+
 				logger.warn(label, "is not owned")
-				return false
+				return
 			end
 
 			if label == "Demon Mask" then
-				if demonMaskEquipped(false) then
+				local function demonMaskEquipped()
+					local ok, equippedHat = pcall(function()
+						return gameApi:Cache({ "EquippedAccessories", "Hat" })
+					end)
+					if ok and equippedHat == "Demon Mask" then
+						return true
+					end
+					local character = localPlayer.Character
+					return character ~= nil and character:FindFirstChild("Demon Mask") ~= nil
+				end
+
+				if demonMaskEquipped() then
 					return true
 				end
 
@@ -55211,33 +63055,29 @@ do
 						end
 						runtimeFns.goTo(locations.LavaShop, "Demon Mask Shop")
 					end)
+
 					if not moved then
 						logger.warn("Could not reach Demon Mask Shop:", tostring(moveError))
 						return false
 					end
-					task.wait(0.25)
 				end
 
 				local requestSent = false
 				for attempt = 1, 3 do
 					local requestOk, requestError = pcall(function()
-						local requestData = {
-							Mute = false,
-							Type = "Demon Mask",
-							Category = "Accessory"
-						}
-						local eventsModule = safeRequire(gameApi.Events)
-						local clientCallSent = false
+						local eventsModule = require(gameApi.Events)
 						if type(eventsModule) == "table" and type(eventsModule.ClientCall) == "function" then
-							clientCallSent = pcall(secureCall, eventsModule.ClientCall, "ItemPackageEvent", "Equip", requestData)
-						end
-						if not clientCallSent then
-							local eventsContainer = gameApi.Events
-							local itemPackageEvent = eventsContainer and eventsContainer:FindFirstChild("ItemPackageEvent", true)
-							if not itemPackageEvent or not (itemPackageEvent:IsA("RemoteEvent") or itemPackageEvent:IsA("RemoteFunction")) then
-								error("ItemPackageEvent is unavailable through Events.ClientCall and no compatible remote was found", 0)
-							end
-							gameApi:Event("ItemPackageEvent", "Equip", requestData)
+							eventsModule.ClientCall("ItemPackageEvent", "Equip", {
+								Mute = false,
+								Type = "Demon Mask",
+								Category = "Accessory"
+							})
+						else
+							gameApi:Event("ItemPackageEvent", "Equip", {
+								Mute = false,
+								Type = "Demon Mask",
+								Category = "Accessory"
+							})
 						end
 					end)
 
@@ -55247,29 +63087,23 @@ do
 						logger.warn("Demon Mask equip request failed:", tostring(requestError))
 					end
 
+					pcall(function()
+						gameApi:CacheUpdate()
+					end)
 					local verifyUntil = os.clock() + 1.5
-					local nextCacheRefresh = 0
 					repeat
-						local equippedNow = false
-						if os.clock() >= nextCacheRefresh then
-							nextCacheRefresh = os.clock() + 0.25
-							equippedNow = demonMaskEquipped(true)
-						else
-							equippedNow = demonMaskEquipped(false)
-						end
-						if equippedNow then
+						if demonMaskEquipped() then
 							logger.log("Equipped", label)
 							return true
 						end
 						RunService.Heartbeat:Wait()
 					until os.clock() >= verifyUntil
-					task.wait(0.15)
 				end
 
 				if not requestSent then
 					logger.warn("No Demon Mask equip request could be sent.")
 				else
-					logger.warn("Demon Mask equip was requested but not confirmed. Check shop access and the equipped Hat stat.")
+					logger.warn("Demon Mask was not confirmed in EquippedAccessories.Hat. Check ownership and shop access.")
 				end
 				return false
 			end
@@ -55311,30 +63145,24 @@ do
 			end
 		end
 
-		runtimeFns.ensureCombatDemonMask = function()
-			if demonMaskEquipped(false) then
-				return true
+		local combatDemonMaskRequestPending = false
+		runtimeFns.queueCombatDemonMask = function()
+			if combatDemonMaskRequestPending or cfg.vars.movement ~= "Tween" then
+				return
 			end
-			if cfg.vars.movement ~= "Tween" then
-				logger.warn("Auto Demon Mask requires Tween movement.")
-				return false
-			end
-			local equipOk, equipped = pcall(function()
-				return runtimeFns.equipAccessory("Demon Mask", true, false)
-			end)
-			if not equipOk then
-				logger.warn("Combat Demon Mask equip failed:", tostring(equipped))
-				return false
-			end
-			if equipped == true or demonMaskEquipped(true) then
-				return true
-			end
-			logger.warn("Demon Mask was not equipped; combat will continue with the current mask.")
-			return false
-		end
 
-		-- Keep the old internal entry point available for existing feature hooks.
-		runtimeFns.queueCombatDemonMask = runtimeFns.ensureCombatDemonMask
+			combatDemonMaskRequestPending = true
+			task.delay(0.1, function()
+				local requestOk, requestResult = pcall(function()
+					return runtimeFns.equipAccessory("Demon Mask", true, true)
+				end)
+				combatDemonMaskRequestPending = false
+
+				if not requestOk then
+					logger.warn("Combat Demon Mask request failed:", tostring(requestResult))
+				end
+			end)
+		end
 
 		runtimeFns.equipCollector = function(label, skipRespawn)
 			local isOwned = nil
@@ -55855,7 +63683,7 @@ do
 							end
 
 							planterInfo.timers[waxType][trackedPlanter.name] = os.time()
-							compat.writeFile("atlasplanters-" .. localPlayer.Name .. ".json", HttpService:JSONEncode(planterInfo.timers))
+							compat.writeFile("aeroplanters-" .. localPlayer.Name .. ".json", HttpService:JSONEncode(planterInfo.timers))
 							harvestPlanter(trackedPlanter)
 						end
 					end
@@ -56974,7 +64802,9 @@ do
 				logger.log("Doing Ant Challenge")
 
 				if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Ant Challenge"]) then
-					runtimeFns.ensureCombatDemonMask()
+					if not localPlayer.Character:FindFirstChild("Demon Mask") then
+						runtimeFns.queueCombatDemonMask()
+					end
 				end
 
 				runtimeFns.goTo(antChallenge.Platform.Position, "Ant Challenge")
@@ -59641,7 +67471,9 @@ do
 						end
 
 						if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Stick Bug"]) then
-							runtimeFns.ensureCombatDemonMask()
+							if not localPlayer.Character:FindFirstChild("Demon Mask") then
+								runtimeFns.queueCombatDemonMask()
+							end
 						end
 
 						runtimeFns.reportStatus(3)
@@ -59799,7 +67631,9 @@ do
 			end
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Stick Bug"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not localPlayer.Character:FindFirstChild("Demon Mask") then
+					runtimeFns.queueCombatDemonMask()
+				end
 			end
 
 			setField(label)
@@ -60420,7 +68254,9 @@ do
 		end
 
 		if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Commando Chick"]) then
-			runtimeFns.ensureCombatDemonMask()
+			if not localPlayer.Character:FindFirstChild("Demon Mask") then
+				runtimeFns.queueCombatDemonMask()
+			end
 		end
 
 		if helpingCommando then
@@ -60747,7 +68583,9 @@ do
 			logger.log("Preparing to kill Mondo Chick")
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Mondo Chick"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not localPlayer.Character:FindFirstChild("Demon Mask") then
+					runtimeFns.queueCombatDemonMask()
+				end
 			end
 
 			setField("Mountain Top Field")
@@ -60799,7 +68637,9 @@ do
 			end
 
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Mondo Chick"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not localPlayer.Character:FindFirstChild("Demon Mask") then
+					runtimeFns.queueCombatDemonMask()
+				end
 			end
 		end
 
@@ -60915,7 +68755,9 @@ do
 		local stumpSnail = not v127 and cfg.combat.demonmask and cfg.combat.dmwhitelist and cfg.combat.dmwhitelist["Stump Snail"]
 
 		if stumpSnail then
-			runtimeFns.ensureCombatDemonMask()
+			if not localPlayer.Character:FindFirstChild("Demon Mask") then
+				runtimeFns.queueCombatDemonMask()
+			end
 		end
 
 		if not stumpSnail and not (not cfg.convert.autoHoneyMask and not cfg.combat.demonmask or not (cfg.vars.movement == "Tween" or cfg.convert.defaultMask ~= "Demon Mask")) then
@@ -61002,7 +68844,9 @@ do
 
 				if not (not ok5 or mobCooldown(monsterSpawners["King Beetle Cave"])) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["King Beetle"]) then
-						runtimeFns.ensureCombatDemonMask()
+						if not localPlayer.Character:FindFirstChild("Demon Mask") then
+							runtimeFns.queueCombatDemonMask()
+						end
 					end
 
 					logger.log("Killing King Beetle")
@@ -61122,7 +68966,9 @@ do
 
 				if not (not ok3 or mobCooldown(monsterSpawners.TunnelBear)) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Tunnel Bear"]) then
-						runtimeFns.ensureCombatDemonMask()
+						if not localPlayer.Character:FindFirstChild("Demon Mask") then
+							runtimeFns.queueCombatDemonMask()
+						end
 					end
 
 					if cfg.vars.movement == "Walk" then
@@ -61287,7 +69133,9 @@ do
 
 				if not (not ok or mobCooldown(monsterSpawners.CoconutCrab)) then
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Coconut Crab"]) then
-						runtimeFns.ensureCombatDemonMask()
+						if not localPlayer.Character:FindFirstChild("Demon Mask") then
+							runtimeFns.queueCombatDemonMask()
+						end
 					end
 
 					logger.log("Killing Coconut Crab")
@@ -61541,7 +69389,9 @@ do
 				if not v131 then
 					if toyUse:Do("Snowbear", true) then
 						if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist.Snowbear) then
-							runtimeFns.ensureCombatDemonMask()
+							if not localPlayer.Character:FindFirstChild("Demon Mask") then
+								runtimeFns.queueCombatDemonMask()
+							end
 						end
 
 						if toyUse:Do("Snowbear") then
@@ -61584,7 +69434,9 @@ do
 					end
 				else
 					if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist.Snowbear) then
-						runtimeFns.ensureCombatDemonMask()
+						if not localPlayer.Character:FindFirstChild("Demon Mask") then
+							runtimeFns.queueCombatDemonMask()
+						end
 					end
 
 					runtimeFns.reportStatus(3)
@@ -65571,7 +73423,9 @@ do
 
 		if partyMob then
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Robo Party"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not localPlayer.Character:FindFirstChild("Demon Mask") then
+					runtimeFns.queueCombatDemonMask()
+				end
 			end
 
 			local now = os.clock()
@@ -65638,7 +73492,9 @@ do
 
 		if not (not cfg.beesmas.partyspawn or not toyUse:Do("Robo Party Cake", true)) then
 			if not (not cfg.combat.demonmask or not cfg.combat.dmwhitelist or not cfg.combat.dmwhitelist["Robo Party"]) then
-				runtimeFns.ensureCombatDemonMask()
+				if not localPlayer.Character:FindFirstChild("Demon Mask") then
+					runtimeFns.queueCombatDemonMask()
+				end
 			end
 
 			if toyUse:Do("Robo Party Cake") then
@@ -67181,17 +75037,11 @@ ScreenGui.Destroying:Connect(function()
 	end
 
 	for _, uiPart in pairs(uiParts) do
-		if typeof(uiPart) == "Instance" then
-			pcall(function()
-				uiPart:Destroy()
-			end)
-		end
+		uiPart:Destroy()
 	end
 
-	if state and typeof(state.platform) == "Instance" then
-		pcall(function()
-			state.platform:Destroy()
-		end)
+	if state.platform then
+		state.platform:Destroy()
 	end
 
 	monsterSpawners = nil
@@ -67375,8 +75225,8 @@ if compat.isFile("atlascache-" .. localPlayer.Name .. ".json") then
 	end
 end
 
-if compat.isFile("atlasplanters-" .. localPlayer.Name .. ".json") then
-	local ok, timers = pcall(HttpService.JSONDecode, HttpService, compat.readFile("atlasplanters-" .. localPlayer.Name .. ".json"))
+if compat.isFile("aeroplanters-" .. localPlayer.Name .. ".json") then
+	local ok, timers = pcall(HttpService.JSONDecode, HttpService, compat.readFile("aeroplanters-" .. localPlayer.Name .. ".json"))
 
 	if not ok then
 		warn(timers)
@@ -70162,70 +78012,6 @@ more accurate dodging]],
 			do
 				local debug_ = controls.debug
 				local Debug = debug_.AddFolder("Advanced")
-				do
-				Debug.AddLabel("Console Output")
-				local nativeConsoleFrame = Instance.new("ScrollingFrame")
-				nativeConsoleFrame.Name = "AeroNeverloseConsole"
-				nativeConsoleFrame.BackgroundColor3 = aeroNeverloseLibrary.Theme["Background 2"] or Color3.fromRGB(10, 10, 12)
-				nativeConsoleFrame.BackgroundTransparency = 0
-				nativeConsoleFrame.BorderSizePixel = 0
-				nativeConsoleFrame.Active = true
-				nativeConsoleFrame.Size = UDim2.new(1, 0, 0, 150)
-				nativeConsoleFrame.CanvasSize = UDim2.new()
-				nativeConsoleFrame.AutomaticCanvasSize = Enum.AutomaticSize.Y
-				nativeConsoleFrame.ScrollBarThickness = 2
-				nativeConsoleFrame.ScrollBarImageColor3 = aeroNeverloseLibrary.Theme.Accent
-				nativeConsoleFrame.Visible = cfg.misc.console == true
-				nativeConsoleFrame.Parent = Debug.NativeSection.Items["Content"].Instance
-				local nativeConsoleCorner = Instance.new("UICorner")
-				nativeConsoleCorner.CornerRadius = UDim.new(0, 5)
-				nativeConsoleCorner.Parent = nativeConsoleFrame
-				local nativeConsolePadding = Instance.new("UIPadding")
-				nativeConsolePadding.PaddingTop = UDim.new(0, 5)
-				nativeConsolePadding.PaddingBottom = UDim.new(0, 5)
-				nativeConsolePadding.PaddingLeft = UDim.new(0, 6)
-				nativeConsolePadding.PaddingRight = UDim.new(0, 6)
-				nativeConsolePadding.Parent = nativeConsoleFrame
-				local nativeConsoleLayout = Instance.new("UIListLayout")
-				nativeConsoleLayout.SortOrder = Enum.SortOrder.LayoutOrder
-				nativeConsoleLayout.Padding = UDim.new(0, 2)
-				nativeConsoleLayout.Parent = nativeConsoleFrame
-				local nativeConsoleLabels = {}
-				local function appendNativeConsoleLine(lineText, lineLevel, lineColor)
-					local line = Instance.new("TextLabel")
-					line.Name = "ConsoleLine"
-					line.BackgroundTransparency = 1
-					line.BorderSizePixel = 0
-					line.Size = UDim2.new(1, 0, 0, 15)
-					line.AutomaticSize = Enum.AutomaticSize.Y
-					line.Font = Enum.Font.Code
-					line.Text = tostring(lineText or "")
-					line.TextColor3 = lineColor or aeroNeverloseLibrary.Theme.Text
-					line.TextSize = 11
-					line.TextWrapped = true
-					line.TextXAlignment = Enum.TextXAlignment.Left
-					line.TextYAlignment = Enum.TextYAlignment.Top
-					line.Parent = nativeConsoleFrame
-					table.insert(nativeConsoleLabels, line)
-					while #nativeConsoleLabels > 100 do
-						local oldest = table.remove(nativeConsoleLabels, 1)
-						if oldest then oldest:Destroy() end
-					end
-					task.defer(function()
-						if nativeConsoleFrame.Parent then
-							nativeConsoleFrame.CanvasPosition = Vector2.new(0, math.max(0, nativeConsoleFrame.AbsoluteCanvasSize.Y))
-						end
-					end)
-				end
-				logger.nativeLogSink = appendNativeConsoleLine
-				for _, logEntry in ipairs(logger.nativeBuffer or {}) do
-					appendNativeConsoleLine(logEntry.Text, logEntry.Level, logEntry.Color)
-				end
-				logger.toggle = function(visible2)
-					logger.visible = visible2 == true
-					nativeConsoleFrame.Visible = logger.visible
-				end
-				end
 				local antiLagFolder = debug_.AddFolder("Anti Lag", true)
 				local performanceFolder = debug_.AddFolder("Performance", true)
 				local detectedFolder = debug_.AddFolder("Detected Features")
