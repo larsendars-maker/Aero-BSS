@@ -11504,7 +11504,7 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     BackgroundTransparency = 0.6499999761581421,
                     Position = UDim2New(0, 1, 0, 55),
-                    Size = UDim2New(1, -2, 1, -56),
+                    Size = UDim2New(1, -2, 0, 26),
                     ZIndex = 2,
                     BorderSizePixel = 0,
                     BackgroundColor3 = FromRGB(24, 22, 25)
@@ -11516,9 +11516,9 @@ local Library do
                     BorderColor3 = FromRGB(0, 0, 0),
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 12, 0, 15),
-                    Size = UDim2New(1, -24, 0, 0),
+                    Size = UDim2New(1, -24, 0, 10),
                     BorderSizePixel = 0,
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    AutomaticSize = Enum.AutomaticSize.None,
                     BackgroundColor3 = FromRGB(255, 255, 255)
                 })
                 
@@ -11555,15 +11555,21 @@ local Library do
                     PaddingBottom = UDimNew(0, 10)
                 })
 
-                -- Keep the section container tall enough for every native control.
-                -- AutomaticSize on the outer frame cannot reliably measure a child
-                -- whose background height is scale-based, so controls were clipped.
+                -- Size sections from measured layout content, not their own scale-based height.
+                local contentInstance = Items["Content"].Instance
+                local contentLayout = contentInstance:FindFirstChildOfClass("UIListLayout")
                 local function updateSectionHeight()
                     if not Items["Section"].Instance.Parent then return end
-                    local contentHeight = Items["Content"].Instance.AbsoluteSize.Y
-                    Items["Section"].Instance.Size = UDim2New(1, 0, 0, 70 + contentHeight)
+                    local contentHeight = contentLayout and contentLayout.AbsoluteContentSize.Y or 0
+                    contentHeight = math.max(0, math.ceil(contentHeight))
+                    contentInstance.Size = UDim2New(1, -24, 0, contentHeight + 10)
+                    Items["Background"].Instance.Size = UDim2New(1, -2, 0, contentHeight + 26)
+                    Items["Section"].Instance.Size = UDim2New(1, 0, 0, contentHeight + 82)
+                    Items["Fade"].Instance.Size = UDim2New(1, 0, 0, contentHeight + 20)
                 end
-                Library:Connect(Items["Content"].Instance:GetPropertyChangedSignal("AbsoluteSize"), updateSectionHeight)
+                if contentLayout then
+                    Library:Connect(contentLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateSectionHeight)
+                end
                 task.defer(updateSectionHeight)
 
                 Section.Items = Items
@@ -14676,9 +14682,12 @@ return Library
 			return label
 		end
 
-		local function normalizeNewControl(control)
-			-- Controls are placed by the native section layout.
-			-- Keep normalization independent of page state.
+		local function normalizeNewControl(control, registerChildren)
+			-- A native control can be absent on an incompatible library build.
+			-- Never index optional members such as Active without validating them.
+			if type(registerChildren) == "function" then
+				pcall(registerChildren)
+			end
 			return control
 		end
 
@@ -14853,9 +14862,23 @@ return Library
 				local section = page:Section({ Name = displayName, Side = side })
 				local nativeDropdowns = {}
 				local folderProxy = { NativeSection = section }
+				local sectionContent = section.Items["Content"].Instance
+				local nextSectionLayoutOrder = 0
+				local registeredSectionChildren = {}
+				local function registerSectionChildren()
+					for _, child in ipairs(sectionContent:GetChildren()) do
+						if child:IsA("GuiObject") and not registeredSectionChildren[child] then
+							nextSectionLayoutOrder += 1
+							child.LayoutOrder = nextSectionLayoutOrder
+							registeredSectionChildren[child] = true
+						end
+					end
+				end
 
 				folderProxy.AddLabel = function(value)
-					return addNativeLabel(section, value)
+					local label = addNativeLabel(section, value)
+					registerSectionChildren()
+					return label
 				end
 
 				folderProxy.AddHorizontalAlignment = function(height)
@@ -14864,7 +14887,8 @@ return Library
 					spacer.BackgroundTransparency = 1
 					spacer.BorderSizePixel = 0
 					spacer.Size = UDim2.new(1, 0, 0, tonumber(height) or 6)
-					spacer.Parent = section.Items["Content"].Instance
+					spacer.Parent = sectionContent
+					registerSectionChildren()
 				end
 
 				folderProxy.AddButton = function(name, callback)
@@ -14876,7 +14900,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, registerSectionChildren)
 				end
 
 				folderProxy.AddSwitch = function(name, callback, configSource, configKey, options)
@@ -14903,7 +14927,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSwitch)
+					normalizeNewControl(nativeSwitch, registerSectionChildren)
 					return {
 						Set = function(value)
 							nativeSwitch:Set(value == true)
@@ -14951,7 +14975,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeTextBox)
+					normalizeNewControl(nativeTextBox, registerSectionChildren)
 					if options.Live ~= true and nativeTextBox.Items and nativeTextBox.Items["Input"] then
 						nativeTextBox.Items["Input"].Instance.FocusLost:Connect(function()
 							local currentValue = nativeTextBox.Items["Input"].Instance.Text
@@ -15058,7 +15082,7 @@ return Library
 					})
 					table.insert(nativeDropdowns, nativeDropdown)
 					initializing = false
-					normalizeNewControl(nativeDropdown)
+					normalizeNewControl(nativeDropdown, registerSectionChildren)
 
 					local function convertToActiveList(newValue)
 						local active = {}
@@ -15193,7 +15217,7 @@ return Library
 						end,
 					})
 					initializing = false
-					normalizeNewControl(nativeSlider)
+					normalizeNewControl(nativeSlider, registerSectionChildren)
 					return {
 						Set = function(value)
 							nativeSlider:Set(tonumber(value) or defaultValue)
@@ -15214,7 +15238,7 @@ return Library
 							ui.Modal(modalData, modalTitle, callback)
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, registerSectionChildren)
 				end
 
 				folderProxy.AddAmuletModal = function(name, amuletKey, options)
@@ -15224,7 +15248,7 @@ return Library
 							ui.AmuletModal(name, amuletKey, options)
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, registerSectionChildren)
 				end
 
 				folderProxy.AddBeeModal = function(buttonText, configKey, value)
@@ -15237,7 +15261,7 @@ return Library
 							end
 						end,
 					})
-					return normalizeNewControl(nativeButton)
+					return normalizeNewControl(nativeButton, registerSectionChildren)
 				end
 
 				folderProxy.Toggle = function()
@@ -79304,8 +79328,9 @@ Are you sure you want to enable it?]])
 					label.TextWrapped = true
 					label.TextYAlignment = Enum.TextYAlignment.Center
 					label.TextXAlignment = Enum.TextXAlignment.Left
-					label.TextColor3 = isHeading and (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Accent or Color3.fromRGB(0, 116, 224)) or (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Text or Color3.fromRGB(235, 235, 235))
-					return label
+					label.TextColor3 = isHeading and (aeroNeverloseLibrary and aeroNeverloseLibrary.Theme.Accent or Color3.fromRGB(0, 116, 224)) or Color3.fromRGB(245, 245, 245)
+                    label.TextTransparency = 0
+                    return label
 				end
 
 				local function calcClearPanel()
