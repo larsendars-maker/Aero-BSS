@@ -77877,7 +77877,7 @@ more accurate dodging]],
 						threads:Cancel("walkspeed")
 					else
 						threads:Add("walkspeed", function()
-							while task.wait(0.1) do
+							while task.wait(0.2) do
 								if not cfg.vars.walkdynamic then
 									local walkspeed = cfg.vars.walkspeed
 
