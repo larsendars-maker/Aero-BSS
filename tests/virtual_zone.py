@@ -21,6 +21,11 @@ require("return createBeeModalOpener(configKey, value)" in source,
         "Bee selector is not routed through the standalone modal opener")
 require("beeSelection[selectionKey] = i .." in source,
         "Bee selector no longer writes the chosen hive cell")
+require('ReplicatedStorage:FindFirstChild("BeeModels")' in source and
+        'type(hiveCells) ~= "table"' in source,
+        "Bee selector does not guard missing hive data")
+require('local faceTexture = beeModel and beeModel:FindFirstChild("FaceTexture")' in source,
+        "Bee selector does not guard missing bee face assets")
 require("calcScanIconRoot" not in source and "calcIconIds" not in source,
         "Calculator still contains the removed icon scanner")
 require('return "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/fix/neverlose-adapter-audit/Aero.lua"' in source,
