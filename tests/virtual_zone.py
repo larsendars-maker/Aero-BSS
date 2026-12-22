@@ -9,7 +9,7 @@ def require(condition, message):
     if not condition:
         errors.append(message)
 
-tabs = re.findall(r'ui\\.AddTab\\(\\s*["\']([^"\']+)["\']', source)
+tabs = re.findall(r'ui\.AddTab\(\s*["\']([^"\']+)["\']', source)
 expected_tabs = [
     "Home", "Farming", "Combat", "Quests", "Planters",
     "Toys", "RBC", "Webhook", "Settings", "Calculator",
