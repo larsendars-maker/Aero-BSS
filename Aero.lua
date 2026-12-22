@@ -79720,7 +79720,7 @@ Are you sure you want to enable it?]])
 					end)
 				end)
 				if calculatorPlayerGui then
-					calculatorPlayerGui.DescendantAdded:Connect(function(instance)
+					connections:Add("aero_calculator_icon_discovery", calculatorPlayerGui.DescendantAdded:Connect(function(instance)
 						local iconId = calcReadImage(instance)
 						if not iconId then
 							return
@@ -79735,7 +79735,7 @@ Are you sure you want to enable it?]])
 								calcPreviewText.Size = UDim2.new(1, -42, 1, 0)
 							end
 						end
-					end)
+					end))
 				end
 
 				local function calcRefreshPanel(resultRows)
