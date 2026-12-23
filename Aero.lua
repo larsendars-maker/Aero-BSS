@@ -664,7 +664,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Source: pinned-build-2026-12-23-r4 | Neverlose")
+print("[Aero] Source: pinned-build-2026-12-23-r5 | Neverlose")
 print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
 
 local configControlRegistry = {}
@@ -14784,18 +14784,18 @@ return Library
 		end
 
 		local function normalizeNewControl(control, registerChildren, ownerPage)
-			-- Controls created after their page is already active still need their
-			-- native entrance/position state applied immediately. Without this,
-			-- labels and control captions can remain offset outside their rows.
+			-- Roblox Instances are userdata, not Lua tables. Read the page state
+			-- directly so active-page controls receive their initial layout refresh.
 			local pageIsActive = false
-			if type(ownerPage) == "table" then
+			if ownerPage ~= nil then
 				local activeOk, activeValue = pcall(function() return ownerPage.Active end)
 				pageIsActive = activeOk and activeValue == true
 			end
-			if pageIsActive and type(control) == "table" and type(control.RefreshPosition) == "function" then
-				pcall(function()
-					control:RefreshPosition(true)
-				end)
+			if pageIsActive and control ~= nil then
+				local refreshOk, refreshMethod = pcall(function() return control.RefreshPosition end)
+				if refreshOk and type(refreshMethod) == "function" then
+					pcall(function() control:RefreshPosition(true) end)
+				end
 			end
 			if type(registerChildren) == "function" then
 				pcall(registerChildren)
@@ -79521,7 +79521,11 @@ Are you sure you want to enable it?]])
 				local calcGoalOrder = {}
 				local calcDynamicLabels = {}
 				local calcTextService = getService("TextService")
-				local calcPanelContainer = calcFolder.NativeSection and calcFolder.NativeSection.Items["Content"].Instance or nil
+				local calcPanelContainer = nil
+				if calcFolder.NativeSection and calcFolder.NativeSection.Items then
+					local contentItem = calcFolder.NativeSection.Items["Content"]
+					calcPanelContainer = contentItem and contentItem.Instance or nil
+				end
 				local calcPanelWidth = math.max(180, (vector22 and vector22.X or 450) - 135)
 
 				local function calcPanelScale(instance)
@@ -79961,7 +79965,12 @@ Are you sure you want to enable it?]])
 					end)
 				end
 
+				-- Re-resolve the initial selection after all recipe and fallback maps
+				-- are complete; the dropdown and calculation must start in sync.
 				calcSelectedType = calcNameToType[calcRecipeNames[1]]
+				if not calcSelectedType and calcRecipeNames[1] then
+					calcSelectedType = calcFallbackTypes[calcRecipeNames[1]]
+				end
 				calcUpdateGoal()
 			end
 			buildCalculatorTab()
