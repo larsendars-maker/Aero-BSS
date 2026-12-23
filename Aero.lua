@@ -15440,6 +15440,15 @@ return Library
 							end)
 						end
 					end
+
+					-- The legacy folder refresh also repositioned its controls after
+					-- visibility changes. Re-run the native section layout on the
+					-- active page so Settings and other dynamic groups do not leave gaps.
+					if ownerPage and ownerPage.Active == true and section and type(section.TweenElements) == "function" then
+						pcall(function()
+							section:TweenElements(true, true)
+						end)
+					end
 				end
 
 				folderProxy.SetVisible = function(visible)
