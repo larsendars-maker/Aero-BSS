@@ -14980,21 +14980,7 @@ return Library
 				local nativeDropdowns = {}
 				local folderProxy = { NativeSection = section }
 				local sectionContent = section.Items["Content"].Instance
-                -- Outline each function group for a consistent Neverlose-style surface.
-                local sectionFrame = section.Items["Section"] and section.Items["Section"].Instance
-                local sectionBackground = section.Items["Background"] and section.Items["Background"].Instance
-                for _, outlinedFrame in ipairs({sectionFrame, sectionBackground}) do
-                    if outlinedFrame and not outlinedFrame:FindFirstChild("AeroSectionOutline") then
-                        local outline = Instance.new("UIStroke")
-                        outline.Name = "AeroSectionOutline"
-                        outline.Color = Color3.fromRGB(67, 82, 105)
-                        outline.Thickness = 1
-                        outline.Transparency = outlinedFrame == sectionFrame and 0.48 or 0.66
-                        outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-                        outline.Parent = outlinedFrame
-                    end
-                end
-				local nextSectionLayoutOrder = 0
+                				local nextSectionLayoutOrder = 0
 				local registeredSectionChildren = setmetatable({}, { __mode = "k" })
 				folderProxy.RegisterChild = function(child)
 					if child and child:IsA("GuiObject") and not registeredSectionChildren[child] then
@@ -15022,7 +15008,9 @@ return Library
 
 				folderProxy.AddLabel = function(value)
 					local label = addNativeLabel(section, value)
-					registerSectionChildren()
+					if label and label.Parent then
+						folderProxy.RegisterChild(label.Parent)
+					end
 					return label
 				end
 
@@ -15033,7 +15021,7 @@ return Library
 					spacer.BorderSizePixel = 0
 					spacer.Size = UDim2.new(1, 0, 0, tonumber(height) or 6)
 					spacer.Parent = sectionContent
-					registerSectionChildren()
+					folderProxy.RegisterChild(spacer)
 				end
 
 				folderProxy.AddButton = function(name, callback)
