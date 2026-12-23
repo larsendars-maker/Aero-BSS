@@ -1,19 +1,17 @@
--- Aero BSS pinned loader
--- This loader always downloads the exact verified Aero.lua revision below.
-local SOURCE_URL = "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/925d5d4f719054bb8cd9cfeb1756740f0dce722f/Aero.lua"
-local EXPECTED_MARKER = "pinned-build-2026-12-23-r5"
+-- Aero BSS helper loader
+-- The complete project lives in Aero.lua on the main branch.
+local SOURCE_URL = "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/main/Aero.lua"
 
 local ok, source = pcall(function()
     return game:HttpGet(SOURCE_URL)
 end)
 if not ok or type(source) ~= "string" or #source < 100000 then
-    error("[Aero Loader] Could not download the pinned Aero source: " .. tostring(source))
+    error("[Aero Loader] Could not download Aero.lua from main: " .. tostring(source))
 end
-if not string.find(source, EXPECTED_MARKER, 1, true) then
-    error("[Aero Loader] Downloaded source version marker does not match. Refusing to run stale or incorrect code.")
-end
+
 local compile, compileError = loadstring(source)
 if type(compile) ~= "function" then
-    error("[Aero Loader] Source compilation failed: " .. tostring(compileError))
+    error("[Aero Loader] Aero.lua compilation failed: " .. tostring(compileError))
 end
+
 return compile()
