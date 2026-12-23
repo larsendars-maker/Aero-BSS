@@ -664,7 +664,7 @@ if game.PlaceId ~= 1537690962 then
 end
 
 print("[Aero]", compat.executorName(), "| Identity:", compat.caps.identity)
-print("[Aero] Source: pinned-build-2026-12-22-r3 | Neverlose")
+print("[Aero] Source: pinned-build-2026-12-23-r4 | Neverlose")
 print("[Aero] Build: 2026-12-22-r10 | White text only; original tab layout")
 
 local configControlRegistry = {}
@@ -10474,7 +10474,7 @@ local Library do
                     AutoButtonColor = false,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
-                    Size = UDim2New(0, 200, 0, 40),
+                    Size = UDim2New(1, 0, 0, 38),
                     ZIndex = 2,
                     TextSize = 14,
                     BackgroundColor3 = FromRGB(124, 163, 255)
@@ -10522,9 +10522,9 @@ local Library do
                     TextColor3 = FromRGB(240, 240, 240),
                     BorderColor3 = FromRGB(0, 0, 0),
                     Text = Page.Name,
-                    AutomaticSize = Enum.AutomaticSize.X,
+                    AutomaticSize = Enum.AutomaticSize.None,
                     AnchorPoint = Vector2New(0, 0.5),
-                    Size = UDim2New(0, 0, 0, 15),
+                    Size = UDim2New(1, -58, 0, 18),
                     BackgroundTransparency = 1,
                     Position = UDim2New(0, 45, 0.5, 0),
                     BorderSizePixel = 0,
@@ -54123,12 +54123,24 @@ do
 		local embeds = {}
 		local embed = {}
 		local fields = {}
+		local honeyPerSecondText = readMeterText("HoneyMeter")
+		local backpackPercent = currentCapacity > 0 and math.clamp(currentPollen / currentCapacity * 100, 0, 100) or 0
+		local fieldCurrentHoney = { name = "Current Honey:", value = formatNumber(currentHoney), inline = true }
+		local fieldHoneyPerSecond = { name = "Honey/sec:", value = honeyPerSecondText, inline = true }
+		local fieldBackpack = {
+			name = "Backpack:",
+			value = formatNumber(currentPollen) .. " / " .. formatNumber(currentCapacity) .. " (" .. string.format("%.1f%%", backpackPercent) .. ")",
+			inline = true,
+		}
 		local fieldHoneyPerHour = { name = "Honey Per Hour:", value = formatNumber(number3), inline = true }
 		local fieldSessionHoney = { name = "Session Honey:", value = formatNumber(number2), inline = true }
 		local fieldUptime = { name = "Uptime:", value = formatTime(uptime), inline = true }
-		fields[1] = fieldHoneyPerHour
-		fields[2] = fieldSessionHoney
-		fields[3] = fieldUptime
+		fields[1] = fieldCurrentHoney
+		fields[2] = fieldHoneyPerSecond
+		fields[3] = fieldBackpack
+		fields[4] = fieldHoneyPerHour
+		fields[5] = fieldSessionHoney
+		fields[6] = fieldUptime
 		embed.fields = fields
 
 		embed.author = {
@@ -63369,6 +63381,11 @@ do
 			end
 		end
 
+		local function planterIsFull(planterData)
+			local percent = planterData and planterData.percent and tonumber(planterData.percent.Value) or 0
+			return percent >= 0.999
+		end
+
 		local function harvestPlanter(planterData)
 			runtimeFns.reportStatus(3)
 			logger.log("Harvesting", planterData.name, "in", planterData.field)
@@ -63748,7 +63765,7 @@ do
 					if not (not swirledInfo and not causticInfo) then
 						local waxType = swirledInfo and swirledInfo.field == trackedPlanter.field and "swirled" or causticInfo and causticInfo.field == trackedPlanter.field and "caustic"
 
-						if not waxType or trackedPlanter.percent.Value ~= 1 then
+						if not waxType or not planterIsFull(trackedPlanter) then
 							if waxType then
 								busyPlanters[trackedPlanter.name] = true
 							end
@@ -63866,7 +63883,7 @@ do
 						if questEntry.Type ~= "Planter Items" then
 							if questEntry.Type == "Planter Tokens" then
 								for _, planter in ipairs(tracked.planters) do
-									if planter.percent.Value ~= 1 then
+									if not planterIsFull(planter) then
 										if not questEntry.Field or questEntry.Field == planter.field then
 											busyPlanters[planter.name] = true
 										end
@@ -63878,7 +63895,7 @@ do
 						else
 							for _, planter in ipairs(tracked.planters) do
 								if isPlanterItemConflict(planter.name, planter.field, questEntry.Item) then
-									if planter.percent.Value ~= 1 then
+									if not planterIsFull(planter) then
 										busyPlanters[planter.name] = true
 									else
 										harvestPlanter(planter)
@@ -63896,7 +63913,7 @@ do
 				for i = #tracked.planters, 1, -1 do
 					local currentPlanter = tracked.planters[i]
 
-					if not busyPlanters[currentPlanter.name] and (not nectar.ignoresmoking or not currentPlanter.puffshrooms.Enabled) and not ((currentPlanter.name == "Ticket Planter" or currentPlanter.name == "Sticker Planter" or currentPlanter.name == "Festive Planter") and currentPlanter.percent.Value ~= 1 or not (currentPlanter.percent.Value == 1 or not ((not nectar.harvestatpercentage or not (nectar.harvestat <= currentPlanter.percent.Value * 100)) and (not nectar.harvestaftertime or not planterInfo[currentPlanter.name] or not (nectar.timetoharvest <= currentPlanter.percent.Value * planterInfo[currentPlanter.name]))))) then
+					if not busyPlanters[currentPlanter.name] and (not nectar.ignoresmoking or not currentPlanter.puffshrooms.Enabled) and not ((currentPlanter.name == "Ticket Planter" or currentPlanter.name == "Sticker Planter" or currentPlanter.name == "Festive Planter") and not planterIsFull(currentPlanter) or not (planterIsFull(currentPlanter) or not ((not nectar.harvestatpercentage or not (nectar.harvestat <= currentPlanter.percent.Value * 100)) and (not nectar.harvestaftertime or not planterInfo[currentPlanter.name] or not (nectar.timetoharvest <= currentPlanter.percent.Value * planterInfo[currentPlanter.name]))))) then
 						local nectarType = nil
 
 						for _, nectarName in ipairs({ "comforting", "motivating", "satisfying", "refreshing", "invigorating" }) do
@@ -63923,8 +63940,8 @@ do
 				for i = #tracked.planters, 1, -1 do
 					local currentPlanter = tracked.planters[i]
 
-					if not busyPlanters[currentPlanter.name] and (not cycleCfg.ignoresmoking or not currentPlanter.puffshrooms.Enabled) and not ((currentPlanter.name == "Ticket Planter" or currentPlanter.name == "Sticker Planter" or currentPlanter.name == "Festive Planter") and currentPlanter.percent.Value ~= 1) then
-						if not (currentPlanter.percent.Value == 1 or not (not cycleCfg.harvestatpercentage or not (cycleCfg.harvestat <= currentPlanter.percent.Value * 100))) then
+					if not busyPlanters[currentPlanter.name] and (not cycleCfg.ignoresmoking or not currentPlanter.puffshrooms.Enabled) and not ((currentPlanter.name == "Ticket Planter" or currentPlanter.name == "Sticker Planter" or currentPlanter.name == "Festive Planter") and not planterIsFull(currentPlanter)) then
+						if not (planterIsFull(currentPlanter) or not (not cycleCfg.harvestatpercentage or not (cycleCfg.harvestat <= currentPlanter.percent.Value * 100))) then
 							if not cycleCfg.harvestaftertime or not cycles.started or not planterInfo[currentPlanter.name] then
 								continue
 							end
@@ -63946,12 +63963,20 @@ do
 					if slotCfg.harvest then
 						local planterData = runtimeFns.findPlanter(slotCfg.planter)
 
-						if not (not planterData or not (not busyPlanters[planterData.name] and (not slotCfg.ignoresmoking or not planterData.puffshrooms.Enabled) and not ((slotCfg.planter == "Ticket Planter" or slotCfg.planter == "Sticker Planter" or slotCfg.planter == "Festive Planter") and planterData.percent.Value ~= 1 or not (planterData.percent.Value == 1 or not ((not slotCfg.harvestatpercentage or not (slotCfg.harvestat <= planterData.percent.Value * 100)) and (not slotCfg.harvestaftertime or not planterInfo[slotCfg.planter] or not (slotCfg.timetoharvest <= planterData.percent.Value * planterInfo[slotCfg.planter]))))))) then
+						if not (not planterData or not (not busyPlanters[planterData.name] and (not slotCfg.ignoresmoking or not planterData.puffshrooms.Enabled) and not ((slotCfg.planter == "Ticket Planter" or slotCfg.planter == "Sticker Planter" or slotCfg.planter == "Festive Planter") and not planterIsFull(planterData) or not (planterIsFull(planterData) or not ((not slotCfg.harvestatpercentage or not (slotCfg.harvestat <= planterData.percent.Value * 100)) and (not slotCfg.harvestaftertime or not planterInfo[slotCfg.planter] or not (slotCfg.timetoharvest <= planterData.percent.Value * planterInfo[slotCfg.planter]))))))) then
 							cfg.planters.manual["planter" .. i].lastfield = planterData.field
 							saveConfig()
 							harvestPlanter(planterData)
 						end
 					end
+				end
+			end
+
+			-- Always collect fully grown planters, including Manual mode and rounded 100% values.
+			for i = #tracked.planters, 1, -1 do
+				local currentPlanter = tracked.planters[i]
+				if planterIsFull(currentPlanter) then
+					harvestPlanter(currentPlanter)
 				end
 			end
 
