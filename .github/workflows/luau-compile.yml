@@ -6,6 +6,7 @@ on:
       - "Aero.lua"
       - "AeroLoader.lua"
       - ".github/workflows/luau-compile.yml"
+      - "AERO_README_RU.txt"
   workflow_dispatch:
 
 permissions:
@@ -41,3 +42,18 @@ jobs:
           luau/build/luau-compile aero/Aero.lua > /dev/null
           luau/build/luau-compile aero/AeroLoader.lua > /dev/null
           echo "SUCCESS: Aero.lua and AeroLoader.lua from ${GITHUB_SHA} compiled with the Luau compiler."
+
+      - name: Package source ZIP
+        run: |
+          mkdir -p package/Aero-BSS/.github/workflows
+          cp aero/Aero.lua aero/AeroLoader.lua aero/AERO_README_RU.txt package/Aero-BSS/
+          cp aero/.github/workflows/luau-compile.yml package/Aero-BSS/.github/workflows/
+          (cd package && zip -qr Aero-BSS-main.zip Aero-BSS)
+
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aero-BSS-main
+          path: package/Aero-BSS-main.zip
+          if-no-files-found: error
+          retention-days: 30
