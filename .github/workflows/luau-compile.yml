@@ -38,7 +38,7 @@ jobs:
         run: |
           test -s aero/Aero.lua
           test -s aero/AeroLoader.lua
-          grep -Fq 'pinned-build-2026-12-23-r4' aero/Aero.lua
+          grep -Fq 'pinned-build-2026-12-23-r5' aero/Aero.lua
           luau/build/luau-compile aero/Aero.lua > /dev/null
           luau/build/luau-compile aero/AeroLoader.lua > /dev/null
           echo "SUCCESS: Aero.lua and AeroLoader.lua from ${GITHUB_SHA} compiled with the Luau compiler."
