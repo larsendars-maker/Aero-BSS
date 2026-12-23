@@ -14980,7 +14980,7 @@ return Library
 				local nativeDropdowns = {}
 				local folderProxy = { NativeSection = section }
 				local sectionContent = section.Items["Content"].Instance
-                				local nextSectionLayoutOrder = 0
+				local nextSectionLayoutOrder = 0
 				local registeredSectionChildren = setmetatable({}, { __mode = "k" })
 				folderProxy.RegisterChild = function(child)
 					if child and child:IsA("GuiObject") and not registeredSectionChildren[child] then
