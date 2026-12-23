@@ -77996,16 +77996,25 @@ more accurate dodging]],
 					config2 = n
 				end)
 
-				configDropdown.SetValue(config2)
-
+				local selectedConfigOptionFound = false
 				for _, configPath in ipairs(compat.listFiles("atlas")) do
 					local normalizedPath = string.gsub(configPath, "\\", "/")
 
 					if not (normalizedPath == "atlas/default.json" or normalizedPath == "atlas/default.json" or not string.find(normalizedPath, ".json")) then
-						local add = configDropdown.Add
 						local configName = string.gsub(string.gsub(normalizedPath, "atlas/", ""), ".json", "")
-						add(configName)
+						configDropdown.Add(configName)
+						if configName == config2 then
+							selectedConfigOptionFound = true
+						end
 					end
+				end
+
+				-- Set the native dropdown value only after its options exist. SetValue
+				-- changes the caption alone and leaves the selected option unset.
+				if selectedConfigOptionFound then
+					configDropdown.Set(config2)
+				else
+					configDropdown.SetValue(config2)
 				end
 
 				Settings.AddTextBox("Autoload For Username", function(username)
