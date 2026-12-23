@@ -1,7 +1,7 @@
 -- Aero BSS pinned loader
 -- This loader always downloads the exact verified Aero.lua revision below.
-local SOURCE_URL = "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/c77bd94a3774af3d57b2f3e5bc08caa613958bde/Aero.lua"
-local EXPECTED_MARKER = "pinned-build-2026-12-23-r4"
+local SOURCE_URL = "https://raw.githubusercontent.com/larsendars-maker/Aero-BSS/925d5d4f719054bb8cd9cfeb1756740f0dce722f/Aero.lua"
+local EXPECTED_MARKER = "pinned-build-2026-12-23-r5"
 
 local ok, source = pcall(function()
     return game:HttpGet(SOURCE_URL)
